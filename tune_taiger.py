@@ -135,6 +135,25 @@ GRID_WASHOUT = {
     'washout_min_drawdown_pct': [-2.0, -3.0, -5.0], # 开时：A→B最低 ≤ A收盘×(1+pct/100)
 }   # 2*1*1*1*1*1*1*1*1*1*2*3 = 12
 
+# 入场确认（阶段1第5轮）：在第4轮最优(放宽+底部q0.6+洗盘-3%)上叠加"B+1须站上B收盘才买"。
+# 对照 entry_confirm=False(基线) vs True(B+1确认)。B+1收/B+1开 两种买入时机各测。
+# 注：入场确认是执行端逻辑(与buy_mode同层)，不进策略常量。
+GRID_ENTRY_CONFIRM = {
+    'buy_mode': ['b1_close', 'b1_open'],            # 用户spec=第二天买入
+    'trend_ma': [None],
+    'price_change_pct': [6.0],
+    'volume_mult': [1.2],
+    'retest_volume_mult': [1.0],
+    'volume_avg_days': [5],
+    'lookback_days': [20],
+    'bottom_enabled': [True],
+    'bottom_quantile': [0.6],
+    'bottom_lookback': [60],
+    'washout_enabled': [True],
+    'washout_min_drawdown_pct': [-3.0],
+    'entry_confirm': [False, True],                 # 关(基线) vs B+1站上B收盘才买
+}   # 2*1*1*1*1*1*1*1*1*1*1*1*2 = 4
+
 GRID_PROBE = {
     'price_change_pct': [4.0, 5.0, 7.0, 9.0],
     'volume_mult': [1.5, 2.0],
@@ -197,6 +216,7 @@ def _compute_entries(params, history_map, bench):
     strat = TaigerStrategy()
     buy_mode = params.get('buy_mode', 'b_close')
     trend_ma = params.get('trend_ma', None)
+    entry_confirm = params.get('entry_confirm', False)  # 入场确认：B+1 须站上 B 收盘才买
 
     entries = []
     for code, hist in history_map.items():
@@ -239,6 +259,17 @@ def _compute_entries(params, history_map, bench):
                 buy = float(closes[b])
             if buy <= 0:
                 continue
+            # 入场确认（实验F，执行端逻辑，不进策略常量）：
+            #   b1_close: B+1 收盘须 > B 收盘（突破次日维持强势，过滤高开低走）
+            #   b1_open : B+1 开盘须 > B 收盘（跳空确认）
+            #   b_close : 不适用（买入时无 B+1 信息），忽略
+            if entry_confirm and buy_mode in ('b1_close', 'b1_open'):
+                if buy_mode == 'b1_close':
+                    if closes[buy_idx] <= closes[b]:
+                        continue
+                else:  # b1_open
+                    if opens is None or buy_idx >= len(opens) or opens[buy_idx] <= closes[b]:
+                        continue
             entries.append((code, sig, buy, buy_idx))
     return entries
 
@@ -368,9 +399,12 @@ def save_chart_html(results, best, out_path, grid_name, universe):
         wo = ""
         if 'washout_enabled' in p:
             wo = f" wo={'on'+str(p.get('washout_min_drawdown_pct')) if p.get('washout_enabled') else 'off'}"
+        ec = ""
+        if 'entry_confirm' in p:
+            ec = f" ec={'on' if p.get('entry_confirm') else 'off'}"
         return (f"buy={_fmt_buy(r['buy_mode'])} trend={_fmt_trend(r['trend_ma'])} "
                 f"pc{p['price_change_pct']} vm{p['volume_mult']} rvm{p['retest_volume_mult']} "
-                f"va{p['volume_avg_days']} lb{p['lookback_days']}{bot}{wo} | "
+                f"va{p['volume_avg_days']} lb{p['lookback_days']}{bot}{wo}{ec} | "
                 f"sig={r['total_signals']} 每{r['days_per_signal_day']}天 | "
                 f"f1 {f1['avg_return_pct']:+.2f}% wr{f1['win_rate']*100:.1f}% | "
                 f"f2 {f2d['avg_return_pct']:+.2f}% wr{f2d['win_rate']*100:.1f}%")
@@ -598,7 +632,7 @@ def save_results(results, history_map, bench, grid_name, elapsed, universe):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--grid', default='stage1',
-                    choices=['probe', 'full', 'enhanced', 'ashare', 'stage1', 'diag', 'bottom', 'relaxed_bottom', 'washout'])
+                    choices=['probe', 'full', 'enhanced', 'ashare', 'stage1', 'diag', 'bottom', 'relaxed_bottom', 'washout', 'entry_confirm'])
     ap.add_argument('--universe', default='csi300',
                     help='股票池，逗号分隔，如 csi300 / a_share,etf / a_share')
     ap.add_argument('--tag', default=None,
@@ -608,7 +642,7 @@ def main():
     grid = {'probe': GRID_PROBE, 'full': GRID_FULL, 'enhanced': GRID_ENHANCED,
             'ashare': GRID_ASHARE, 'stage1': GRID_STAGE1, 'diag': GRID_DIAG,
             'bottom': GRID_BOTTOM, 'relaxed_bottom': GRID_RELAXED_BOTTOM,
-            'washout': GRID_WASHOUT}[args.grid]
+            'washout': GRID_WASHOUT, 'entry_confirm': GRID_ENTRY_CONFIRM}[args.grid]
     global OUT_DIR
     if args.tag:
         OUT_DIR = os.path.join(OUT_DIR, args.tag)
@@ -638,13 +672,16 @@ def main():
         wo = ""
         if 'washout_enabled' in params:
             wo = f" wo={'on'+str(params.get('washout_min_drawdown_pct')) if params.get('washout_enabled') else 'off'}"
+        ec = ""
+        if 'entry_confirm' in params:
+            ec = f" ec={'on' if params.get('entry_confirm') else 'off'}"
         print(f"  [{i}/{len(combos)}] {_fmt_buy(r['buy_mode'])}/{_fmt_trend(r['trend_ma'])} "
               f"sig={r['total_signals']:4d} 每{r['days_per_signal_day']:5.1f}天 | "
               f"f1={r['forward']['1']['avg_return_pct']:+6.2f}% "
               f"f2={f2d['avg_return_pct']:+6.2f}%(wr{f2d['win_rate']*100:4.1f}%) "
               f"f3={r['forward']['3']['avg_return_pct']:+6.2f}% | "
               f"pc={params['price_change_pct']} vm={params['volume_mult']} "
-              f"rvm={params['retest_volume_mult']} va={params['volume_avg_days']} lb={params['lookback_days']}{bot}{wo}",
+              f"rvm={params['retest_volume_mult']} va={params['volume_avg_days']} lb={params['lookback_days']}{bot}{wo}{ec}",
               flush=True)
     elapsed = time.time() - t0
     print(f"\n[完成] {len(results)} 组, 用时 {elapsed:.1f}s, 均每组 {elapsed/max(len(results),1):.2f}s", flush=True)
