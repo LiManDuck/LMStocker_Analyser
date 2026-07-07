@@ -1,0 +1,14 @@
+{
+  "strategy": "momentum_12_1_weekly",
+  "total_signals": 15769,
+  "valid_signals": 15519,
+  "win_count": 7630,
+  "loss_count": 7889,
+  "win_rate": 0.4917,
+  "avg_return_pct": 0.87,
+  "median_return_pct": -0.1,
+  "max_return_pct": 72.32,
+  "min_return_pct": -31.57,
+  "sharpe": 0.111,
+  "trade_count": 15769
+}

@@ -14,19 +14,24 @@ _cache_date: Optional[str] = None
 CACHE_DIR = './cache/financial_reports'
 
 
-def get_financial_data_map() -> Dict[str, Dict]:
+def get_financial_data_map(target_codes=None) -> Dict[str, Dict]:
     """
-    获取全市场财报数据映射表。
+    获取财报数据映射表。
     返回: {股票代码: {'roe': float|None, 'profit_growth': float|None}}
+
+    Args:
+        target_codes: 财报过滤白名单(可迭代代码集合)。
+            - None：读取沪深300成分股(向后兼容，使用文件缓存)
+            - 给定集合：按该集合过滤(扩展股票池时使用，不走 csi300 文件缓存)
     """
     global _financial_cache, _cache_date
     today = date.today().isoformat()
 
-    if _financial_cache is not None and _cache_date == today:
+    if target_codes is None and _financial_cache is not None and _cache_date == today:
         return _financial_cache
 
     cache_file = os.path.join(CACHE_DIR, f'financial_{today}.json')
-    if os.path.exists(cache_file):
+    if target_codes is None and os.path.exists(cache_file):
         try:
             with open(cache_file, 'r', encoding='utf-8') as f:
                 _financial_cache = json.load(f)
@@ -36,20 +41,20 @@ def get_financial_data_map() -> Dict[str, Dict]:
         except Exception:
             pass
 
-    _financial_cache = _fetch_from_akshare()
+    _financial_cache = _fetch_from_akshare(target_codes)
     _cache_date = today
 
-    os.makedirs(CACHE_DIR, exist_ok=True)
-    with open(cache_file, 'w', encoding='utf-8') as f:
-        json.dump(_financial_cache, f, ensure_ascii=False)
-
-    _cleanup_old_cache()
+    if target_codes is None:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        with open(cache_file, 'w', encoding='utf-8') as f:
+            json.dump(_financial_cache, f, ensure_ascii=False)
+        _cleanup_old_cache()
     return _financial_cache
 
 
-def _fetch_from_akshare() -> Dict[str, Dict]:
-    """从 akshare 获取 ROE（年报）和净利润增长率（最新季报），只保留沪深300"""
-    target_codes = _load_csi300_codes()
+def _fetch_from_akshare(target_codes=None) -> Dict[str, Dict]:
+    """从 akshare 获取 ROE（年报）和净利润增长率（最新季报），按 target_codes 过滤"""
+    target_codes = _load_target_codes(target_codes)
     roe_map = _fetch_roe(target_codes)
     growth_map = _fetch_profit_growth(target_codes)
 
@@ -60,12 +65,21 @@ def _fetch_from_akshare() -> Dict[str, Dict]:
         if roe is not None or growth is not None:
             result[code] = {'roe': roe, 'profit_growth': growth}
 
-    logger.info(f"财报数据: ROE覆盖{len(roe_map)}只, 增长率覆盖{len(growth_map)}只 (沪深300)")
+    logger.info(f"财报数据: ROE覆盖{len(roe_map)}只, 增长率覆盖{len(growth_map)}只 (目标池{len(target_codes)}只)")
     return result
 
 
-def _load_csi300_codes() -> set:
-    """加载沪深300成分股代码集合"""
+def _load_target_codes(target_codes=None) -> set:
+    """
+    加载财报过滤白名单。
+    - target_codes 为 None：读取沪深300成分股代码集合(向后兼容)
+    - target_codes 为可迭代：规整为 6 位代码集合(扩展股票池时使用)
+    """
+    if target_codes is not None:
+        try:
+            return {str(c).strip().zfill(6) for c in target_codes}
+        except Exception:
+            return set()
     try:
         with open('./data/csi300_stocks.json', 'r', encoding='utf-8') as f:
             data = json.load(f)

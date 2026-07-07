@@ -1,0 +1,51 @@
+{
+  "params": {
+    "buy_mode": "b1_open",
+    "price_change_pct": 8.0,
+    "volume_mult": 2.0,
+    "retest_volume_mult": 1.5,
+    "volume_avg_days": 20,
+    "lookback_days": 40,
+    "trend_ma": null,
+    "bottom_enabled": true,
+    "bottom_quantile": 0.5,
+    "bottom_lookback": 60,
+    "recent_days": 3
+  },
+  "buy_mode": "b1_open",
+  "trend_ma": null,
+  "total_signals": 1,
+  "signal_days": 1,
+  "total_days": 320,
+  "signals_per_day": 0.0031,
+  "days_per_signal_day": 320.0,
+  "forward": {
+    "1": {
+      "valid": 1,
+      "win_rate": 1.0,
+      "avg_return_pct": 4.79,
+      "median_return_pct": 4.79,
+      "max_return_pct": 4.79,
+      "min_return_pct": 4.79,
+      "sharpe": 0.0
+    },
+    "2": {
+      "valid": 1,
+      "win_rate": 1.0,
+      "avg_return_pct": 4.39,
+      "median_return_pct": 4.39,
+      "max_return_pct": 4.39,
+      "min_return_pct": 4.39,
+      "sharpe": 0.0
+    },
+    "3": {
+      "valid": 1,
+      "win_rate": 1.0,
+      "avg_return_pct": 1.66,
+      "median_return_pct": 1.66,
+      "max_return_pct": 1.66,
+      "min_return_pct": 1.66,
+      "sharpe": 0.0
+    }
+  }
+}

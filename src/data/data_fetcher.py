@@ -12,6 +12,7 @@ import os
 # 添加config路径
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..'))
 from config.dividend_override import get_manual_dividend_yield, has_manual_override
+from config.stock_universe import symbol_for_code
 
 logger = logging.getLogger(__name__)
 
@@ -93,11 +94,8 @@ class StockDataFetcher:
 
         for attempt in range(max_retries):
             try:
-                # 构造腾讯财经API请求
-                if stock_code.startswith('6'):
-                    symbol = f"sh{stock_code}"
-                else:
-                    symbol = f"sz{stock_code}"
+                # 构造腾讯财经API请求（统一前缀映射，支持科创板/ETF）
+                symbol = symbol_for_code(stock_code)
 
                 url = f"https://qt.gtimg.cn/q={symbol}"
 
@@ -244,15 +242,8 @@ class StockDataFetcher:
 
         for attempt in range(max_retries):
             try:
-                # 确定市场代码
-                if stock_code.startswith('6'):
-                    market = 'sh'
-                elif stock_code.startswith('0') or stock_code.startswith('3'):
-                    market = 'sz'
-                else:
-                    market = 'sz'
-
-                symbol = f"{market}{stock_code}"
+                # 确定市场代码（统一前缀映射，支持科创板/ETF）
+                symbol = symbol_for_code(stock_code)
 
                 # 腾讯财经实时行情API
                 url = f"https://qt.gtimg.cn/q={symbol}"
@@ -502,15 +493,8 @@ class StockDataFetcher:
                     self._random_delay(0.5, 1.5)
 
                 # 构造腾讯财经历史数据API请求
-                # 确定市场代码
-                if stock_code.startswith('6'):
-                    market = 'sh'
-                elif stock_code.startswith('0') or stock_code.startswith('3'):
-                    market = 'sz'
-                else:
-                    market = 'sz'
-
-                symbol = f"{market}{stock_code}"
+                # 确定市场代码（统一前缀映射，支持科创板/ETF）
+                symbol = symbol_for_code(stock_code)
 
                 # 腾讯财经日K线数据接口
                 # 获取更多天数以确保有足够的交易日数据
@@ -678,13 +662,8 @@ class StockDataFetcher:
                 for i in range(0, len(stock_codes), batch_size):
                     batch = stock_codes[i:i+batch_size]
 
-                    # 构造批量查询符号
-                    symbols = []
-                    for code in batch:
-                        if code.startswith('6'):
-                            symbols.append(f"sh{code}")
-                        else:
-                            symbols.append(f"sz{code}")
+                    # 构造批量查询符号（统一前缀映射）
+                    symbols = [symbol_for_code(code) for code in batch]
 
                     # 批量查询
                     batch_url = f"https://qt.gtimg.cn/q={','.join(symbols)}"

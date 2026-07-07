@@ -46,9 +46,16 @@ def main():
     logger = logging.getLogger(__name__)
 
     parser = argparse.ArgumentParser(description='股票量化分析系统')
-    parser.add_argument('--mode', choices=['daemon', 'analysis', 'email', 'test'],
+    parser.add_argument('--mode', choices=['daemon', 'analysis', 'email', 'test', 'momentum', 'backtest'],
                        default='daemon', help='运行模式')
     parser.add_argument('--config', help='配置文件路径')
+    # 股票池范围（开发任务1-1）：默认 a_share + etf（上证+深圳+科创 + 精选ETF）
+    parser.add_argument('--universe', default='', help='股票范围(逗号分隔)：a_share/csi300/star50/etf；analysis 与 momentum 模式生效')
+    # 动量模式专用参数（开发任务1-3）
+    parser.add_argument('--top', type=int, default=100, help='动量模式前 N 只，默认 100')
+    parser.add_argument('--limit', type=int, default=None, help='动量模式仅取前 N 只做历史获取（测试用）')
+    parser.add_argument('--no-send', action='store_true', help='动量模式不发送邮件，仅生成报告')
+    parser.add_argument('--include-bj', action='store_true', help='a_share 含北交所（默认不含）')
 
     args = parser.parse_args()
 
@@ -89,7 +96,8 @@ def main():
             print("正在执行股票分析...")
 
             analyzer = MarketAnalyzer()
-            result = analyzer.run_daily_analysis()
+            universe = [r.strip() for r in args.universe.split(',') if r.strip()] if args.universe else None
+            result = analyzer.run_daily_analysis(universe=universe)
 
             if result:
                 selected_stocks = result.get('selected_stocks', [])
@@ -188,6 +196,37 @@ def main():
                 print(f"数据获取测试失败: {e}")
 
             print("测试完成")
+
+        elif args.mode == 'momentum':
+            # 动量策略选股 + 一键邮件（开发任务1-2/1-3）
+            logger.info("动量策略模式...")
+            from send_momentum_report import generate_report
+            from config.stock_universe import DEFAULT_UNIVERSE
+            universe = args.universe if args.universe else ','.join(DEFAULT_UNIVERSE)
+            logger.info(f"股票范围: {universe}")
+            generate_report(
+                universe=universe,
+                strategies='',
+                top=args.top,
+                benchmark='csi300',
+                limit=args.limit,
+                no_send=args.no_send,
+                include_bj=args.include_bj,
+            )
+
+        elif args.mode == 'backtest':
+            # 策略回测执行（开发任务1 - 回测执行）
+            logger.info("策略回测模式...")
+            from run_strategy_backtest import main as backtest_main
+            from config.stock_universe import DEFAULT_UNIVERSE
+            # 复用本进程已解析的 args：universe/limit/include_bj 语义一致
+            sys.argv = ['run_strategy_backtest.py',
+                        '--universe', args.universe or ','.join(DEFAULT_UNIVERSE)]
+            if args.limit:
+                sys.argv += ['--limit', str(args.limit)]
+            if args.include_bj:
+                sys.argv += ['--include-bj']
+            backtest_main()
 
     except Exception as e:
         logger.error(f"程序执行失败: {e}")

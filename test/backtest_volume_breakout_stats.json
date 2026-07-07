@@ -1,0 +1,14 @@
+{
+  "strategy": "volume_breakout",
+  "total_signals": 12,
+  "valid_signals": 12,
+  "win_count": 3,
+  "loss_count": 9,
+  "win_rate": 0.25,
+  "avg_return_pct": -6.23,
+  "median_return_pct": -10.31,
+  "max_return_pct": 16.02,
+  "min_return_pct": -20.67,
+  "sharpe": -0.522,
+  "trade_count": 12
+}

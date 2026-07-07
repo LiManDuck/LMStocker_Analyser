@@ -14,6 +14,7 @@ import json
 # 添加config路径
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..'))
 from config.dividend_override import get_manual_dividend_yield, has_manual_override
+from config.stock_universe import symbol_for_code
 
 logger = logging.getLogger(__name__)
 
@@ -95,11 +96,8 @@ class AsyncStockDataFetcher:
         # 使用信号量控制并发
         async with self.semaphore:
             try:
-                # 构造腾讯财经API请求
-                if stock_code.startswith('6'):
-                    symbol = f"sh{stock_code}"
-                else:
-                    symbol = f"sz{stock_code}"
+                # 构造腾讯财经API请求（统一前缀映射，支持科创板/ETF）
+                symbol = symbol_for_code(stock_code)
 
                 url = f"https://qt.gtimg.cn/q={symbol}"
 
@@ -195,13 +193,8 @@ class AsyncStockDataFetcher:
         """异步获取股票基本面数据"""
         async with self.semaphore:
             try:
-                # 确定市场代码
-                if stock_code.startswith('6'):
-                    market = 'sh'
-                else:
-                    market = 'sz'
-
-                symbol = f"{market}{stock_code}"
+                # 确定市场代码（统一前缀映射，支持科创板/ETF）
+                symbol = symbol_for_code(stock_code)
                 url = f"https://qt.gtimg.cn/q={symbol}"
 
                 content = await self._fetch_with_retry(session, url, max_retries=2, timeout=10)
@@ -386,13 +379,8 @@ class AsyncStockDataFetcher:
                     if time.time() - cached_time < 3600:  # 1小时缓存
                         return cached_data
 
-                # 确定市场代码
-                if stock_code.startswith('6'):
-                    market = 'sh'
-                else:
-                    market = 'sz'
-
-                symbol = f"{market}{stock_code}"
+                # 确定市场代码（统一前缀映射，支持科创板/ETF）
+                symbol = symbol_for_code(stock_code)
                 actual_days = int(days * 2)
 
                 url = f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={symbol},day,,,{actual_days},qfq&_var=kline_dayqfq"
@@ -648,12 +636,8 @@ class AsyncStockDataFetcher:
                     batch_size = 100
                     for i in range(0, len(stock_codes), batch_size):
                         batch = stock_codes[i:i+batch_size]
-                        symbols = []
-                        for code in batch:
-                            if code.startswith('6'):
-                                symbols.append(f"sh{code}")
-                            else:
-                                symbols.append(f"sz{code}")
+                        # 构造批量查询符号（统一前缀映射）
+                        symbols = [symbol_for_code(code) for code in batch]
 
                         batch_url = f"https://qt.gtimg.cn/q={','.join(symbols)}"
 

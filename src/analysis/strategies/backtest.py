@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+策略回测 pipeline（策略无关）。
+
+满足开发任务1-重做版的硬性架构要求：
+"上述所有的策略 都需要一个回测计算的相关接口和pipeline，
+ 即按照上述策略捕捉到之后，进行买入，后五个交易日的收益情况。"
+
+流程：
+    每只股票的完整历史
+        ↓ 每个策略.generate_signals()  → 枚举所有"信号触发日B"
+        ↓ 对每个B，取 B 当日收盘买入，持有 forward_days(默认5) 个交易日后卖出
+        ↓ 计算 forward_return = closes[B+forward_days]/closes[B] - 1
+    汇总：
+        - 总信号数 / 有效信号数（B+forward_days 不越界）
+        - 胜率（forward_return > 0 占比）
+        - 平均收益 / 中位收益 / 最大单笔盈亏
+        - 夏普近似（mean/std）
+    所有常量来自 config/strategy_config.BACKTEST_PARAMS，可配置。
+"""
+import logging
+import time
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Any
+
+import numpy as np
+
+import sys
+import os
+sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..'))
+from config.strategy_config import BACKTEST_PARAMS
+from src.data.history_fetcher import DeepHistoryFetcher, StockHistory, fetch_benchmark_history_sync
+from src.analysis.strategies.base import Strategy, StrategySignal
+from src.analysis.strategies.registry import get_strategy, list_strategies, _resolve_benchmark
+
+logger = logging.getLogger(__name__)
+
+
+# === 可配置常量（默认值；可在 config/strategy_config.py 的 BACKTEST_PARAMS 中同名键覆盖）===
+FORWARD_DAYS = 5            # 信号触发后持有的交易日数（后5个交易日收益）
+HISTORY_COUNT = 320         # 回测/扫描所需历史日K根数(约15个月)
+BENCHMARK = 'csi300'        # 基准指数
+MAX_CONCURRENT = 20         # 历史获取并发数
+COST_BPS = 5.0              # 交易成本(万分之N单边)，买入卖出各扣
+
+
+@dataclass
+class SignalTrade:
+    """单笔回测交易：信号→买入→持有N日→卖出。"""
+    code: str
+    strategy: str
+    signal_date: str
+    signal_index: int
+    buy_price: float
+    sell_price: Optional[float]
+    forward_return: Optional[float]   # None 表示持有期越界（无法卖出）
+    holding_days: int
+    score: float
+    values: Dict[str, float] = field(default_factory=dict)  # 策略专属明细（如 vol_ratio）
+
+
+@dataclass
+class BacktestStats:
+    """单策略回测统计。"""
+    strategy: str
+    total_signals: int = 0
+    valid_signals: int = 0           # 能完整持有N日的信号
+    win_count: int = 0
+    loss_count: int = 0
+    win_rate: float = 0.0
+    avg_return: float = 0.0          # 平均收益（仅有效信号）
+    median_return: float = 0.0
+    max_return: float = 0.0
+    min_return: float = 0.0
+    sharpe: float = 0.0              # mean/std 近似
+    trades: List[SignalTrade] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            'strategy': self.strategy,
+            'total_signals': self.total_signals,
+            'valid_signals': self.valid_signals,
+            'win_count': self.win_count,
+            'loss_count': self.loss_count,
+            'win_rate': round(self.win_rate, 4),
+            'avg_return_pct': round(self.avg_return * 100, 2),
+            'median_return_pct': round(self.median_return * 100, 2),
+            'max_return_pct': round(self.max_return * 100, 2),
+            'min_return_pct': round(self.min_return * 100, 2),
+            'sharpe': round(self.sharpe, 3),
+        }
+
+
+class StrategyBacktester:
+    """策略无关的回测器：signal → 买入 → 持有 forward_days → 卖出 → 统计。"""
+
+    def __init__(self, params: Optional[Dict[str, Any]] = None):
+        p = dict(BACKTEST_PARAMS)
+        if params:
+            p.update(params)
+        self.forward_days: int = int(p.get('forward_days', FORWARD_DAYS))
+        self.history_count: int = int(p.get('history_count', HISTORY_COUNT))
+        self.benchmark: str = p.get('benchmark', BENCHMARK)
+        self.max_concurrent: int = int(p.get('max_concurrent', MAX_CONCURRENT))
+        # 可选：交易成本（单边），买入卖出各扣
+        self.cost_bps: float = float(p.get('cost_bps', COST_BPS))  # 万分之N单边≈千一往返
+
+    # ---------- 单只股票单策略 ----------
+    def _backtest_one(self, strategy: Strategy, code: str,
+                      history: StockHistory,
+                      benchmark_closes=None) -> List[SignalTrade]:
+        signals = strategy.generate_signals(code, history, benchmark_closes=benchmark_closes)
+        trades: List[SignalTrade] = []
+        if not signals:
+            return trades
+        closes = history.closes
+        n = len(closes)
+        for sig in signals:
+            b = sig.signal_index
+            if b < 0 or b >= n:
+                continue
+            buy_price = float(closes[b])
+            if buy_price <= 0:
+                continue
+            sell_idx = b + self.forward_days
+            if sell_idx >= n:
+                # 持有期越界，无法卖出（仍记录，但 forward_return=None）
+                trades.append(SignalTrade(
+                    code=code, strategy=strategy.name,
+                    signal_date=sig.signal_date, signal_index=b,
+                    buy_price=buy_price, sell_price=None,
+                    forward_return=None, holding_days=n - 1 - b,
+                    score=sig.score, values=dict(sig.values)))
+                continue
+            sell_price = float(closes[sell_idx])
+            # 扣交易成本：买入+卖出各 cost_bps/1e4
+            cost = self.cost_bps / 1e4
+            gross = sell_price / buy_price - 1.0
+            net = gross - 2 * cost
+            trades.append(SignalTrade(
+                code=code, strategy=strategy.name,
+                signal_date=sig.signal_date, signal_index=b,
+                buy_price=buy_price, sell_price=sell_price,
+                forward_return=net, holding_days=self.forward_days,
+                score=sig.score, values=dict(sig.values)))
+        return trades
+
+    # ---------- 统计 ----------
+    @staticmethod
+    def _summarize(strategy_name: str, trades: List[SignalTrade]) -> BacktestStats:
+        st = BacktestStats(strategy=strategy_name)
+        st.total_signals = len(trades)
+        valid = [t for t in trades if t.forward_return is not None]
+        st.valid_signals = len(valid)
+        if not valid:
+            return st
+        rets = np.array([t.forward_return for t in valid], dtype=float)
+        st.win_count = int(np.sum(rets > 0))
+        st.loss_count = int(np.sum(rets <= 0))
+        st.win_rate = st.win_count / len(valid) if valid else 0.0
+        st.avg_return = float(np.mean(rets))
+        st.median_return = float(np.median(rets))
+        st.max_return = float(np.max(rets))
+        st.min_return = float(np.min(rets))
+        std = float(np.std(rets, ddof=1)) if len(rets) > 1 else 0.0
+        st.sharpe = (st.avg_return / std) if std > 0 else 0.0
+        st.trades = trades
+        return st
+
+    # ---------- 主入口 ----------
+    def run(self, codes: List[str], strategy_names: List[str],
+            history_map: Optional[Dict[str, StockHistory]] = None) -> Dict[str, BacktestStats]:
+        """对给定股票池 + 策略列表跑回测。
+
+        Args:
+            codes: 股票代码列表
+            strategy_names: 策略 name 列表
+            history_map: 可选预取的 {code: StockHistory}；为 None 则内部按 history_count 拉取。
+        Returns:
+            {strategy_name: BacktestStats}
+        """
+        strategies: List[Strategy] = []
+        for sn in strategy_names:
+            s = get_strategy(sn)
+            if s is None:
+                logger.warning(f"未知策略: {sn}，跳过")
+                continue
+            strategies.append(s)
+        if not strategies:
+            return {}
+
+        if history_map is None:
+            logger.info(f"回测: 拉取 {len(codes)} 只股票深历史(count={self.history_count})…")
+            fetcher = DeepHistoryFetcher(max_concurrent=self.max_concurrent,
+                                         count=self.history_count)
+            history_map = __import__('asyncio').run(fetcher.fetch_many(codes))
+        logger.info(f"回测: {len(history_map)}/{len(codes)} 只股票有历史数据")
+
+        # 基准指数收盘价（动量策略做市场基线调整用；取一次复用）
+        bench_closes = None
+        try:
+            bench_sym = _resolve_benchmark(self.benchmark)
+            bench_closes = fetch_benchmark_history_sync(bench_sym, count=self.history_count)
+            logger.info(f"回测基准 {bench_sym}: {'有' if bench_closes is not None else '无'} ({len(bench_closes) if bench_closes is not None else 0} 根)")
+        except Exception as e:
+            logger.warning(f"获取基准失败(动量将退化为原始动量): {e}")
+
+        results: Dict[str, BacktestStats] = {}
+        for strat in strategies:
+            t0 = time.time()
+            all_trades: List[SignalTrade] = []
+            for code, hist in history_map.items():
+                try:
+                    all_trades.extend(self._backtest_one(strat, code, hist, benchmark_closes=bench_closes))
+                except Exception as e:
+                    logger.debug(f"回测 {strat.name}@{code} 异常: {e}")
+            stats = self._summarize(strat.name, all_trades)
+            results[strat.name] = stats
+            logger.info(f"  [{strat.name}] 信号{stats.total_signals} 有效{stats.valid_signals} "
+                        f"胜率{stats.win_rate*100:.1f}% 均收{stats.avg_return*100:+.2f}% "
+                        f"({time.time()-t0:.1f}s)")
+        return results
+
+
+def run_backtest(codes: List[str], strategy_names: List[str],
+                 params: Optional[Dict[str, Any]] = None,
+                 history_map: Optional[Dict[str, StockHistory]] = None) -> Dict[str, BacktestStats]:
+    """便捷函数：跑一次回测。"""
+    bt = StrategyBacktester(params=params)
+    return bt.run(codes, strategy_names, history_map=history_map)

@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+股票池（股票范围）配置模块。
+
+将原来"仅沪深300"的股票池抽象为可选范围：
+    - a_share  : 全A股（上证主板 + 深证主板 + 创业板 + 科创板），默认不含北交所
+    - csi300   : 沪深300成分股
+    - csi500   : 中证500成分股（中小盘，开发任务2 阶段1 实验 C）
+    - csi1000  : 中证1000成分股（小盘，开发任务2 阶段1 实验 C）
+    - star50   : 科创50成分股
+    - etf      : 精选主流ETF清单
+
+入口处通过 get_universe_stocks(ranges) 取池；默认 DEFAULT_UNIVERSE = ['a_share', 'etf']，
+即"上证+深圳+科创 + 精选ETF"，与开发任务1要求一致。
+
+同时提供统一的 symbol_for_code()，把 6 位股票/ETF 代码映射成腾讯行情接口需要的
+带市场前缀符号（sh/sz/bj），修复旧代码 startswith('6') 逻辑对 ETF(588/510 等)的误判。
+"""
+import os
+import json
+import logging
+from typing import List, Dict, Optional, Iterable
+
+logger = logging.getLogger(__name__)
+
+# === 可选股票范围 ===
+UNIVERSE_RANGES = ['a_share', 'csi300', 'csi500', 'csi1000', 'star50', 'etf']
+
+# 默认股票池：上证+深圳+科创 + 精选ETF
+DEFAULT_UNIVERSE = ['a_share', 'etf']
+
+# === 精选主流ETF清单（宽基 + 主流行业，约30只） ===
+# 选取规模大、流动性好的代表性ETF；细分/小规模行业ETF刻意不纳入以降低噪音
+ETF_CURATED: List[Dict[str, str]] = [
+    {'code': '510300', 'name': '沪深300ETF'},
+    {'code': '510500', 'name': '中证500ETF'},
+    {'code': '510050', 'name': '50ETF'},
+    {'code': '510310', 'name': '沪深300ETF易方达'},
+    {'code': '512100', 'name': '中证1000ETF'},
+    {'code': '512660', 'name': '军工ETF'},
+    {'code': '512760', 'name': '半导体ETF'},
+    {'code': '512010', 'name': '医药ETF'},
+    {'code': '512800', 'name': '银行ETF'},
+    {'code': '512000', 'name': '券商ETF'},
+    {'code': '512690', 'name': '酒ETF'},
+    {'code': '515790', 'name': '光伏ETF'},
+    {'code': '515030', 'name': '新能源车ETF'},
+    {'code': '515050', 'name': '5GETF'},
+    {'code': '516160', 'name': '新能源ETF'},
+    {'code': '588000', 'name': '科创50ETF'},
+    {'code': '588050', 'name': '科创50ETF易方达'},
+    {'code': '159915', 'name': '创业板ETF'},
+    {'code': '159901', 'name': '深100ETF'},
+    {'code': '159949', 'name': '创业板50ETF'},
+    {'code': '159920', 'name': '沪深300ETF嘉实'},
+    {'code': '159939', 'name': '信息技术ETF'},
+    {'code': '513100', 'name': '纳指ETF'},
+    {'code': '513500', 'name': '标普500ETF'},
+    {'code': '513050', 'name': '中概互联ETF'},
+    {'code': '511260', 'name': '国债ETF'},
+    {'code': '511990', 'name': '华宝添益'},
+    {'code': '511880', 'name': '银华日利'},
+    {'code': '159001', 'name': '货币ETF'},
+]
+
+
+def symbol_for_code(code) -> str:
+    """
+    6位股票/ETF代码 → 腾讯行情接口带市场前缀符号。
+
+    映射规则：
+        sh (上海): 60xxxx(主板) 688xxx/689xxx(科创板) 5xxxxx(沪市ETF/基金)
+        sz (深圳): 00xxxx(主板,含002中小板) 30xxxx(创业板) 15xxxx(深市ETF/LOF,如159/150)
+        bj (北交所): 43xxxx 83xxxx 87xxxx 88xxxx 920xxx
+        兜底: sz
+
+    修复旧逻辑 startswith('6')→sh else sz 对 588xxx(科创ETF)等沪市ETF的误判。
+    """
+    code = str(code).strip().zfill(6)
+    # 北交所优先判断（8/4/920 开头）
+    if code.startswith(('43', '83', '87', '88', '920')):
+        return f'bj{code}'
+    # 沪市：60主板 / 68科创板 / 5开头(ETF/基金)
+    if code.startswith(('60', '68', '5')):
+        return f'sh{code}'
+    # 深市：00主板 / 30创业板 / 15开头(ETF/LOF)
+    if code.startswith(('00', '30', '15')):
+        return f'sz{code}'
+    return f'sz{code}'  # 兜底
+
+
+def market_of_code(code) -> str:
+    """返回代码所属市场简写 sh/sz/bj。"""
+    return symbol_for_code(code)[:2]
+
+
+def is_bj_code(code) -> bool:
+    """判断是否为北交所代码。"""
+    code = str(code).strip().zfill(6)
+    return code.startswith(('43', '83', '87', '88', '920'))
+
+
+def _load_csi300_local() -> List[Dict[str, str]]:
+    """从本地 data/csi300_stocks.json 读取沪深300成分股。"""
+    local_file = './data/csi300_stocks.json'
+    if os.path.exists(local_file):
+        try:
+            with open(local_file, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            return [{'code': str(s['code']).zfill(6), 'name': s.get('name', '')}
+                    for s in data.get('stocks', [])]
+        except Exception as e:
+            logger.warning(f"读取本地沪深300列表失败: {e}")
+    return []
+
+
+def _fetch_csi300_online() -> List[Dict[str, str]]:
+    """在线获取沪深300成分股（akshare 备用）。"""
+    try:
+        import akshare as ak
+        df = ak.index_stock_cons(symbol="000300")
+        if df is not None and not df.empty:
+            # akshare 返回列名：品种代码 / 品种名称
+            code_col = '品种代码' if '品种代码' in df.columns else df.columns[0]
+            name_col = '品种名称' if '品种名称' in df.columns else df.columns[1]
+            return [{'code': str(c).zfill(6), 'name': str(n)}
+                    for c, n in zip(df[code_col].tolist(), df[name_col].tolist())]
+    except Exception as e:
+        logger.warning(f"在线获取沪深300成分股失败: {e}")
+    return []
+
+
+def _fetch_star50_online() -> List[Dict[str, str]]:
+    """在线获取科创50成分股（akshare，指数代码 000688）。"""
+    try:
+        import akshare as ak
+        df = ak.index_stock_cons(symbol="000688")
+        if df is not None and not df.empty:
+            code_col = '品种代码' if '品种代码' in df.columns else df.columns[0]
+            name_col = '品种名称' if '品种名称' in df.columns else df.columns[1]
+            return [{'code': str(c).zfill(6), 'name': str(n)}
+                    for c, n in zip(df[code_col].tolist(), df[name_col].tolist())]
+    except Exception as e:
+        logger.warning(f"在线获取科创50成分股失败: {e}")
+    return []
+
+
+def _fetch_index_cons_online(index_symbol: str, label: str = '') -> List[Dict[str, str]]:
+    """在线获取任意指数成分股（akshare index_stock_cons）。
+
+    index_symbol 例：'000905'(中证500) / '000852'(中证1000) / '000300'(沪深300)。
+    用于扩展股票池到中小盘（开发任务2 阶段1 实验 C）。
+    """
+    try:
+        import akshare as ak
+        df = ak.index_stock_cons(symbol=index_symbol)
+        if df is not None and not df.empty:
+            code_col = '品种代码' if '品种代码' in df.columns else df.columns[0]
+            name_col = '品种名称' if '品种名称' in df.columns else df.columns[1]
+            return [{'code': str(c).zfill(6), 'name': str(n)}
+                    for c, n in zip(df[code_col].tolist(), df[name_col].tolist())]
+    except Exception as e:
+        logger.warning(f"在线获取{label or index_symbol}成分股失败: {e}")
+    return []
+
+
+def _fetch_a_share_online(include_bj: bool = False) -> List[Dict[str, str]]:
+    """在线获取全A股列表（akshare stock_info_a_code_name）。"""
+    try:
+        import akshare as ak
+        df = ak.stock_info_a_code_name()
+        if df is None or df.empty:
+            return []
+        # 兼容不同版本列名
+        code_col = 'code' if 'code' in df.columns else df.columns[0]
+        name_col = 'name' if 'name' in df.columns else df.columns[1]
+        stocks = []
+        for c, n in zip(df[code_col].tolist(), df[name_col].tolist()):
+            code = str(c).strip().zfill(6)
+            if not include_bj and is_bj_code(code):
+                continue  # 默认剔除北交所
+            stocks.append({'code': code, 'name': str(n)})
+        return stocks
+    except Exception as e:
+        logger.warning(f"在线获取全A股列表失败: {e}")
+    return []
+
+
+def _to_records(raw: Iterable[Dict], type_tag: str) -> List[Dict[str, str]]:
+    """统一打上 market / type 标签。"""
+    records = []
+    for item in raw:
+        code = str(item.get('code', '')).strip().zfill(6)
+        if not code:
+            continue
+        records.append({
+            'code': code,
+            'name': item.get('name', ''),
+            'market': market_of_code(code),
+            'type': type_tag,
+        })
+    return records
+
+
+def get_universe_stocks(ranges: Optional[List[str]] = None,
+                        include_bj: bool = False,
+                        as_dataframe: bool = True):
+    """
+    根据 ranges 拉取并合并股票池。
+
+    Args:
+        ranges: 范围名列表，取值见 UNIVERSE_RANGES；None 时用 DEFAULT_UNIVERSE
+        include_bj: a_share 是否包含北交所（默认 False）
+        as_dataframe: True 返回 pandas.DataFrame[code,name,market,type]，
+                      False 返回 list[dict]
+
+    Returns:
+        DataFrame 或 list[dict]
+    """
+    if ranges is None:
+        ranges = list(DEFAULT_UNIVERSE)
+
+    seen = set()
+    merged: List[Dict[str, str]] = []
+
+    for r in ranges:
+        if r == 'a_share':
+            logger.info("拉取全A股列表...")
+            raw = _fetch_a_share_online(include_bj=include_bj)
+            logger.info(f"  a_share: {len(raw)} 只")
+        elif r == 'csi300':
+            raw = _load_csi300_local() or _fetch_csi300_online()
+            logger.info(f"  csi300: {len(raw)} 只")
+        elif r == 'star50':
+            raw = _fetch_star50_online()
+            logger.info(f"  star50: {len(raw)} 只")
+        elif r == 'csi500':
+            raw = _fetch_index_cons_online('000905', '中证500')
+            logger.info(f"  csi500: {len(raw)} 只")
+        elif r == 'csi1000':
+            raw = _fetch_index_cons_online('000852', '中证1000')
+            logger.info(f"  csi1000: {len(raw)} 只")
+        elif r == 'etf':
+            raw = list(ETF_CURATED)
+            logger.info(f"  etf: {len(raw)} 只")
+        else:
+            logger.warning(f"未知股票范围: {r}，跳过")
+            continue
+
+        for rec in _to_records(raw, type_tag=('etf' if r == 'etf' else 'stock')):
+            if rec['code'] in seen:
+                continue
+            seen.add(rec['code'])
+            merged.append(rec)
+
+    logger.info(f"股票池合并完成: {len(merged)} 只 (ranges={ranges}, include_bj={include_bj})")
+
+    if not as_dataframe:
+        return merged
+
+    import pandas as pd
+    return pd.DataFrame(merged, columns=['code', 'name', 'market', 'type'])
+
+
+def get_universe_codes(ranges: Optional[List[str]] = None,
+                       include_bj: bool = False) -> List[str]:
+    """便捷方法：只返回股票代码列表。"""
+    records = get_universe_stocks(ranges, include_bj, as_dataframe=False)
+    return [r['code'] for r in records]

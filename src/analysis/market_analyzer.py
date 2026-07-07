@@ -103,18 +103,27 @@ class MarketAnalyzer:
             logger.error(f"加载沪深300成分股列表失败: {e}")
             return pd.DataFrame()
 
-    def run_daily_analysis(self) -> Dict:
-        """执行每日盘后分析"""
+    def run_daily_analysis(self, universe=None) -> Dict:
+        """执行每日盘后分析
+
+        Args:
+            universe: 股票范围列表(如 ['a_share','etf'])；None=沪深300(向后兼容)
+        """
         logger.info("开始执行盘后分析...")
 
         try:
-            # 1. 获取沪深300成分股列表（优先使用本地缓存）
-            a_share_list = self._load_csi300_stocks()
-            if a_share_list.empty:
-                logger.error("无法获取沪深300成分股列表")
+            # 1. 获取股票池（默认沪深300；传入 universe 则按范围构建）
+            if universe:
+                from config.stock_universe import get_universe_stocks
+                a_share_list = get_universe_stocks(universe)
+                logger.info(f"按范围 {universe} 构建股票池，共 {len(a_share_list)} 只")
+            else:
+                a_share_list = self._load_csi300_stocks()
+            if a_share_list is None or a_share_list.empty:
+                logger.error("无法获取股票池")
                 return {}
 
-            logger.info(f"开始分析沪深300成分股，共 {len(a_share_list)} 只")
+            logger.info(f"开始分析股票池，共 {len(a_share_list)} 只")
 
             # 3. 批量获取股票数据
             stock_codes = a_share_list['code'].tolist()
