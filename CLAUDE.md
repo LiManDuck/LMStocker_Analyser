@@ -2,6 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+
+## 核心 重要约束
+- 禁止使用read工具读取图片
+- 你当前没有多模态能力  
+
 ## 项目概述
 
 沪深300股票量化分析系统。基于MA60趋势择时，在牛市使用进攻模式（高动量+高成长）选股，熊市切换超防守模式（低波动+低PB+高ROE）选股。每日盘后自动分析并通过邮件推送结果。
@@ -18,6 +23,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 这两个代码仓分别是我fork下来 的代码仓（ 当前代码仓的原始版本） 和我新建的全新代码仓
 你的每次提交需要向这两个代码仓都进行提交，注意 有时候因为网络问题 会发生提交失败，你暂停提交即可 继续任务 无需受网络影响
 
+### 代码仓结构( 你可以不断更新该小节字段)
+
+- ai-work : 你的记忆保存，
+- strategy_recall : 各个策略的回测计算存放，例如 tiger策略，则其回测计算放在 strategy_recall/tiger_strategy/ 下
 
 ## 常用命令
 
@@ -171,7 +180,7 @@ symbol = f"{market}{stock_code}"
 - `src/analysis/strategies/momentum_12_1.py` — 12-1 **月**动量（端点20日均价平滑，沪深300基线调整）
 - `src/analysis/strategies/momentum_12_1_weekly.py` — 12-1 **周**动量（同上，周尺度）
 - `src/analysis/strategies/fifty_two_week_high.py` — 52 周新高距离（George-Hwang 经典变体）
-- `src/analysis/strategies/taiger_strategy.py` — **策略3 二次放量大涨突破(taiger)**：近1个月内，首次放量大涨日A（量≥1.2×前5日均量且涨幅>6%，**且A须在近60日收盘价下0.6分位=底部前提，过滤顶部冲高**）→ 回撤不破A低点 **且A→B间最低价≤A收盘×0.97=真实洗盘≥3%，过滤"A后直接拉升"假洗盘** → 二次放量大涨日B（量≥1.2×前5日均量、量≥1.0×A量、收盘>A最高）；`compute` 要求B在最近`RECENT_DAYS`(3)日内，`generate_signals`枚举所有历史B；score=量比(B/A)；常量(LOOKBACK_DAYS=20/VOLUME_AVG_DAYS=5/VOLUME_MULT=1.2/PRICE_CHANGE_PCT=6.0/RETEST_VOLUME_MULT=1.0/RECENT_DAYS=3/BOTTOM_ENABLED=True/BOTTOM_LOOKBACK=60/BOTTOM_QUANTILE=0.6/WASHOUT_ENABLED=True/WASHOUT_MIN_DRAWDOWN_PCT=-3.0)定义在文件顶部；开发任务2阶段1(2026-07-07)经 `tune_taiger.py` 标定：**放宽参数+底部前提+真实洗盘(-3%)+B+1开盘买入** f2均收+5.26%/胜率72.7%/f3+5.67%/35信号每11.4天（**达用户+5%/60%目标**，中位+2.77%；B+1开盘优于B+1收盘，修正第2轮未测b1_open的盲区；买入时机/entry_confirm是执行端逻辑不进策略常量，详见 `strategy_recall/tiger_strategy/`）；保守口径B+1收盘+entry_confirm f2+4.50%/胜率61.1%；严格参数(pc8+/vm2+)在csi300全军覆没
+- `src/analysis/strategies/volume_breakout.py` — **策略3 二次放量大涨突破**：近2个月内，首次放量大涨日A（量≥2×前10日均量且涨幅>9%）→ 回撤不破A低点 → 二次放量大涨日B（量≥2×前10日均量、量≥1.5×A量、收盘>A最高）；`compute` 要求B在最近`recent_days`(3)日内，`generate_signals`枚举所有历史B；score=量比(B/A)
 - `src/analysis/strategies/registry.py` — `STRATEGY_REGISTRY`、`list_strategies()`、`run_momentum_scan()`（取深历史→各策略算分→合并→排名→TopN）、`run_backtest()`
 - `src/analysis/strategies/backtest.py` — **策略无关回测 pipeline**：`StrategyBacktester.run()` 对每个策略 `generate_signals()` 枚举信号 → 信号日收盘买入 → 持有 `forward_days`(默认5) 个交易日卖出 → 统计(信号数/胜率/均收/中位/夏普)。参数取 `config/strategy_config.BACKTEST_PARAMS`
 - `src/data/history_fetcher.py` — 深历史异步批量获取（腾讯 fqkline，~320 根/码 OHLCV，`StockHistory(closes/volumes/highs/lows/opens/dates)`，磁盘缓存 `cache/history_deep/` 7天，含基准指数收盘价）

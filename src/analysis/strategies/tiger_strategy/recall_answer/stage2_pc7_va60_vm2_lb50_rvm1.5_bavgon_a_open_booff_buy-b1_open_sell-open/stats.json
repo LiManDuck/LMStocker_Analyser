@@ -1,0 +1,67 @@
+{
+  "generated_at": "2026-07-09 00:59:07",
+  "universe_count": 4580,
+  "tiger_config": {
+    "first_change_pct": 7.0,
+    "volume_avg_days": 60,
+    "volume_mult": 2.0,
+    "breakout_above_avg": true,
+    "max_interval_days": 50,
+    "retest_volume_mult": 1.5,
+    "second_change_pct": null,
+    "b_volume_breakout": true,
+    "breakout_high": true,
+    "no_break_a_open": true,
+    "washout_enabled": true,
+    "washout_mode": "a_open",
+    "washout_min_drawdown_pct": -3.0,
+    "bottom_enabled": false,
+    "bottom_lookback": 60,
+    "bottom_quantile": 0.6,
+    "recent_days": 3,
+    "min_avg_turnover": 0.0,
+    "turnover_lookback": 20
+  },
+  "return_config": {
+    "buy_mode": "b1_open",
+    "sell_mode": "open",
+    "forward_days": [
+      1,
+      2,
+      3
+    ],
+    "cost_bps": 5.0
+  },
+  "total_signals": 2543,
+  "signal_days": 257,
+  "total_days": 320,
+  "per_forward": {
+    "1": {
+      "valid": 2538,
+      "win_rate": 0.4173,
+      "avg_return_pct": -0.62,
+      "median_return_pct": -1.22,
+      "max_return_pct": 29.76,
+      "min_return_pct": -23.75,
+      "sharpe": -0.082
+    },
+    "2": {
+      "valid": 2532,
+      "win_rate": 0.4076,
+      "avg_return_pct": -0.94,
+      "median_return_pct": -2.15,
+      "max_return_pct": 59.42,
+      "min_return_pct": -32.97,
+      "sharpe": -0.091
+    },
+    "3": {
+      "valid": 2520,
+      "win_rate": 0.394,
+      "avg_return_pct": -1.17,
+      "median_return_pct": -2.85,
+      "max_return_pct": 91.3,
+      "min_return_pct": -34.69,
+      "sharpe": -0.095
+    }
+  }
+}

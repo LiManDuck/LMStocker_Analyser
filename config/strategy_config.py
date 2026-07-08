@@ -8,7 +8,7 @@
         src/analysis/strategies/momentum_12_1.py
         src/analysis/strategies/momentum_12_1_weekly.py
         src/analysis/strategies/fifty_two_week_high.py
-        src/analysis/strategies/taiger_strategy.py
+        src/analysis/strategies/tiger_strategy/ (包：config.py 顶部 TigerConfig 默认值)
     - 回测的默认常量定义在 src/analysis/strategies/backtest.py 顶部。
     - 本文件提供"覆盖层"：如需不改策略/回测源文件地调参，可在此处为对应键填入覆盖值；
       留空 {} 则使用各文件内的默认常量。
@@ -25,8 +25,35 @@ STRATEGY_PARAMS = {
     'fifty_two_week_high': {
         # 可覆盖键: signal_threshold, lookback_days, window
     },
-    'taiger_strategy': {
-        # 可覆盖键: lookback_days, volume_avg_days, volume_mult, price_change_pct, retest_volume_mult, recent_days
+    'tiger_strategy': {
+        # 阶段2：TigerConfig 默认值=spec(7%/60/2/50/1.5/a_open洗盘)，严格但实盘命中少。
+        # 实盘(邮件/选股)覆盖为"全池回测最优"配置(2026-07-09 超参实验)：
+        #   pc6/va40/vm1.2/lb20/rvm1.0 + 底部(q0.6/bl60) + 真实洗盘(depth -3%) + 成交额过滤(≥3亿)。
+        # 全池(4594只)回测(sell-close, 扣双边5bps)：f2 胜率49.6%/均收+1.06%/夏普0.120，f3 52.4%/+1.11%，
+        #   273信号/每2.86天1个；显著优于旧 va5 无过滤(46.5%/+0.23%)。
+        # 关键改进：volume_avg_days 5->40(用户默认60亦佳,f3+1.68%最佳)；新增 min_avg_turnover 过滤小盘股。
+        # TigerConfig 默认仍 spec(回测/文档)，live 走本覆盖(req5:邮件接口须返回内容)。
+        # 如需切回 spec/旧calibrated 实盘，清空本 dict 或改 volume_avg_days/min_avg_turnover 即可。
+        'first_change_pct': 6.0,
+        'volume_avg_days': 40,
+        'volume_mult': 1.2,
+        'breakout_above_avg': False,
+        'max_interval_days': 20,
+        'retest_volume_mult': 1.0,
+        'washout_enabled': True,
+        'washout_mode': 'depth',
+        'washout_min_drawdown_pct': -3.0,
+        'bottom_enabled': True,
+        'bottom_lookback': 60,
+        'bottom_quantile': 0.6,
+        'recent_days': 3,
+        'min_avg_turnover': 300000000.0,   # B前20日平均日成交额≥3亿元(过滤小盘股,用户定3亿)
+        'turnover_lookback': 20,
+        # 可覆盖键(阶段2): first_change_pct, volume_avg_days, volume_mult, breakout_above_avg,
+        #   max_interval_days, retest_volume_mult, second_change_pct, breakout_high,
+        #   washout_enabled, washout_mode('a_open'/'depth'), washout_min_drawdown_pct,
+        #   bottom_enabled, bottom_lookback, bottom_quantile, recent_days
+        # 阶段1 legacy 键(供 tune_taiger.py 沿用): price_change_pct, lookback_days, ...
     },
 }
 

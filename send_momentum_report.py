@@ -11,7 +11,7 @@
 运行：
     python send_momentum_report.py
     python send_momentum_report.py --universe a_share,etf --top 100
-    python send_momentum_report.py --strategies momentum_12_1,taiger_strategy
+    python send_momentum_report.py --strategies momentum_12_1,tiger_strategy
     python send_momentum_report.py --limit 50 --no-send   # 小样本验证，不发邮件
 
 功能：
@@ -62,11 +62,11 @@ STRATEGY_COLUMNS = {
         ('excess_distance', '超额距离(%)'),
         ('market_distance', '市场距离(%)'),
     ],
-    'taiger_strategy': [
+    'tiger_strategy': [
         ('vol_ratio', '二次放量倍数'),
-        ('breakout_a_date', 'A日'),
-        ('breakout_a_change', 'A日涨幅(%)'),
-        ('breakout_b_change', 'B日涨幅(%)'),
+        ('a_date', 'A日'),
+        ('a_change', 'A日涨幅(%)'),
+        ('b_change', 'B日涨幅(%)'),
     ],
 }
 

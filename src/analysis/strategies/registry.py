@@ -20,7 +20,7 @@ from .base import Strategy
 from .momentum_12_1 import Momentum12_1
 from .momentum_12_1_weekly import Momentum12_1Weekly
 from .fifty_two_week_high import FiftyTwoWeekHigh
-from .taiger_strategy import TaigerStrategy
+from .tiger_strategy import TigerStrategy
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +30,7 @@ STRATEGY_REGISTRY: Dict[str, Strategy] = {
         Momentum12_1(),
         Momentum12_1Weekly(),
         FiftyTwoWeekHigh(),
-        TaigerStrategy(),
+        TigerStrategy(),
     ]
 }
 

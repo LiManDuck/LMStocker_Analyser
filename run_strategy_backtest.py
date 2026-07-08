@@ -14,7 +14,7 @@
 运行：
     python run_strategy_backtest.py                              # 默认 csi300, 输出到 test/
     python run_strategy_backtest.py --universe csi300
-    python run_strategy_backtest.py --strategies taiger_strategy --limit 50
+    python run_strategy_backtest.py --strategies tiger_strategy --limit 50
     python run_strategy_backtest.py --forward-days 10            # 覆盖回测参数
     python run_strategy_backtest.py --output-dir test            # 显式指定输出目录
 

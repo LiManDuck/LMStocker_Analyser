@@ -51,7 +51,7 @@ import asyncio
 from config.strategy_config import STRATEGY_PARAMS
 from config.stock_universe import get_universe_stocks
 from src.data.history_fetcher import DeepHistoryFetcher, fetch_benchmark_history_sync
-from src.analysis.strategies.taiger_strategy import TaigerStrategy
+from src.analysis.strategies.tiger_strategy import TigerStrategy
 
 # ===================== 全局配置 =====================
 HISTORY_COUNT = 320
@@ -212,8 +212,8 @@ def _compute_entries(params, history_map, bench):
     返回 entries: [(code, sig, buy_price, buy_idx)]。
     buy_idx = b (b_close) 或 b+1 (b1_open / b1_close)，forward 相对它计算。
     """
-    STRATEGY_PARAMS['taiger_strategy'] = params
-    strat = TaigerStrategy()
+    STRATEGY_PARAMS['tiger_strategy'] = params
+    strat = TigerStrategy()
     buy_mode = params.get('buy_mode', 'b_close')
     trend_ma = params.get('trend_ma', None)
     entry_confirm = params.get('entry_confirm', False)  # 入场确认：B+1 须站上 B 收盘才买
