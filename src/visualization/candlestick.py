@@ -7,11 +7,13 @@
     - 买卖点 / 信号点标注
 
 标注样式（marker_style='below_axis'，默认，用户阶段2 review 指定）：
-    - 买卖/信号点 **不在 K 线上画**，改为在价格图 x 轴下方一条窄"信号带"里画
-      **向下箭头**，箭头下方标注单字母（b=买入 / s=卖出 / A=首次放量大涨 / B=二次放量突破），
-      彻底避免遮挡 K 线。
-    - 图上 **不显示** 买卖实际价格；改在价格图 **右下角图例** 列出：
+    - 买卖/信号点：从对应 K 线底部(low) **向下画箭头**至价格轴底部，箭头头朝下、
+      头下方标单字母（b=买入 / s=卖出 / A=首次放量大涨 / B=二次放量突破）。
+      箭头起笔贴住 K 线、与该日 K 线垂直对齐，一眼可辨对应哪天
+      （用户 review：箭头自 K 线底部一直往下画，即把原信号带箭头向上延长到 K 线底部）。
+    - 图上 **不显示** 买卖实际价格；改在 **图表右侧外部图例** 列出：
       买入价(日期) / 每个卖出价(日期)+收益率；多个卖点则图例行相应增加。
+      图例置于图外右侧，避免遮挡 K 线。
 
 marker_style='on_price'（legacy）：原行为，marker 画在 K 线价格位并标注价格+日期。
 仅 recall.py 之外如需旧样式时用；tiger 复盘默认走 below_axis。
@@ -121,31 +123,20 @@ def _default_tag(m: Marker) -> str:
     return '•'
 
 
-def _make_axes(figsize: tuple, dpi: int, use_sig_band: bool, show_volume: bool, has_vol: bool):
-    """按需构造 (主图 + 可选信号带 + 可选量副图)，全部 sharex。
+def _make_axes(figsize: tuple, dpi: int, show_volume: bool, has_vol: bool):
+    """构造 (主图 + 可选量副图)，sharex。用 constrained_layout（sharex 多轴不告警）。
 
-    用 constrained_layout（优于 tight_layout：对 sharex 多轴不告警、间距更稳）。
+    below_axis 标注直接画在价格主图上（从 K 线底部 low 向下延伸），不再单开信号带。
     """
     common = dict(figsize=figsize, dpi=dpi, sharex=True, layout='constrained')
-    if use_sig_band and show_volume and has_vol:
-        fig, (ax, ax_sig, ax_vol) = plt.subplots(
-            3, 1, **common,
-            gridspec_kw={'height_ratios': [3, 0.45, 1], 'hspace': 0.06})
-    elif use_sig_band:
-        fig, (ax, ax_sig) = plt.subplots(
-            2, 1, **common,
-            gridspec_kw={'height_ratios': [3, 0.6], 'hspace': 0.06})
-        ax_vol = None
-    elif show_volume and has_vol:
+    if show_volume and has_vol:
         fig, (ax, ax_vol) = plt.subplots(
             2, 1, **common,
             gridspec_kw={'height_ratios': [3, 1], 'hspace': 0.05})
-        ax_sig = None
     else:
         fig, ax = plt.subplots(**common)
-        ax_sig = None
         ax_vol = None
-    return fig, ax, ax_sig, ax_vol
+    return fig, ax, ax_vol
 
 
 def _draw_candles(ax, x, opens, highs, lows, closes, n: int):
@@ -204,11 +195,21 @@ def _draw_markers_on_price(ax, markers, dates, closes, n: int):
             zorder=7)
 
 
-def _draw_markers_below(ax_sig, markers, dates, closes, n: int, ax_legend):
-    """below_axis: 在信号带画向下箭头 + 单字母标签；价格/收益入 ax_legend 右下角图例。
+def _draw_markers_below(ax, markers, dates, lows, highs, closes, n: int, fig):
+    """below_axis: 在价格主图上，从每根标记 K 线的底部(low)向下画箭头至价格轴底部，
+    箭头头朝下、头下方标单字母(b/s/A/B)；价格/收益入图表右侧外图例(fig.text)。
 
-    信号带 y 范围 [0,1]：箭头从 0.95 向下指到 0.20（箭头头在下），单字母标签在 0.04。
+    关键(用户 review)：箭头自 K 线底部 low 起笔、一直往下画，顶端贴住对应 K 线、
+    垂直对齐，一眼可辨对应哪天--替代旧"信号带分离箭头看不清对应哪天"。
+    底部留白区(ylo 下方)容纳箭头头+字母标签，不遮挡 K 线。
     """
+    ylo = float(np.min(lows))
+    yhi = float(np.max(highs))
+    span = max(yhi - ylo, 1e-9)
+    y_head = ylo - 0.08 * span     # 箭头头位置
+    y_lab = ylo - 0.16 * span      # 字母标签位置(头下方)
+    ax.set_ylim(ylo - 0.24 * span, yhi + 0.05 * span)
+
     buy_m: Optional[Marker] = None
     sell_ms: List[Marker] = []
 
@@ -219,22 +220,29 @@ def _draw_markers_below(ax_sig, markers, dates, closes, n: int, ax_legend):
         style = _MARKER_STYLE.get(m.kind, _MARKER_STYLE['signal'])
         color = m.color or style['color']
         xi = m.index
-        # 向下箭头：从 0.95 -> 0.20，头在 0.20（向下）
-        ax_sig.annotate(
-            '', xy=(xi, 0.20), xytext=(xi, 0.95),
+        y_top = float(lows[xi])   # K 线底部(当日最低价)
+
+        # 从 K 线底部 low 向下画箭头至 y_head(头朝下)
+        ax.annotate(
+            '', xy=(xi, y_head), xytext=(xi, y_top),
             arrowprops=dict(arrowstyle='-|>', color=color, lw=1.6,
                             mutation_scale=14, shrinkA=0, shrinkB=0),
             zorder=5)
-        # 单字母标签
-        ax_sig.text(xi, 0.04, _default_tag(m), ha='center', va='bottom',
-                    fontsize=10, fontweight='bold', color=color, zorder=6)
+        # 顶端贴 K 线底部的小圆点(强调起笔于该 K 线)
+        ax.scatter([xi], [y_top], color=color, s=24, zorder=6,
+                   edgecolors='white', linewidths=0.5)
+        # 头下方单字母标签(白底圆角，避免与网格/线混淆)
+        ax.text(xi, y_lab, _default_tag(m), ha='center', va='center',
+                fontsize=10, fontweight='bold', color=color, zorder=7,
+                bbox=dict(boxstyle='round,pad=0.18', facecolor='white',
+                          edgecolor=color, alpha=0.9, linewidth=0.7))
 
         if m.kind == 'buy' and buy_m is None:
             buy_m = m
         elif m.kind == 'sell':
             sell_ms.append(m)
 
-    # ---- 右下角图例：买入价 + 各卖点价/收益（多卖点多行）----
+    # ---- 右上角图例：买入价 + 各卖点价/收益（多卖点多行）----
     lines: List[str] = []
     if buy_m is not None:
         bp = buy_m.price if buy_m.price is not None else float(closes[buy_m.index])
@@ -249,11 +257,13 @@ def _draw_markers_below(ax_sig, markers, dates, closes, n: int, ax_legend):
 
     if lines:
         legend_text = '\n'.join(lines)
-        ax_legend.text(
-            0.995, 0.02, legend_text, transform=ax_legend.transAxes,
-            ha='right', va='bottom', fontsize=9.5,
-            bbox=dict(boxstyle='round,pad=0.45', facecolor='white',
-                      edgecolor='#888', alpha=0.92, linewidth=0.8),
+        # 图例放在图表右侧外部(fig.text，figure 坐标)，不进入价格主图、不遮挡 K 线。
+        # 主图布局由 plot_candlestick 经 layout rect 压到 figure 左 74%，右侧留给本图例。
+        fig.text(
+            0.755, 0.5, legend_text,
+            ha='left', va='center', fontsize=9.5,
+            bbox=dict(boxstyle='round,pad=0.5', facecolor='white',
+                      edgecolor='#888', alpha=0.95, linewidth=0.8),
             zorder=10)
 
 
@@ -306,8 +316,7 @@ def plot_candlestick(
     if has_vol:
         volumes = np.asarray(volumes, dtype=float)
 
-    use_sig_band = (marker_style == 'below_axis') and bool(markers)
-    fig, ax, ax_sig, ax_vol = _make_axes(figsize, dpi, use_sig_band, show_volume, has_vol)
+    fig, ax, ax_vol = _make_axes(figsize, dpi, show_volume, has_vol)
 
     # 蜡烛图
     _draw_candles(ax, x, opens, highs, lows, closes, n)
@@ -318,8 +327,13 @@ def plot_candlestick(
 
     # 标注
     if markers:
-        if use_sig_band:
-            _draw_markers_below(ax_sig, markers, dates, closes, n, ax)
+        if marker_style == 'below_axis':
+            # 图例外置右侧：把主图+量图布局压到 figure 左 74%，右侧 26% 给 fig.text 图例
+            try:
+                fig.get_layout_engine().set(rect=(0.0, 0.0, 0.74, 1.0))
+            except Exception:
+                pass
+            _draw_markers_below(ax, markers, dates, lows, highs, closes, n, fig)
         else:
             _draw_markers_on_price(ax, markers, dates, closes, n)
 
@@ -331,16 +345,6 @@ def plot_candlestick(
     ax.set_ylabel('价格', fontsize=10)
     ax.grid(True, axis='y', linestyle='--', alpha=0.35)
     ax.set_xlim(-0.5, n - 0.5)
-
-    # 信号带样式（仅 below_axis）
-    if ax_sig is not None:
-        ax_sig.set_ylim(0, 1)
-        ax_sig.set_yticks([])
-        ax_sig.set_ylabel('信号', fontsize=8.5, rotation=0, labelpad=18, va='center')
-        ax_sig.grid(False)
-        ax_sig.set_xlim(-0.5, n - 0.5)
-        for spine in ('top', 'right', 'left'):
-            ax_sig.spines[spine].set_visible(False)
 
     # 成交量副图
     if ax_vol is not None:
@@ -354,7 +358,7 @@ def plot_candlestick(
         ax_vol.set_xlim(-0.5, n - 0.5)
 
     # x 轴日期刻度（稀疏，避免拥挤）放在最底层轴
-    bottom_ax = ax_vol if ax_vol is not None else (ax_sig if ax_sig is not None else ax)
+    bottom_ax = ax_vol if ax_vol is not None else ax
     tick_step = max(1, n // 12)
     tick_idx = list(range(0, n, tick_step))
     if tick_idx and tick_idx[-1] != n - 1:
