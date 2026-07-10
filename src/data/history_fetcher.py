@@ -82,7 +82,8 @@ class DeepHistoryFetcher:
             opens = obj.get('opens', [])
             dates = obj.get('dates', [])
             # 旧缓存可能缺 volumes，视为无效以触发重取
-            if len(closes) >= 60 and len(volumes) == len(closes):
+            # 缓存长度须满足本次请求的 count（否则如火车轨回测要 500 根会拿到旧 320 根）
+            if len(closes) >= self.count and len(volumes) == len(closes):
                 return StockHistory(
                     code='', closes=np.array(closes, dtype=float),
                     volumes=np.array(volumes, dtype=float),

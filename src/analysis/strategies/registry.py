@@ -21,6 +21,7 @@ from .momentum_12_1 import Momentum12_1
 from .momentum_12_1_weekly import Momentum12_1Weekly
 from .fifty_two_week_high import FiftyTwoWeekHigh
 from .tiger_strategy import TigerStrategy
+from .trailroad_strategy import RailroadStrategy
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +32,7 @@ STRATEGY_REGISTRY: Dict[str, Strategy] = {
         Momentum12_1Weekly(),
         FiftyTwoWeekHigh(),
         TigerStrategy(),
+        RailroadStrategy(),
     ]
 }
 
@@ -152,6 +154,17 @@ def run_momentum_scan(
     bench_closes = fetch_benchmark_history_sync(bench_sym)
     logger.info(f"深历史: {len(history_map)}/{len(codes)} 只; 基准 {bench_sym}: "
                 f"{'有' if bench_closes is not None else '无'}")
+
+    # 1b. 火车轨策略需全市场横截面 RPS：预算矩阵并注入策略实例
+    railroad = next((s for s in strategies if s.name == 'railroad_strategy'), None)
+    if railroad is not None:
+        from src.analysis.strategies.trailroad_strategy.rps import (
+            compute_rps_matrix, make_rps_lookup)
+        periods = (railroad.config.rps_120_days, railroad.config.rps_250_days)
+        logger.info(f"火车轨: 预算横截面RPS矩阵({len(history_map)} 股 × periods={periods}) ...")
+        _ad, _di, _ci, _rm = compute_rps_matrix(history_map, periods)
+        railroad._rps_lookup = make_rps_lookup(_ad, _di, _ci, _rm, periods)
+        logger.info(f"火车轨: RPS矩阵就绪({len(_ci)} 股 × {len(_ad)} 全局交易日)")
 
     # 2. 各策略算分（传入 StockHistory）
     per_strategy: Dict[str, Dict] = {s.name: {} for s in strategies}

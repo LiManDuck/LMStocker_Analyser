@@ -68,12 +68,20 @@ STRATEGY_COLUMNS = {
         ('a_change', 'A日涨幅(%)'),
         ('b_change', 'B日涨幅(%)'),
     ],
+    'railroad_strategy': [
+        ('rps_sum', 'RPS和(120+250)'),
+        ('rps120', 'RPS120'),
+        ('rps250', 'RPS250'),
+        ('close_to_250d_high', '距250日高点(%)'),
+        ('max_drawdown_20d', '20日最大回撤(%)'),
+    ],
 }
 
 # 值格式化：百分比键 / 倍数键 / 其他(字符串)
 _PCT_KEYS = {'excess_momentum', 'raw_momentum', 'market_momentum',
              'distance_to_high', 'excess_distance', 'market_distance',
-             'breakout_a_change', 'breakout_b_change'}
+             'breakout_a_change', 'breakout_b_change',
+             'close_to_250d_high', 'max_drawdown_20d'}
 _MULT_KEYS = {'vol_ratio'}
 
 

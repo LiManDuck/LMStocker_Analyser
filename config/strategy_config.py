@@ -55,6 +55,11 @@ STRATEGY_PARAMS = {
         #   bottom_enabled, bottom_lookback, bottom_quantile, recent_days
         # 阶段1 legacy 键(供 tune_taiger.py 沿用): price_change_pct, lookback_days, ...
     },
+    'railroad_strategy': {
+        # 量化火车轨：陶博士 SXHCG 公式默认参数(2.0)
+        # 可覆盖键: rps_sum_min, max_drawdown_20d, close_to_250d_high_min,
+        #   signal_dedup_bars, enable_turnover_filter, min_avg_turnover, recent_days
+    },
 }
 
 # === 回测参数覆盖层（默认空；默认值见 backtest.py 顶部）===

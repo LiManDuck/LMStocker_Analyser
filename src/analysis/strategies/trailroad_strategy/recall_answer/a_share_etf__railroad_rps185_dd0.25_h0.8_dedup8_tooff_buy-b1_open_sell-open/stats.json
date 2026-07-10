@@ -1,0 +1,98 @@
+{
+  "generated_at": "2026-07-10 01:45:24",
+  "universe_count": 2491,
+  "railroad_config": {
+    "rps_sum_min": 185.0,
+    "rps_mode": "cross_sectional",
+    "rps_120_days": 120,
+    "rps_250_days": 250,
+    "c_above_ma20": true,
+    "c_above_ma250_lookback": 30,
+    "c_above_ma250_min_days": 25,
+    "c_above_ma200_lookback": 30,
+    "c_above_ma200_min_days": 25,
+    "c_above_ma20_lookback": 10,
+    "c_above_ma20_min_days": 9,
+    "c_above_ma10_short_lookback": 4,
+    "c_above_ma10_short_min_days": 3,
+    "c_above_ma20_short_lookback": 4,
+    "c_above_ma20_short_min_days": 3,
+    "max_drawdown_20d": 0.25,
+    "close_to_250d_high_min": 0.8,
+    "ma20_rising_lookback": 5,
+    "ma10_above_ma20_lookback": 5,
+    "ma10_rising": true,
+    "ma20_rising": true,
+    "ma10_above_ma20": true,
+    "use_sxhc42": true,
+    "enable_turnover_filter": false,
+    "max_turnover_rate": 10.0,
+    "signal_dedup_bars": 8,
+    "recent_days": 3,
+    "min_avg_turnover": 0.0,
+    "turnover_lookback": 20,
+    "min_history_days": 270
+  },
+  "return_config": {
+    "buy_mode": "b1_open",
+    "sell_mode": "open",
+    "forward_days": [
+      1,
+      2,
+      3,
+      5,
+      10
+    ],
+    "cost_bps": 5.0
+  },
+  "total_signals": 3313,
+  "signal_days": 246,
+  "total_days": 520,
+  "per_forward": {
+    "1": {
+      "valid": 3310,
+      "win_rate": 0.4647,
+      "avg_return_pct": 0.01,
+      "median_return_pct": -0.4,
+      "max_return_pct": 34.92,
+      "min_return_pct": -20.75,
+      "sharpe": 0.002
+    },
+    "2": {
+      "valid": 3301,
+      "win_rate": 0.4608,
+      "avg_return_pct": 0.24,
+      "median_return_pct": -0.71,
+      "max_return_pct": 65.55,
+      "min_return_pct": -30.81,
+      "sharpe": 0.029
+    },
+    "3": {
+      "valid": 3289,
+      "win_rate": 0.4548,
+      "avg_return_pct": 0.41,
+      "median_return_pct": -0.77,
+      "max_return_pct": 80.51,
+      "min_return_pct": -34.69,
+      "sharpe": 0.041
+    },
+    "5": {
+      "valid": 3256,
+      "win_rate": 0.445,
+      "avg_return_pct": 0.57,
+      "median_return_pct": -1.42,
+      "max_return_pct": 68.18,
+      "min_return_pct": -36.65,
+      "sharpe": 0.045
+    },
+    "10": {
+      "valid": 3162,
+      "win_rate": 0.4535,
+      "avg_return_pct": 1.51,
+      "median_return_pct": -1.54,
+      "max_return_pct": 159.77,
+      "min_return_pct": -42.34,
+      "sharpe": 0.085
+    }
+  }
+}
