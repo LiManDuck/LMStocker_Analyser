@@ -8,10 +8,12 @@
     strategy.py  — MarketRegimeStrategy（base.Strategy 接口适配）
 """
 from .config import MarketRegimeConfig
-from .signal import classify_regime, evaluate_day, find_signals, check_latest
+from .signal import classify_regime, evaluate_day, find_signals, check_latest, find_entry_signals
 from .strategy import MarketRegimeStrategy
+from .backtest import MarketRegimeBacktester, RegimeTrade, RegimeStats
 
 __all__ = [
     'MarketRegimeConfig', 'classify_regime', 'evaluate_day',
-    'find_signals', 'check_latest', 'MarketRegimeStrategy',
+    'find_signals', 'check_latest', 'find_entry_signals', 'MarketRegimeStrategy',
+    'MarketRegimeBacktester', 'RegimeTrade', 'RegimeStats',
 ]

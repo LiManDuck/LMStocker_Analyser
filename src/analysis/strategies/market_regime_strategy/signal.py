@@ -168,6 +168,69 @@ def find_signals(code, history, config, restrict_recent=False, benchmark_closes=
     return signals
 
 
+def find_entry_signals(code, history, config, benchmark_closes=None):
+    """回测专用：枚举"首次进入强势区"的事件信号（稀疏化）。
+
+    信号触发条件（同日全部满足）：
+      1. score > signal_threshold
+      2. (require_strong) is_strong 为真（三能力兼备）
+      3. (entry_mode='cross') 前一日非强势（首次进入强势区，避免密集重复信号）
+      4. 距同股上一信号 >= dedup_days
+
+    返回 signal_index 为 trigger 日的 StrategySignal 列表。
+    """
+    closes = _series(history, 'closes')
+    if closes is None:
+        return []
+    closes = np.asarray(closes, dtype=float)
+    dates = list(_series(history, 'dates') or [])
+    n = len(closes)
+    if benchmark_closes is None:
+        return []
+    nb = len(benchmark_closes)
+    if n <= config.min_history_days or nb <= config.min_history_days:
+        return []
+
+    m = min(n, nb)
+    stock = closes[-m:]
+    bench = benchmark_closes[-m:]
+    offset = n - m
+
+    signals = []
+    last_sig = -9999
+    prev_strong = False
+    for i in range(config.min_history_days, m):
+        score, values = evaluate_day(stock, bench, i, config)
+        if score is None:
+            prev_strong = False
+            continue
+        strong = bool(values.get('is_strong', False))
+        qualifies = score > config.signal_threshold
+        if config.require_strong:
+            qualifies = qualifies and strong
+        cur_strong = qualifies
+
+        if cur_strong:
+            # 首次进入：entry_mode='cross' 时要求前一日非强势
+            if config.entry_mode == 'cross' and prev_strong:
+                pass
+            elif config.entry_mode == 'any' and (i - last_sig) < config.dedup_days:
+                pass
+            else:
+                if (i - last_sig) >= config.dedup_days:
+                    orig_i = i + offset
+                    signals.append(StrategySignal(
+                        code=code,
+                        signal_date=(dates[orig_i] if orig_i < len(dates) else str(orig_i)),
+                        signal_index=orig_i,
+                        score=float(score),
+                        values=values,
+                    ))
+                    last_sig = i
+        prev_strong = cur_strong
+    return signals
+
+
 def check_latest(code, history, config, benchmark_closes=None):
     """实时选股：判定最新日(n-1)的得分与能力，返回 values 或 None。"""
     closes = _series(history, 'closes')

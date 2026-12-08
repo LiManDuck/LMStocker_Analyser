@@ -31,7 +31,24 @@ class MarketRegimeConfig:
     up_weight: float = 1.0          # 共振(大盘上升时)
 
     # 回测信号阈值: score(%) 高于该值即视为一个"强势信号日"
-    signal_threshold: float = 0.0
+    signal_threshold: float = 8.0
+
+    # 信号须三能力兼备(抗跌+进攻+共振，无对应窗口则跳过该能力)
+    require_strong: bool = True
+
+    # 入场模式: 'cross' = 首次进入强势区(前一日非强势)才会触发，'any' = 任意强势日
+    entry_mode: str = 'cross'
+
+    # 信号去重: 同一股票两次信号之间至少间隔 N 个交易日
+    dedup_days: int = 20
+
+    # 回测卖出模式: 'stop' = 盘中跌-8%止损 + 最大持有期;
+    #   'fixed_hold' = 固定持有 max_hold_days 个交易日（无止损）
+    exit_mode: str = 'stop'
+    # 回测卖出(stop 模式): 当天盘中跌破昨收 x (1 - drop_exit_pct/100) 即按该价卖出
+    drop_exit_pct: float = 8.0
+    # 最大持有期(交易日): stop 模式未触发止损则持有到期；fixed_hold 模式即固定持有期
+    max_hold_days: int = 40
 
     # 实时扫描窗口
     recent_days: int = 1
