@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""tiger_capture v3 回测报告生成器（固定-8%止损 + 一字板过滤 + 横盘前提 + 内嵌K线图）。
+"""tiger_capture v3 回测报告生成器（盘中跌-8%卖出 + 一字板过滤 + 横盘前提 + 内嵌K线图）。
 
 对回测结果落盘：
   - v3_回测报告.md（配置 + 统计 + 结论 + 逐笔明细，K线图内嵌显示）
@@ -124,7 +124,7 @@ def _conclusion_v3(stats, cfg):
     if not r or r.get("valid", 0) == 0:
         return "无信号, 无法评估."
     parts = [
-        "固定-%.1f%%止损卖出: %d 个信号(剔除一字板%d)中, 已触发止损 %d, 仍持有 %d." % (
+        "盘中跌-%.1f%%卖出: %d 个信号(剔除一字板%d)中, 已触发卖出 %d, 仍持有 %d." % (
             cfg.drop_exit_pct, stats.entered, stats.excluded_yiziban,
             stats.closed, stats.still_holding),
         "胜率 %.0f%%, 平均收益 %+.2f%%, 中位收益 %+.2f%%, 平均持有 %.1f 个交易日." % (
@@ -134,11 +134,11 @@ def _conclusion_v3(stats, cfg):
     ]
     med = r.get("median_return_pct", 0)
     if med > 20:
-        verdict = "该形态(v3)在固定-8%止损规则下整体收益较高, 基本符合强势票特征."
+        verdict = "该形态(v3)在盘中跌-8%卖出规则下整体收益较高, 基本符合强势票特征."
     elif med > 5:
-        verdict = "该形态(v3)在固定-8%止损规则下整体为正但分化较大, 需精选."
+        verdict = "该形态(v3)在盘中跌-8%卖出规则下整体为正但分化较大, 需精选."
     else:
-        verdict = "该形态(v3)在固定-8%止损规则下整体收益一般."
+        verdict = "该形态(v3)在盘中跌-8%卖出规则下整体收益一般."
     return verdict + " " + " ".join(parts)
 
 
@@ -164,14 +164,14 @@ def write_report_v3(ranked, stats, cfg, out_dir, total_codes, total_days, chart_
         "4. 量要求: B 成交量 >= A 成交量 x %.1f。" % cfg.retest_volume_mult,
         "5. 横盘前提: A 之前 %d 个交易日波动不超过 %.1f%%。" % (cfg.sideways_lookback, cfg.sideways_range_pct),
         "6. 异常过滤: 剔除 B+1 一字板（买不进）。",
-        "7. 买入: B+1 开盘；卖出: 盘中跌破买入价 x (1 - %.1f%%) 即按该价卖出（固定 -%.1f%% 止损）。" % (cfg.drop_exit_pct, cfg.drop_exit_pct),
+        "7. 买入: B+1 开盘（T+1，当天不能卖）；卖出: 当天盘中跌破昨收 x (1 - %.1f%%) 即按该价卖出（买入当天触发则次日开盘卖）。" % cfg.drop_exit_pct,
         "",
         "## 配置",
         "~~~json",
         json.dumps(cfg.to_dict(), ensure_ascii=False, indent=2),
         "~~~",
         "",
-        "## 固定-8%止损统计（相对 B+1 开盘买入价）",
+        "## 盘中跌-8%卖出统计（相对 B+1 开盘买入价）",
         "| 指标 | 数值 |",
         "|:--|--:|",
     ]
@@ -199,15 +199,15 @@ def write_report_v3(ranked, stats, cfg, out_dir, total_codes, total_days, chart_
             T, p.get("valid", 0), p.get("win_rate", 0) * 100, p.get("avg_return_pct", 0),
             p.get("median_return_pct", 0), p.get("gt50_pct", 0) * 100, p.get("gt100_pct", 0) * 100))
     L += ["", "## 结论", _conclusion_v3(stats, cfg), "",
-          "## 股票清单（按实现收益降序，前 100 只；完整见 trades.csv）",
+          "## 股票清单（按实现收益降序，全部 %d 只；另见 trades.csv）" % len(ranked),
           "| 代码 | 名称 | B日 | A日 | 间隔 | 破位 | 中间高点 | 量比 | 买入价 | 卖出日 | 收益 | 持有 | 250日 |",
           "|:--|:--|:--|:--|--:|--:|--:|--:|--:|:--|--:|--:|--:|"]
-    for t in ranked[:100]:
+    for t in ranked:
         L.append("| %s | %s | %s | %s | %d | %.2f%% | %.2f%% | %.2fx | %.2f | %s | %+.2f%% | %d | %s |" % (
             t.code, t.name, t.signal_date, t.a_date, t.interval, t.break_pct, t.mid_high_pct,
             t.vol_ratio, t.buy_price, t.exit_date, t.ret_pct, t.holding_days, _f(t, 250)))
     # 逐笔明细 + 内嵌K线图
-    L += ["", "## 逐笔明细与K线图（按实现收益降序，前 %d 只）" % len(chart_list)]
+    L += ["", "## 逐笔明细与K线图（按实现收益降序，全部 %d 只）" % len(chart_list)]
     for i, (t, img) in enumerate(chart_list):
         reason = "已卖出" if t.exit_reason == "stop" else "仍持有"
         L += [
@@ -226,7 +226,7 @@ def write_report_v3(ranked, stats, cfg, out_dir, total_codes, total_days, chart_
     return path
 
 
-def generate_report_v3(history_map, code2name, cfg, out_dir, total_days, horizons=None, chart_top=CHART_TOP):
+def generate_report_v3(history_map, code2name, cfg, out_dir, total_days, horizons=None, chart_top=None):
     bt = TigerCaptureBacktester(cfg, horizons=horizons)
     trades, stats = bt.run(history_map, code2name)
     ranked = sorted(trades, key=lambda t: t.ret_pct, reverse=True)
@@ -238,7 +238,7 @@ def generate_report_v3(history_map, code2name, cfg, out_dir, total_days, horizon
         shutil.rmtree(chart_dir)
     os.makedirs(chart_dir, exist_ok=True)
     chart_list = []
-    for t in ranked[:chart_top]:
+    for t in (ranked if chart_top is None else ranked[:chart_top]):
         hist = history_map.get(t.code)
         if hist is None:
             continue

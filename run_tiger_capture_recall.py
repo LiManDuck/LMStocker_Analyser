@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""tiger_capture 底部两次涨停 v3 回测 CLI（固定止损版）。
+"""tiger_capture 底部两次涨停 v3 回测 CLI（盘中跌-8%卖出版）。
 
 过去三年深历史上枚举底部两次涨停信号（含防二波 + 量要求），
-回测: B+1 开盘买入，盘中跌破买入价 x (1-drop_exit_pct/100) 即按该价卖出(固定-8%止损)。
+回测: B+1 开盘买入，当天盘中跌破昨收 x (1-drop_exit_pct/100) 即按该价卖出。
 输出报告(带股票清单) + trades.csv + stats.json + 逐股K线图(从第一次涨停到卖出)。
 
 运行:
@@ -53,14 +53,14 @@ def main():
     logger = logging.getLogger(__name__)
     logger.info("=== tiger_capture v3 回测脚本启动 ===")
 
-    parser = argparse.ArgumentParser(description="tiger_capture 底部两次涨停 v3 回测(固定-8%止损)")
+    parser = argparse.ArgumentParser(description="tiger_capture 底部两次涨停 v3 回测(盘中跌-8%卖出)")
     parser.add_argument("--universe", default="csi300",
                         help="股票范围(逗号分隔)，可选: " + ",".join(UNIVERSE_RANGES) + "；默认 csi300(本地缓存)")
     parser.add_argument("--limit", type=int, default=None, help="仅取前 N 只做回测(测试用)")
     parser.add_argument("--history-count", type=int, default=800, help="深历史日K根数，默认 800(约三年)")
     parser.add_argument("--horizons", default="5,10,20,40,60,120,250",
                         help="未来观察期(交易日,逗号分隔)，默认 5,10,20,40,60,120,250")
-    parser.add_argument("--chart-top", type=int, default=30, help="画前 N 个信号的K线图，默认 30")
+    parser.add_argument("--chart-top", type=int, default=None, help="只画前 N 个信号的K线图，默认全部")
     parser.add_argument("--include-bj", action="store_true", help="a_share 含北交所(默认不含)")
     parser.add_argument("--out-tag", default=None, help="输出文件夹 tag(默认自动)")
     args = parser.parse_args()
@@ -92,7 +92,7 @@ def main():
     history_map = asyncio.run(fetcher.fetch_many(codes))
     logger.info("深历史: %d/%d 只成功", len(history_map), len(codes))
 
-    print("\n生成回测报告(底部两次涨停 v3, 固定止损)...")
+    print("\n生成回测报告(底部两次涨停 v3, 盘中跌-8%)...")
     ranked, stats = generate_report_v3(history_map, code2name, cfg, out_dir, args.history_count,
                                        horizons=horizons, chart_top=args.chart_top)
 
@@ -102,7 +102,7 @@ def main():
     print("-" * 90)
     r = stats.realized
     if r:
-        print("固定-8%%止损: 胜率 %.0f%%  平均 %+.2f%%  中位 %+.2f%%  平均持有 %.1f日" % (
+        print("盘中跌-8%%卖出: 胜率 %.0f%%  平均 %+.2f%%  中位 %+.2f%%  平均持有 %.1f日" % (
             r.get("win_rate", 0) * 100, r.get("avg_return_pct", 0), r.get("median_return_pct", 0), r.get("avg_holding_days", 0)))
         print("超+20%%: %.0f%%  超+50%%: %.0f%%  翻倍: %.0f%%" % (
             r.get("gt20_pct", 0) * 100, r.get("gt50_pct", 0) * 100, r.get("gt100_pct", 0) * 100))

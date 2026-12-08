@@ -187,16 +187,23 @@ def _fetch_a_share_online(include_bj: bool = False) -> List[Dict[str, str]]:
     return []
 
 
+# 名称关键词排除：过滤掉名称里带这些关键词的标的（如期货公司，避免拉入期货相关内容）
+NAME_EXCLUDE_KEYWORDS = ['期货']
+
+
 def _to_records(raw: Iterable[Dict], type_tag: str) -> List[Dict[str, str]]:
-    """统一打上 market / type 标签。"""
+    """统一打上 market / type 标签，并按名称关键词排除。"""
     records = []
     for item in raw:
         code = str(item.get('code', '')).strip().zfill(6)
         if not code:
             continue
+        name = str(item.get('name', '') or '')
+        if any(kw in name for kw in NAME_EXCLUDE_KEYWORDS):
+            continue
         records.append({
             'code': code,
-            'name': item.get('name', ''),
+            'name': name,
             'market': market_of_code(code),
             'type': type_tag,
         })

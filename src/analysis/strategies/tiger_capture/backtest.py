@@ -98,26 +98,40 @@ class TigerCaptureBacktester:
         o, h, l, c = opens[idx], highs[idx], lows[idx], closes[idx]
         return abs(o - h) < 1e-6 and abs(h - l) < 1e-6 and abs(l - c) < 1e-6
 
-    def _run_exit(self, closes, highs, lows, buy_idx, buy_price):
-        """盘中跌破买入价 x (1 - drop_exit_pct/100) 即卖出，统一按该止损价成交。
+    def _run_exit(self, closes, opens, highs, lows, buy_idx, buy_price):
+        """每天挂条件单：当天盘中跌破「昨收 x (1 - drop_exit_pct/100)」即按该价卖出。
+
+        T+1：买入当天若触发，无法当日卖出，改为下一交易日开盘价卖出。
 
         Returns (exit_idx, exit_price, exit_reason, holding_days, ret_pct, max_gain, max_dd).
         """
         n = len(closes)
         stop = self.config.drop_exit_pct / 100.0
-        stop_price = buy_price * (1.0 - stop)
         exit_idx = -1
+        exit_price = 0.0
+        reason = 'still_holding'
         for t in range(buy_idx, n):
-            if float(lows[t]) <= stop_price:
-                exit_idx = t
+            prev_close = float(closes[t - 1])
+            if prev_close <= 0:
+                continue
+            stop_level = prev_close * (1.0 - stop)
+            if float(lows[t]) <= stop_level:
+                if t == buy_idx and t + 1 < n:
+                    # T+1：买入当天触发，次日开盘价卖出
+                    exit_idx = t + 1
+                    exit_price = float(opens[t + 1]) if opens[t + 1] > 0 else float(closes[t + 1])
+                elif t > buy_idx:
+                    # 当日盘中触发，按 -8% 价格卖出
+                    exit_idx = t
+                    exit_price = stop_level
+                else:
+                    break  # 买入当天触发且无次日数据，视为仍持有
+                reason = 'stop'
                 break
         if exit_idx < 0:
             exit_idx = n - 1
             reason = 'still_holding'
             exit_price = float(closes[exit_idx])
-        else:
-            reason = 'stop'
-            exit_price = stop_price  # 统一按 -8% 价格成交
         holding_days = exit_idx - buy_idx
         ret = (exit_price / buy_price - 1.0) * 100.0
         seg_h = highs[buy_idx:exit_idx + 1]
@@ -151,7 +165,7 @@ class TigerCaptureBacktester:
                     continue
                 # 单日跌超卖出
                 exit_idx, exit_price, reason, holding, ret, mg, md = self._run_exit(
-                    closes, highs, lows, e['buy_idx'], e['buy_price'])
+                    closes, opens, highs, lows, e['buy_idx'], e['buy_price'])
                 t = CaptureTrade(
                     code=code, name=code2name.get(code, ''),
                     signal_date=sig.signal_date, a_date=v.get('a_date', ''),
