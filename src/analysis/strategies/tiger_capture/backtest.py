@@ -54,6 +54,7 @@ class CaptureStats:
     entered: int
     closed: int               # 已触发卖出
     still_holding: int        # 数据窗口内未触发卖出
+    excluded_yiziban: int = 0        # 剔除 B+1 一字板
     per_horizon: Dict[int, Dict[str, float]] = field(default_factory=dict)
     realized: Dict[str, float] = field(default_factory=dict)
 
@@ -89,27 +90,34 @@ class TigerCaptureBacktester:
             })
         return out
 
+    @staticmethod
+    def _is_yiziban(opens, highs, lows, closes, idx):
+        """一字板：当日开=高=低=收（封死，无法买入）。"""
+        if idx < 0 or idx >= len(closes):
+            return False
+        o, h, l, c = opens[idx], highs[idx], lows[idx], closes[idx]
+        return abs(o - h) < 1e-6 and abs(h - l) < 1e-6 and abs(l - c) < 1e-6
+
     def _run_exit(self, closes, highs, lows, buy_idx, buy_price):
-        """单日跌幅超过 drop_exit_pct 个点卖出（让利润奔跑）。
+        """盘中跌破买入价 x (1 - drop_exit_pct/100) 即卖出，统一按该止损价成交。
 
         Returns (exit_idx, exit_price, exit_reason, holding_days, ret_pct, max_gain, max_dd).
         """
         n = len(closes)
         stop = self.config.drop_exit_pct / 100.0
+        stop_price = buy_price * (1.0 - stop)
         exit_idx = -1
-        for t in range(buy_idx + 1, n):
-            prev = float(closes[t - 1])
-            if prev <= 0:
-                continue
-            if float(closes[t]) / prev - 1.0 <= -stop:
+        for t in range(buy_idx, n):
+            if float(lows[t]) <= stop_price:
                 exit_idx = t
                 break
         if exit_idx < 0:
             exit_idx = n - 1
             reason = 'still_holding'
+            exit_price = float(closes[exit_idx])
         else:
             reason = 'stop'
-        exit_price = float(closes[exit_idx])
+            exit_price = stop_price  # 统一按 -8% 价格成交
         holding_days = exit_idx - buy_idx
         ret = (exit_price / buy_price - 1.0) * 100.0
         seg_h = highs[buy_idx:exit_idx + 1]
@@ -121,6 +129,8 @@ class TigerCaptureBacktester:
     def run(self, history_map, code2name=None):
         code2name = code2name or {}
         trades: List[CaptureTrade] = []
+        raw_total = 0
+        excl_yizi = 0
         for code, hist in history_map.items():
             entries = self._entries(code, hist)
             if not entries:
@@ -131,9 +141,17 @@ class TigerCaptureBacktester:
             lows = np.asarray(hist.lows, dtype=float) if getattr(hist, 'lows', None) is not None else closes.copy()
             dates = list(getattr(hist, 'dates', None) or [])
             n = len(closes)
+            raw_total += len(entries)
             for e in entries:
                 sig = e['sig']
                 v = sig.values
+                # 剔除 B+1 一字板（买不进去）
+                if self.config.exclude_yiziban and self._is_yiziban(opens, highs, lows, closes, e['buy_idx']):
+                    excl_yizi += 1
+                    continue
+                # 单日跌超卖出
+                exit_idx, exit_price, reason, holding, ret, mg, md = self._run_exit(
+                    closes, highs, lows, e['buy_idx'], e['buy_price'])
                 t = CaptureTrade(
                     code=code, name=code2name.get(code, ''),
                     signal_date=sig.signal_date, a_date=v.get('a_date', ''),
@@ -145,9 +163,6 @@ class TigerCaptureBacktester:
                     b_change=float(v.get('b_change', 0.0)),
                     buy_date=e['buy_date'], buy_idx=e['buy_idx'], buy_price=e['buy_price'],
                 )
-                # 单日跌超
-                exit_idx, exit_price, reason, holding, ret, mg, md = self._run_exit(
-                    closes, highs, lows, e['buy_idx'], e['buy_price'])
                 t.exit_idx = exit_idx
                 t.exit_price = round(float(exit_price), 4)
                 t.exit_reason = reason
@@ -165,10 +180,10 @@ class TigerCaptureBacktester:
                         t.forward[T] = round((closes[ei] / e['buy_price'] - 1.0) * 100.0, 2)
                 trades.append(t)
 
-        stats = self._stats(trades)
+        stats = self._stats(trades, raw_total, excl_yizi)
         return trades, stats
 
-    def _stats(self, trades):
+    def _stats(self, trades, raw_total=0, excl_yizi=0):
         entered = len(trades)
         closed = sum(1 for t in trades if t.exit_reason == 'stop')
         still = sum(1 for t in trades if t.exit_reason == 'still_holding')
@@ -209,7 +224,9 @@ class TigerCaptureBacktester:
                 per_horizon[T] = {'valid': 0, 'win_rate': 0.0, 'avg_return_pct': 0.0,
                                   'median_return_pct': 0.0, 'gt50_pct': 0.0, 'gt100_pct': 0.0}
         return CaptureStats(
-            horizons=list(self.horizons), total_signals=entered, entered=entered,
-            closed=closed, still_holding=still, per_horizon=per_horizon, realized=realized,
+            horizons=list(self.horizons), total_signals=raw_total, entered=entered,
+            closed=closed, still_holding=still,
+            excluded_yiziban=excl_yizi,
+            per_horizon=per_horizon, realized=realized,
         )
 

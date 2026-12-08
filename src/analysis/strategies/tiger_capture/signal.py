@@ -112,6 +112,13 @@ def find_signals(code, history, config, restrict_recent=False):
             # 量要求：B 量 >= A 量 x retest_volume_mult
             if volumes[a] > 0 and volumes[b] < volumes[a] * config.retest_volume_mult:
                 continue
+            # 横盘前提：A 前 sideways_lookback 个交易日处于横盘（波动不超过 sideways_range_pct）
+            if config.sideways_lookback > 0 and a >= config.sideways_lookback:
+                win = closes[a - config.sideways_lookback:a]
+                if len(win) > 1 and float(np.min(win)) > 0:
+                    rng = (float(np.max(win)) - float(np.min(win))) / float(np.min(win)) * 100.0
+                    if rng > config.sideways_range_pct:
+                        continue
             chosen_a = a
             break  # 取最近一个满足条件的 A
 

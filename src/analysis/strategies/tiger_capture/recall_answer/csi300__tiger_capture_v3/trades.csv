@@ -1,0 +1,2 @@
+﻿code,name,signal_date_b,a_date,interval,break_pct,mid_high_pct,vol_ratio,b_change_pct,buy_date,buy_price,exit_date,exit_price,exit_reason,holding_days,ret_pct,max_gain_pct,max_dd_pct,fwd_5_ret_pct,fwd_10_ret_pct,fwd_20_ret_pct,fwd_40_ret_pct,fwd_60_ret_pct,fwd_120_ret_pct,fwd_250_ret_pct
+000983,山西焦煤,2026-03-23,2026-02-04,27,-1.21,4.68,1.81,9.54,2026-03-24,7.4400,2026-12-08,6.1800,still_holding,174,-16.9400,7.2600,-23.9200,-11.4200,-13.3100,-15.0500,-12.1000,-13.1700,-10.0800,

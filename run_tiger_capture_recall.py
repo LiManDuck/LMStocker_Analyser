@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""tiger_capture 底部两次涨停 v2 回测 CLI（单日跌超版）。
+"""tiger_capture 底部两次涨停 v3 回测 CLI（固定止损版）。
 
 过去三年深历史上枚举底部两次涨停信号（含防二波 + 量要求），
-回测: B+1 开盘买入，单日跌幅超过 drop_exit_pct 个点当日收盘价卖出。
+回测: B+1 开盘买入，盘中跌破买入价 x (1-drop_exit_pct/100) 即按该价卖出(固定-8%止损)。
 输出报告(带股票清单) + trades.csv + stats.json + 逐股K线图(从第一次涨停到卖出)。
 
 运行:
@@ -34,7 +34,7 @@ from config.config import LOG_CONFIG
 from config.stock_universe import get_universe_stocks, UNIVERSE_RANGES
 from src.data.history_fetcher import DeepHistoryFetcher
 from src.analysis.strategies.tiger_capture.config import TigerCaptureConfig
-from src.analysis.strategies.tiger_capture.recall import generate_report_v2
+from src.analysis.strategies.tiger_capture.recall import generate_report_v3
 from src.analysis.strategies.tiger_capture.backtest import DEFAULT_HORIZONS
 
 
@@ -51,9 +51,9 @@ def setup_logging():
 def main():
     setup_logging()
     logger = logging.getLogger(__name__)
-    logger.info("=== tiger_capture v2 回测脚本启动 ===")
+    logger.info("=== tiger_capture v3 回测脚本启动 ===")
 
-    parser = argparse.ArgumentParser(description="tiger_capture 底部两次涨停 v2 回测(单日跌超)")
+    parser = argparse.ArgumentParser(description="tiger_capture 底部两次涨停 v3 回测(固定-8%止损)")
     parser.add_argument("--universe", default="csi300",
                         help="股票范围(逗号分隔)，可选: " + ",".join(UNIVERSE_RANGES) + "；默认 csi300(本地缓存)")
     parser.add_argument("--limit", type=int, default=None, help="仅取前 N 只做回测(测试用)")
@@ -69,7 +69,7 @@ def main():
     horizons = [int(x) for x in args.horizons.split(",") if x.strip()]
     repo_root = os.path.dirname(os.path.abspath(__file__))
     univ_prefix = args.universe.replace(",", "_").replace(" ", "")
-    tag = args.out_tag or ("%s__tiger_capture_v2" % univ_prefix)
+    tag = args.out_tag or ("%s__tiger_capture_v3" % univ_prefix)
     out_dir = os.path.join(repo_root, "src", "analysis", "strategies", "tiger_capture", "recall_answer", tag)
     logger.info("TigerCaptureConfig=%s", cfg.to_dict())
     logger.info("输出目录=%s", out_dir)
@@ -92,25 +92,26 @@ def main():
     history_map = asyncio.run(fetcher.fetch_many(codes))
     logger.info("深历史: %d/%d 只成功", len(history_map), len(codes))
 
-    print("\n生成回测报告(底部两次涨停 v2, 单日跌超)...")
-    ranked, stats = generate_report_v2(history_map, code2name, cfg, out_dir, args.history_count,
+    print("\n生成回测报告(底部两次涨停 v3, 固定止损)...")
+    ranked, stats = generate_report_v3(history_map, code2name, cfg, out_dir, args.history_count,
                                        horizons=horizons, chart_top=args.chart_top)
 
     print("\n" + "=" * 90)
-    print("tiger_capture v2 底部两次涨停  池: %d 只  总信号: %d" % (len(codes), stats.total_signals))
+    print("tiger_capture v3 底部两次涨停  池: %d 只  总信号: %d" % (len(codes), stats.total_signals))
+    print("  剔除一字板: %d" % stats.excluded_yiziban)
     print("-" * 90)
     r = stats.realized
     if r:
-        print("单日跌超: 胜率 %.0f%%  平均 %+.2f%%  中位 %+.2f%%  平均持有 %.1f日" % (
+        print("固定-8%%止损: 胜率 %.0f%%  平均 %+.2f%%  中位 %+.2f%%  平均持有 %.1f日" % (
             r.get("win_rate", 0) * 100, r.get("avg_return_pct", 0), r.get("median_return_pct", 0), r.get("avg_holding_days", 0)))
         print("超+20%%: %.0f%%  超+50%%: %.0f%%  翻倍: %.0f%%" % (
             r.get("gt20_pct", 0) * 100, r.get("gt50_pct", 0) * 100, r.get("gt100_pct", 0) * 100))
     print("=" * 90)
     print("\n[OK] 报告已写入 %s/" % out_dir)
-    print("   - v2_回测报告.md  (配置+统计+结论+股票清单)")
+    print("   - v3_回测报告.md  (配置+统计+结论+股票清单)")
     print("   - trades.csv / stats.json")
-    print("   - charts/  (逐股K线图)")
-    logger.info("=== tiger_capture v2 回测完成 ===")
+    print("   - .images/  (逐股K线图，已内嵌进 v3_回测报告.md)")
+    logger.info("=== tiger_capture v3 回测完成 ===")
     return 0
 
 
