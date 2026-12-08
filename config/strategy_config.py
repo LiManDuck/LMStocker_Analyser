@@ -55,6 +55,17 @@ STRATEGY_PARAMS = {
         #   bottom_enabled, bottom_lookback, bottom_quantile, recent_days
         # 阶段1 legacy 键(供 tune_taiger.py 沿用): price_change_pct, lookback_days, ...
     },
+    'tiger_capture': {
+        # tiger_capture(底部两次涨停)：默认用 TigerCaptureConfig 内置默认值
+        # (主板涨停9.5%/创业板19.5%，间隔10~90交易日，允许5个点破位，无成交量要求)。
+        # 可覆盖键: limit_up_pct_main, limit_up_pct_gem, limit_up_pct_bj,
+        #   min_interval_days, max_interval_days, break_tolerance_pct, recent_days
+    },
+    'market_regime_strategy': {
+        # 大盘阶段分析(抗跌/进攻/共振)：默认 windows=[5,10,15,30]，阶段阈值2%。
+        # 可覆盖键: windows, regime_threshold_pct, down_weight, sideways_weight,
+        #   up_weight, signal_threshold, recent_days, min_history_days
+    },
     'railroad_strategy': {
         # 量化火车轨：陶博士 SXHCG 公式默认参数(2.0)
         # 可覆盖键: rps_sum_min, max_drawdown_20d, close_to_250d_high_min,

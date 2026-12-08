@@ -1,48 +1,58 @@
-a# 沪深300股票量化分析系统
+# 沪深300股票量化分析系统
 
-基于MA60趋势择时的沪深300量化选股系统。牛市进攻、熊市防守，追求低回撤高收益。
+基于 MA60 趋势择时的量化选股系统，已扩展为多策略可插拔的分析框架：
+牛市进攻、熊市防守，叠加动量/突破/涨停/火车轨/大盘阶段等多种独立策略。
 
-## 策略逻辑
+## 策略总览
 
-```
-沪深300 > MA60 → 牛市 → 进攻模式（高动量 + 高成长）
-沪深300 < MA60 → 熊市 → 超防守模式（低波动 + 低PB + 高ROE + 小回撤）
-```
+| 策略 | 名称 | 说明 |
+|------|------|------|
+| MA60 趋势择时 | 进攻/超防守 | 沪深300 收盘价 vs MA60，牛市高动量+高成长，熊市低波动+低PB+高ROE |
+| momentum_12_1 | 12-1 月动量 | 过去12个月(刨除最近1个月)经典动量，沪深300 基线调整 |
+| momentum_12_1_weekly | 12-1 周动量 | 同上，周尺度 |
+| fifty_two_week_high | 52周新高距离 | George-Hwang 经典变体 |
+| tiger_capture | 底部两次涨停 | 底部两次涨停(间隔10~90日)，洗盘不破首日开盘超过5个点，无成交量要求 |
+| railroad_strategy | 量化火车轨 | 陶博士 SXHCG 公式：RPS120+RPS250 + 均线多头 + 小回撤 + 右侧趋势 |
+| market_regime_strategy | 大盘阶段分析 | 按5/10/15/30日划分大盘(下跌/震荡/上升)，选出抗跌/进攻/共振的强势票 |
+
+## 核心策略逻辑（MA60 趋势择时）
+
+~~~
+沪深300 > MA60 => 牛市 => 进攻模式（高动量 + 高成长）
+沪深300 < MA60 => 熊市 => 超防守模式（低波动 + 低PB + 高ROE + 小回撤）
+~~~
 
 - 止损: 单只 -5%
 - 持仓: 最多6只，7个交易日调仓
-- 回测(2024-01-02~2026-05-13): +92.80%收益，16.5%最大回撤，51.9%胜率，超额+45.20%
+- 回测(2024-01-02 ~ 2026-05-13): +92.80%收益，16.5%最大回撤，51.9%胜率，超额+45.20%
 
-## 参数优化验证
+## 策略插件架构
 
-通过逐日模拟对比不同参数组合（2024-2026，576个交易日）：
+所有策略实现统一的 Strategy 接口（src/analysis/strategies/base.py），每个策略同时提供：
+- compute(code, history, benchmark_closes) — 实时打分（用于选股/邮件）
+- generate_signals(code, history, benchmark_closes) — 历史信号枚举（用于回测）
 
-### 持仓数量
+策略通过 src/analysis/strategies/registry.py 注册，参数在 config/strategy_config.py 可配置，
+支持可选多个策略与策略无关的回测 pipeline。
 
-| 数量 | 收益 | 最大回撤 | 结论 |
-|------|------|----------|------|
-| 5只 | +109.40% | 17.4% | 集中度过高 |
-| **6只** | **+131.99%** | **11.8%** | 最优 |
+### 大盘阶段分析策略（market_regime_strategy）
 
-### 持仓周期
+直接基于股票点数与大盘点数的波动，在 5/10/15/30 个交易日观察窗口上把大盘划分为三个阶段，
+找出三种能力兼备的强势票：
+- 大盘下跌时抗跌（股票跌幅小于大盘）
+- 大盘震荡时进攻（股票自身仍上涨）
+- 大盘上升时主动共振（股票涨幅不低于大盘）
 
-| 周期 | 收益 | 最大回撤 | 结论 |
-|------|------|----------|------|
-| 5天 | +86.13% | 25.4% | 交易成本过高 |
-| **7天** | **+131.99%** | **11.8%** | 最优 |
-| 10天 | +69.13% | 16.0% | 反应迟钝 |
+### tiger_capture 策略（底部两次涨停）
 
-### 止损率
-
-| 止损 | 收益 | 最大回撤 | 结论 |
-|------|------|----------|------|
-| **-5%** | **+131.99%** | **11.8%** | 最优 |
-| -7% | +101.96% | 22.5% | 亏损过深 |
-| -10% | +99.78% | 23.1% | 回撤翻倍 |
+底部存在两次涨停，取消成交量要求：
+- A、B 各为一次涨停（主板约10%、创业板/科创板约20%）
+- 两次涨停间隔 10~90 个交易日
+- A 到 B 洗盘期任一日最低价不低于 A 开盘价 x (1-5%)，即允许最多 5 个点的破位
 
 ## 快速开始
 
-```bash
+~~~
 pip install -r requirements.txt
 
 # 配置邮箱（可选）
@@ -51,61 +61,117 @@ cp .env.example .env
 
 # 执行分析
 python main.py --mode analysis
-```
+~~~
 
 ## 运行模式
 
 | 模式 | 命令 | 说明 |
 |------|------|------|
-| 手动分析 | `python main.py --mode analysis` | 立即执行一次分析 |
-| 守护进程 | `python main.py --mode daemon` | 定时自动分析+发邮件 |
-| 发送邮件 | `python main.py --mode email` | 发送最近一次分析报告 |
-| 回测 | `python run_backtest_optimized.py` | 历史数据回测验证 |
+| 手动分析 | python main.py --mode analysis | 立即执行一次 MA60 分析 |
+| 守护进程 | python main.py --mode daemon | 定时自动分析+发邮件 |
+| 发送邮件 | python main.py --mode email | 发送最近一次分析报告 |
+| 多策略选股 | python main.py --mode momentum | 多策略扫描 + 一键邮件前100只 |
+| 策略回测 | python main.py --mode backtest | 各策略信号买入持有N日统计 |
 
-## 评分体系
+### 多策略选股（一键邮件）
 
-### 进攻模式（牛市）
+~~~
+python send_momentum_report.py                        # 默认 a_share,etf，前100只，发邮件
+python send_momentum_report.py --strategies tiger_capture,market_regime_strategy
+python send_momentum_report.py --limit 50 --no-send   # 小样本验证，不发邮件
+~~~
 
-基础评分（技术面+估值+盈利+安全+股息）+ 动量加分（最高12分）+ 成长加分（5分）
+### 策略回测
 
-### 超防守模式（熊市）
+~~~
+python run_strategy_backtest.py                                   # 全策略回测 csi300 输出到 test/
+python run_strategy_backtest.py --strategies tiger_capture --limit 50
+python run_strategy_backtest.py --forward-days 10
+~~~
 
-| 维度 | 权重 | 指标 |
-|------|------|------|
-| 低波动 | 30分 | 20日收益率标准差 |
-| 低PB | 25分 | 市净率越低越好 |
-| 高ROE | 25分 | 净资产收益率 |
-| 小回撤 | 20分 | 20日最大回撤 |
-| 温和动量 | 5分 | 0~5%正动量加分 |
+### 专项回测复盘
+
+~~~
+# tiger_capture 底部两次涨停（不按固定卖出，观测未来多个交易日涨幅分布）
+python run_tiger_capture_recall.py --universe csi300
+python run_tiger_capture_recall.py --universe a_share --history-count 800
+
+# 量化火车轨回测复盘
+python run_railroad_recall.py --preset default --universe csi300
+~~~
+
+## 参数优化验证（MA60 策略）
+
+通过逐日模拟对比不同参数组合（2024-2026，576个交易日）：
+
+### 持仓数量
+
+| 数量 | 收益 | 最大回撤 | 结论 |
+|------|------|----------|------|
+| 5只 | +109.40% | 17.4% | 集中度过高 |
+| 6只 | +131.99% | 11.8% | 最优 |
+
+### 持仓周期
+
+| 周期 | 收益 | 最大回撤 | 结论 |
+|------|------|----------|------|
+| 5天 | +86.13% | 25.4% | 交易成本过高 |
+| 7天 | +131.99% | 11.8% | 最优 |
+| 10天 | +69.13% | 16.0% | 反应迟钝 |
+
+### 止损率
+
+| 止损 | 收益 | 最大回撤 | 结论 |
+|------|------|----------|------|
+| -5% | +131.99% | 11.8% | 最优 |
+| -7% | +101.96% | 22.5% | 亏损过深 |
+| -10% | +99.78% | 23.1% | 回撤翻倍 |
 
 ## 技术栈
 
-- **数据源**: 腾讯财经K线API + akshare财报数据
-- **分析**: pandas, numpy
-- **异步**: aiohttp（并发获取300只股票数据）
-- **通知**: SMTP 邮件（QQ邮箱）
-- **调度**: schedule 定时任务
+- 数据源: 腾讯财经K线API + akshare 财报数据
+- 分析: pandas, numpy
+- 异步: aiohttp（并发获取股票数据）
+- 通知: SMTP 邮件（QQ邮箱）
+- 调度: schedule 定时任务
 
 ## 项目结构
 
-```
-├── main.py                 # 主入口
-├── run_backtest_optimized.py  # 回测脚本
+~~~
+├── main.py                     # 主入口
+├── send_momentum_report.py     # 多策略选股一键邮件
+├── run_strategy_backtest.py    # 策略回测（信号买入持有N日）
+├── run_tiger_capture_recall.py # tiger_capture 专项回测复盘
+├── run_railroad_recall.py      # 火车轨专项回测复盘
+├── run_backtest_optimized.py   # MA60 策略回测脚本
 ├── config/
-│   ├── config.py           # 筛选参数（PE、止损、持仓数）
-│   └── backtest_config.py  # 回测参数
+│   ├── config.py               # 筛选参数（PE、止损、持仓数）
+│   ├── backtest_config.py      # 回测参数
+│   ├── strategy_config.py      # 各策略参数覆盖层
+│   └── stock_universe.py       # 股票池 + 代码市场前缀映射
 ├── src/
 │   ├── data/
 │   │   ├── async_data_fetcher.py      # 异步数据获取（动量+波动率+回撤）
+│   │   ├── history_fetcher.py         # 深历史OHLCV批量获取（磁盘缓存）
 │   │   └── financial_report_fetcher.py # 财报数据（ROE、利润增长）
 │   ├── analysis/
 │   │   ├── stock_filter.py    # 三种评分模式（基础/进攻/超防守）
-│   │   └── market_analyzer.py # MA60趋势检测 + 模式切换
+│   │   ├── market_analyzer.py # MA60趋势检测 + 模式切换
+│   │   └── strategies/        # 可插拔策略包
+│   │       ├── base.py        # Strategy 抽象基类
+│   │       ├── registry.py    # 策略注册表 + 扫描/回测编排
+│   │       ├── backtest.py    # 策略无关回测 pipeline
+│   │       ├── momentum_12_1.py / momentum_12_1_weekly.py
+│   │       ├── fifty_two_week_high.py
+│   │       ├── tiger_capture/     # 底部两次涨停
+│   │       ├── railroad_strategy/ # 量化火车轨
+│   │       └── market_regime_strategy/  # 大盘阶段分析
 │   ├── notification/          # 邮件发送
+│   ├── visualization/         # K线图绘制（公共接口）
 │   └── scheduler/             # 定时任务
 ├── reports/                   # 生成的分析报告
 └── plot_daily_curve.py        # 回测净值曲线可视化
-```
+~~~
 
 ## 许可证
 

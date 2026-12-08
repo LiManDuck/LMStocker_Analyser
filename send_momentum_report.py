@@ -62,11 +62,11 @@ STRATEGY_COLUMNS = {
         ('excess_distance', '超额距离(%)'),
         ('market_distance', '市场距离(%)'),
     ],
-    'tiger_strategy': [
-        ('vol_ratio', '二次放量倍数'),
-        ('a_date', 'A日'),
-        ('a_change', 'A日涨幅(%)'),
-        ('b_change', 'B日涨幅(%)'),
+    'tiger_capture': [
+        ('b_change', 'B日涨停(%)'),
+        ('a_change', 'A日涨停(%)'),
+        ('interval', '间隔(交易日)'),
+        ('break_pct', '破位(%)'),
     ],
     'railroad_strategy': [
         ('rps_sum', 'RPS和(120+250)'),
@@ -75,13 +75,23 @@ STRATEGY_COLUMNS = {
         ('close_to_250d_high', '距250日高点(%)'),
         ('max_drawdown_20d', '20日最大回撤(%)'),
     ],
+    'market_regime_strategy': [
+        ('avg_excess_pct', '平均超额(%)'),
+        ('avg_stock_ret_pct', '个股平均涨幅(%)'),
+        ('avg_market_ret_pct', '大盘平均涨幅(%)'),
+        ('n_down', '下跌窗口数'),
+        ('n_sideways', '震荡窗口数'),
+        ('n_up', '上升窗口数'),
+    ],
 }
 
 # 值格式化：百分比键 / 倍数键 / 其他(字符串)
 _PCT_KEYS = {'excess_momentum', 'raw_momentum', 'market_momentum',
              'distance_to_high', 'excess_distance', 'market_distance',
              'breakout_a_change', 'breakout_b_change',
-             'close_to_250d_high', 'max_drawdown_20d'}
+             'close_to_250d_high', 'max_drawdown_20d',
+             'avg_excess_pct', 'avg_stock_ret_pct', 'avg_market_ret_pct',
+             'a_change', 'b_change', 'break_pct'}
 _MULT_KEYS = {'vol_ratio'}
 
 
