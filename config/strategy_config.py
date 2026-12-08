@@ -56,10 +56,12 @@ STRATEGY_PARAMS = {
         # 阶段1 legacy 键(供 tune_taiger.py 沿用): price_change_pct, lookback_days, ...
     },
     'tiger_capture': {
-        # tiger_capture(底部两次涨停)：默认用 TigerCaptureConfig 内置默认值
-        # (主板涨停9.5%/创业板19.5%，间隔10~90交易日，允许5个点破位，无成交量要求)。
+        # tiger_capture(底部两次涨停 v2)：默认用 TigerCaptureConfig 内置默认值
+        # (主板涨停9.5%/创业板19.5%，间隔10~90交易日，允许5个点破位；
+        #  防二波中间高点<=A最高5个点；量要求 B量>=1.5xA量；单日跌超8个点卖出)。
         # 可覆盖键: limit_up_pct_main, limit_up_pct_gem, limit_up_pct_bj,
-        #   min_interval_days, max_interval_days, break_tolerance_pct, recent_days
+        #   min_interval_days, max_interval_days, break_tolerance_pct,
+        #   mid_high_tolerance_pct, retest_volume_mult, drop_exit_pct, recent_days
     },
     'market_regime_strategy': {
         # 大盘阶段分析(抗跌/进攻/共振)：默认 windows=[5,10,15,30]，阶段阈值2%。

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""tiger_capture 策略信号检测（底部两次涨停）。
+"""tiger_capture 策略信号检测（底部两次涨停，v2 修正版）。
 
 纯函数：依据 TigerCaptureConfig 在整段历史上枚举所有"底部两次涨停"信号(B日)。
 
@@ -8,9 +8,11 @@
     A = 第一次涨停日：当日涨幅 >= 涨停阈值（按代码板块判定 10%/20%/30%）
     B = 第二次涨停日：同上
     间隔: min_interval_days <= B - A <= max_interval_days
-    洗盘: A→B 间任一日最低价 >= A 当日开盘价 × (1 - break_tolerance_pct/100)
+    洗盘: A->B 间任一日最低价 >= A 当日开盘价 x (1 - break_tolerance_pct/100)
+    防二波: A->B 间最高价 <= A 当日最高价 x (1 + mid_high_tolerance_pct/100)
+    量要求: B 当日成交量 >= A 当日成交量 x retest_volume_mult
 
-信号触发日 = B；score = B 日涨幅(%)。无任何成交量要求（用户明确取消量的要求）。
+信号触发日 = B；score = B 日涨幅(%)。
 """
 from typing import List, Optional
 import numpy as np
@@ -59,13 +61,17 @@ def find_signals(code, history, config, restrict_recent=False):
         return []
     closes = _series(history, 'closes')
     lows = _series(history, 'lows')
+    highs = _series(history, 'highs')
     opens = _series(history, 'opens')
+    volumes = _series(history, 'volumes')
     dates = _series(history, 'dates') or []
     if closes is None or lows is None:
         return []
     closes = np.asarray(closes, dtype=float)
     lows = np.asarray(lows, dtype=float)
+    highs = np.asarray(highs, dtype=float) if highs is not None else closes.copy()
     opens = np.asarray(opens, dtype=float) if opens is not None else closes.copy()
+    volumes = np.asarray(volumes, dtype=float) if volumes is not None else np.ones_like(closes)
     n = len(closes)
     if n < config.min_history_days:
         return []
@@ -79,6 +85,7 @@ def find_signals(code, history, config, restrict_recent=False):
         chg_pct = (closes - prev_close) / np.where(prev_close == 0, np.nan, prev_close) * 100.0
 
     tol = config.break_tolerance_pct / 100.0
+    mid_tol = config.mid_high_tolerance_pct / 100.0
     signals: List[StrategySignal] = []
 
     for bi in range(1, len(lim)):
@@ -94,8 +101,17 @@ def find_signals(code, history, config, restrict_recent=False):
             seg = lows[a + 1:b]
             if seg.size == 0:
                 continue
+            # 洗盘：最低价不破 A 开盘价超过 break_tolerance_pct 个点
             if float(np.min(seg)) < opens[a] * (1.0 - tol):
-                continue  # 破位超过允许阈值
+                continue
+            # 防二波：中间最高点不高于 A 最高价超过 mid_high_tolerance_pct 个点
+            seg_h = highs[a + 1:b]
+            if seg_h.size and highs[a] > 0:
+                if float(np.max(seg_h)) > highs[a] * (1.0 + mid_tol):
+                    continue
+            # 量要求：B 量 >= A 量 x retest_volume_mult
+            if volumes[a] > 0 and volumes[b] < volumes[a] * config.retest_volume_mult:
+                continue
             chosen_a = a
             break  # 取最近一个满足条件的 A
 
@@ -104,8 +120,12 @@ def find_signals(code, history, config, restrict_recent=False):
 
         a = chosen_a
         seg = lows[a + 1:b]
+        seg_h = highs[a + 1:b]
         min_low = float(np.min(seg)) if seg.size else float(opens[a])
+        max_high = float(np.max(seg_h)) if seg_h.size else float(highs[a])
         break_pct = (opens[a] - min_low) / opens[a] * 100.0 if opens[a] > 0 else 0.0
+        mid_high_pct = (max_high - highs[a]) / highs[a] * 100.0 if highs[a] > 0 else 0.0
+        vol_ratio = (volumes[b] / volumes[a]) if volumes[a] > 0 else 0.0
         b_change = float(chg_pct[b]) if not np.isnan(chg_pct[b]) else 0.0
         a_change = float(chg_pct[a]) if not np.isnan(chg_pct[a]) else 0.0
 
@@ -119,6 +139,7 @@ def find_signals(code, history, config, restrict_recent=False):
                 'a_date': (dates[a] if a < len(dates) else str(a)),
                 'a_open': float(opens[a]),
                 'a_close': float(closes[a]),
+                'a_high': float(highs[a]),
                 'a_change': round(a_change, 2),
                 'b_index': float(b),
                 'b_close': float(closes[b]),
@@ -126,9 +147,13 @@ def find_signals(code, history, config, restrict_recent=False):
                 'interval': float(b - a),
                 'min_low': round(min_low, 4),
                 'break_pct': round(break_pct, 2),
+                'max_high': round(max_high, 4),
+                'mid_high_pct': round(mid_high_pct, 2),
+                'vol_ratio': round(vol_ratio, 2),
             },
         ))
 
     if restrict_recent and signals:
         signals = [s for s in signals if (n - 1 - s.signal_index) < config.recent_days]
     return signals
+

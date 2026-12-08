@@ -11,7 +11,7 @@
 | momentum_12_1 | 12-1 月动量 | 过去12个月(刨除最近1个月)经典动量，沪深300 基线调整 |
 | momentum_12_1_weekly | 12-1 周动量 | 同上，周尺度 |
 | fifty_two_week_high | 52周新高距离 | George-Hwang 经典变体 |
-| tiger_capture | 底部两次涨停 | 底部两次涨停(间隔10~90日)，洗盘不破首日开盘超过5个点，无成交量要求 |
+| tiger_capture | 底部两次涨停 | 底部两次涨停(间隔10~90日)+防二波+二次放量，单日跌超8点卖出 |
 | railroad_strategy | 量化火车轨 | 陶博士 SXHCG 公式：RPS120+RPS250 + 均线多头 + 小回撤 + 右侧趋势 |
 | market_regime_strategy | 大盘阶段分析 | 按5/10/15/30日划分大盘(下跌/震荡/上升)，选出抗跌/进攻/共振的强势票 |
 
@@ -43,12 +43,15 @@
 - 大盘震荡时进攻（股票自身仍上涨）
 - 大盘上升时主动共振（股票涨幅不低于大盘）
 
-### tiger_capture 策略（底部两次涨停）
+### tiger_capture 策略（底部两次涨停 v2）
 
-底部存在两次涨停，取消成交量要求：
+底部存在两次涨停：
 - A、B 各为一次涨停（主板约10%、创业板/科创板约20%）
 - 两次涨停间隔 10~90 个交易日
-- A 到 B 洗盘期任一日最低价不低于 A 开盘价 x (1-5%)，即允许最多 5 个点的破位
+- A 到 B 洗盘期任一日最低价不低于 A 开盘价 x (1-5%)，允许最多 5 个点破位
+- 防二波：A 到 B 中间最高点不高于 A 最高价超过 5 个点
+- 量要求：B 成交量 >= A 成交量 x 1.5
+- 回测卖出：B+1 开盘买入，单日跌幅超过 8 个点当日收盘价卖出
 
 ## 快速开始
 
@@ -92,7 +95,10 @@ python run_strategy_backtest.py --forward-days 10
 ### 专项回测复盘
 
 ~~~
-# tiger_capture 底部两次涨停（不按固定卖出，观测未来多个交易日涨幅分布）
+# 刷新全A股深历史缓存（首次或缓存过期后）
+python refresh_history.py
+
+# tiger_capture 底部两次涨停（单日跌超8点卖出 + 逐股K线图）
 python run_tiger_capture_recall.py --universe csi300
 python run_tiger_capture_recall.py --universe a_share --history-count 800
 
@@ -144,6 +150,7 @@ python run_railroad_recall.py --preset default --universe csi300
 ├── run_tiger_capture_recall.py # tiger_capture 专项回测复盘
 ├── run_railroad_recall.py      # 火车轨专项回测复盘
 ├── run_backtest_optimized.py   # MA60 策略回测脚本
+├── refresh_history.py         # 刷新全A股深历史缓存
 ├── config/
 │   ├── config.py               # 筛选参数（PE、止损、持仓数）
 │   ├── backtest_config.py      # 回测参数
@@ -170,8 +177,14 @@ python run_railroad_recall.py --preset default --universe csi300
 │   ├── visualization/         # K线图绘制（公共接口）
 │   └── scheduler/             # 定时任务
 ├── reports/                   # 生成的分析报告
+├── docs/                      # 开发文档/代码仓开发指导
 └── plot_daily_curve.py        # 回测净值曲线可视化
 ~~~
+
+## 文档
+
+- 代码仓开发指导（模块结构 + 回测 + 各策略版本/结果）：docs/代码仓开发指导.md
+- 各策略说明 + 版本历史 + 结果：src/analysis/strategies/<策略>/docs/策略说明.md
 
 ## 许可证
 
