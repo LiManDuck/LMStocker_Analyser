@@ -1,0 +1,108 @@
+{
+  "generated_at": "2026-12-10 00:53:04",
+  "universe_count": 3086,
+  "total_days": 800,
+  "config": {
+    "limit_up_pct_main": 9.5,
+    "limit_up_pct_gem": 19.5,
+    "limit_up_pct_bj": 29.5,
+    "min_interval_days": 10,
+    "max_interval_days": 90,
+    "break_tolerance_pct": 2.0,
+    "mid_high_tolerance_pct": 9.9,
+    "retest_volume_mult": 1.5,
+    "drop_exit_pct": 8.0,
+    "drop_green_exit_pct": 5.0,
+    "sideways_lookback": 20,
+    "sideways_range_pct": 12.0,
+    "exclude_yiziban": true,
+    "recent_days": 3,
+    "min_history_days": 90
+  },
+  "horizons": [
+    5,
+    10,
+    20,
+    40,
+    60,
+    120,
+    250
+  ],
+  "total_signals": 41,
+  "entered": 40,
+  "closed": 40,
+  "still_holding": 0,
+  "excluded_yiziban": 1,
+  "realized": {
+    "valid": 40,
+    "win_rate": 0.425,
+    "avg_return_pct": 1.01,
+    "median_return_pct": -4.0,
+    "max_return_pct": 32.69,
+    "min_return_pct": -19.32,
+    "gt20_pct": 0.1,
+    "gt50_pct": 0.0,
+    "gt100_pct": 0.0,
+    "avg_holding_days": 10.4,
+    "median_holding_days": 4.0,
+    "sharpe": 0.077
+  },
+  "per_horizon": {
+    "5": {
+      "valid": 40,
+      "win_rate": 0.35,
+      "avg_return_pct": -1.33,
+      "median_return_pct": -2.5,
+      "gt50_pct": 0.0,
+      "gt100_pct": 0.0
+    },
+    "10": {
+      "valid": 40,
+      "win_rate": 0.3,
+      "avg_return_pct": -4.74,
+      "median_return_pct": -3.5,
+      "gt50_pct": 0.0,
+      "gt100_pct": 0.0
+    },
+    "20": {
+      "valid": 40,
+      "win_rate": 0.375,
+      "avg_return_pct": -4.02,
+      "median_return_pct": -7.3,
+      "gt50_pct": 0.0,
+      "gt100_pct": 0.0
+    },
+    "40": {
+      "valid": 39,
+      "win_rate": 0.4359,
+      "avg_return_pct": -3.42,
+      "median_return_pct": -7.38,
+      "gt50_pct": 0.0256,
+      "gt100_pct": 0.0
+    },
+    "60": {
+      "valid": 37,
+      "win_rate": 0.3514,
+      "avg_return_pct": -6.54,
+      "median_return_pct": -6.2,
+      "gt50_pct": 0.0,
+      "gt100_pct": 0.0
+    },
+    "120": {
+      "valid": 35,
+      "win_rate": 0.3714,
+      "avg_return_pct": -2.41,
+      "median_return_pct": -13.71,
+      "gt50_pct": 0.0571,
+      "gt100_pct": 0.0
+    },
+    "250": {
+      "valid": 29,
+      "win_rate": 0.3448,
+      "avg_return_pct": -2.3,
+      "median_return_pct": -5.2,
+      "gt50_pct": 0.1379,
+      "gt100_pct": 0.0
+    }
+  }
+}

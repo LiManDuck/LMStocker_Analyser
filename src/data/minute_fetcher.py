@@ -197,3 +197,37 @@ def download_codes(codes: List[str], period: str = '1', lookback_days: int = 10,
 def load_minute_days(code: str, period: str = '1') -> Optional[Dict[str, Dict]]:
     p = load_minute(code, period)
     return p.get('days') if p else None
+
+
+def fetch_auction_volume(code: str) -> Optional[Dict]:
+    """取当日 9:25 集合竞价成交量（盘前分时 9:25 那根），供弱转强策略实盘使用。
+
+    返回 {date, auction_price, auction_volume, auction_amount}；竞价量仅当日可取，无历史。
+    """
+    import akshare as ak
+    try:
+        df = ak.stock_zh_a_hist_pre_min_em(symbol=code, start_time='09:15:00', end_time='09:26:00')
+    except Exception as e:
+        logger.warning('竞价量获取失败 %s: %s', code, e)
+        return None
+    if df is None or df.empty:
+        return None
+    # 找 09:25 那根（竞价撮合定盘的成交量）
+    tcol = '时间' if '时间' in df.columns else df.columns[0]
+    vcol = '成交量' if '成交量' in df.columns else df.columns[2]
+    pcol = '收盘' if '收盘' in df.columns else df.columns[3]
+    arow = None
+    for _, r in df.iterrows():
+        t = str(r[tcol])
+        if '09:25' in t:
+            arow = r
+            break
+    if arow is None and len(df):
+        arow = df.iloc[-1]  # 兜底取最后一根(9:25)
+    if arow is None:
+        return None
+    return {
+        'date': datetime.now().strftime('%Y-%m-%d'),
+        'auction_price': float(arow[pcol]),
+        'auction_volume': float(arow[vcol]),
+    }
