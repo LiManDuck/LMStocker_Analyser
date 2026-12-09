@@ -54,6 +54,9 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   cursor: pointer; font-size: 12px; color: var(--ink); }
 .btn:hover { border-color: var(--brand); color: var(--brand); }
 .empty { padding: 40px; text-align: center; color: var(--muted); }
+.date-bar { margin: 4px 0 14px; display: flex; align-items: center; gap: 8px; }
+.date-bar label { color: var(--muted); font-size: 12.5px; }
+.date-bar select { padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: #fff; font-size: 13px; }
 .note { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; }
 .loading { padding: 40px; color: var(--muted); }
 

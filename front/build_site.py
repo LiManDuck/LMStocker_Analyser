@@ -205,7 +205,20 @@ def main():
                           ensure_ascii=False)
                 meta['selection_count'] = sel.get('count', 0)
                 meta['selection_date'] = sel.get('scan_date')
-                logger.info('[%s] 选股 %d 只', name, sel.get('count', 0))
+                # 历史保留：按天存一份，保留最近 10 天
+                scan_day = (sel.get('scan_date') or datetime.now().strftime('%Y-%m-%d'))[:10]
+                hist_dir = os.path.join(sdir, 'history')
+                os.makedirs(hist_dir, exist_ok=True)
+                json.dump(sel, open(os.path.join(hist_dir, '%s.json' % scan_day), 'w', encoding='utf-8'),
+                          ensure_ascii=False)
+                hist_days = sorted([f[:-5] for f in os.listdir(hist_dir) if f.endswith('.json')], reverse=True)
+                for f in hist_days[10:]:
+                    try:
+                        os.remove(os.path.join(hist_dir, '%s.json' % f))
+                    except Exception:
+                        pass
+                meta['history_dates'] = hist_days[:10]
+                logger.info('[%s] 选股 %d 只 (历史保留 %d 天)', name, sel.get('count', 0), len(meta['history_dates']))
             except Exception as e:
                 logger.exception('[%s] 选股生成失败: %s', name, e)
                 meta['selection_count'] = 0

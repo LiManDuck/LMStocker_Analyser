@@ -123,11 +123,28 @@
     return wrap;
   }
 
-  function renderSelection(meta, data) {
+  function renderSelection(meta, data, noDate) {
     var main = $('main');
     main.innerHTML = '';
     main.appendChild(renderPageHead(meta, 'selection'));
     main.appendChild(renderTabs(meta, 'selection'));
+
+    // 历史选股日期选择器（保留近10日）
+    if (!noDate && meta.history_dates && meta.history_dates.length > 1) {
+      var bar = document.createElement('div');
+      bar.className = 'date-bar';
+      var opts = meta.history_dates.map(function (d) {
+        return '<option value="' + d + '">' + d + '</option>';
+      }).join('');
+      bar.innerHTML = '<label>选股日期：</label><select id="sel-date">' + opts + '</select>';
+      main.appendChild(bar);
+      $('sel-date').addEventListener('change', function () {
+        var d = $('sel-date').value;
+        fetchJson('data/' + meta.name + '/history/' + d + '.json').then(function (hd) {
+          renderSelection(meta, hd, true);
+        }).catch(function () {});
+      });
+    }
 
     if (data && data.note) {
       var note = document.createElement('div');
