@@ -15,6 +15,7 @@
 | railroad_strategy | 量化火车轨 | 陶博士 SXHCG 公式：RPS120+RPS250 + 均线多头 + 小回撤 + 右侧趋势 |
 | market_regime_strategy | 大盘阶段分析 | 按5/10/15/30日划分大盘(下跌/震荡/上升)，选出抗跌/进攻/共振的强势票 |
 | weak_to_strong | 弱转强(竞价) | 近期涨停票昨日收绿线，今日竞价高开≥1点且放量 → 超短线(1日) |
+| offensive_intraday | 进攻型分时 | 1分钟脉冲(≥2点)+逐波抬高，3日窗口统计次数与涨幅并按强弱分排序 |
 
 ## 核心策略逻辑（MA60 趋势择时）
 
@@ -112,6 +113,10 @@ python run_market_regime_recall.py --universe csi300 --threshold 25 --exit-mode 
 
 # 弱转强(竞价爆量高开)回测复盘
 python run_weak_to_strong_recall.py --universe a_share --history-count 800
+
+# 进攻型分时(1分钟脉冲)回测复盘：先下分钟数据，再回测
+python download_minute_data.py --universe a_share --limit 300 --sleep 1.2
+python run_offensive_intraday_recall.py --universe a_share --version v1
 ~~~
 
 ## 参数优化验证（MA60 策略）

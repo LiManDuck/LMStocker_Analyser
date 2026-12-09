@@ -14,7 +14,9 @@ dist/
 
 # 项目特定
 .env
-cache/
+cache/*
+!cache/minute_1min/
+!cache/minute_1min/**
 *.log
 *.pkl
 
