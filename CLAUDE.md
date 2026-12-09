@@ -18,10 +18,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 
 ### 代码提交
-- [https://github.com/stevenwxz/JYSstock_analyzer ](https://github.com/LiManDuck/JYSstock_analyzer)
-- https://github.com/LiManDuck/LMStocker_Analyser 
-这两个代码仓分别是我fork下来 的代码仓（ 当前代码仓的原始版本） 和我新建的全新代码仓
-你的每次提交需要向这两个代码仓都进行提交，注意 有时候因为网络问题 会发生提交失败，你暂停提交即可 继续任务 无需受网络影响
+- `fork`  → https://github.com/LiManDuck/JYSstock_analyzer （我自己 fork 的版本，**可推送**；上游 `stevenwxz/JYSstock_analyzer` 只读，推过去会 403）
+- `origin` → https://github.com/LiManDuck/LMStocker_Analyser （我新建的全新代码仓，**可推送**）
+
+这两个代码仓分别是我 fork 下来的代码仓（当前代码仓的原始版本）和我新建的全新代码仓。
+你的每次提交需要向这两个代码仓都进行提交（`git push origin main && git push fork main`），注意 有时候因为网络问题 会发生提交失败，你暂停提交即可 继续任务 无需受网络影响
 
 ### 代码仓结构( 你可以不断更新该小节字段)
 
