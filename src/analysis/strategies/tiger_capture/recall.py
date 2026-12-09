@@ -134,11 +134,11 @@ def _conclusion_v3(stats, cfg):
     ]
     med = r.get("median_return_pct", 0)
     if med > 20:
-        verdict = "该形态(v3)在盘中跌-8%卖出规则下整体收益较高, 基本符合强势票特征."
+        verdict = "该形态(v4)在双卖出规则下整体收益较高, 基本符合强势票特征."
     elif med > 5:
-        verdict = "该形态(v3)在盘中跌-8%卖出规则下整体为正但分化较大, 需精选."
+        verdict = "该形态(v4)在双卖出规则下整体为正但分化较大, 需精选."
     else:
-        verdict = "该形态(v3)在盘中跌-8%卖出规则下整体收益一般."
+        verdict = "该形态(v4)在双卖出规则下整体收益一般."
     return verdict + " " + " ".join(parts)
 
 
@@ -157,7 +157,7 @@ def write_report_v3(ranked, stats, cfg, out_dir, total_codes, total_days, chart_
         "- 股票池: %d 只, 深历史: %d 个交易日(约三年)" % (total_codes, total_days),
         "- 总信号数: %d（剔除一字板 %d）" % (stats.total_signals, stats.excluded_yiziban),
         "",
-        "## 策略规则（v3 修订）",
+        "## 策略规则（v4）",
         "1. A、B 各为一次涨停(主板约10%, 创业板/科创板约20%)；两次涨停间隔 10~90 个交易日。",
         "2. A->B 洗盘期最低价不破 A 开盘价超过 %.1f 个点。" % cfg.break_tolerance_pct,
         "3. 防二波: A->B 中间最高价不高于 A 最高价超过 %.1f 个点。" % cfg.mid_high_tolerance_pct,
