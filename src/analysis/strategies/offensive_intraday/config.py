@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""进攻型分时策略（offensive_intraday）配置类。
+"""进攻型分时策略（offensive_intraday）配置类 —— v2（按用户意见整改）。
 
-策略：用 1 分钟级别数据，在 3 日窗口内统计「进攻型分时」的次数与上涨幅度，
-      并按强弱分排序；信号日次日开盘买入，短线持有。
-
-核心公式见 formula.py：
-  - 一次进攻型分时脉冲 = 1分钟低点->高点拉升 >= pulse_min_pct（默认2个点）
-  - 窗口进攻型结构 = 逐波抬高（高点更高 + 回落低点更高）
-  - 强弱分 = weight_n*脉冲数 + weight_amp*总拉升% + weight_struct*抬高比例
+v2 要点：
+  - 脉冲定义对齐同花顺：3 分钟内急拉 > pulse_min_pct(1.5%) 且 量 > MA(VOL,20)*pulse_vol_mult(2.5)。
+  - 强弱分 = 5 维归一化求和（次数/最大脉冲幅度/平均量比/回落抗跌/窗口涨幅），满分 100。
+  - 卖出/回测指标：不机械持有 N 日，改为「分数达到阈值即视为买入」，统计买入后 1/2 日收益率
+    与 1/2 日内出现涨停的概率；并可只取强弱分前几名比较。
+  - 过滤：3 日窗口内已涨停的票不算（涨停即到达目标）；仅选 50 元以下的票。
 """
 from dataclasses import dataclass, field, asdict
 from typing import Dict, List, Optional, Any
@@ -20,26 +19,40 @@ class OffensiveIntradayConfig:
     period: str = '1'               # 分钟周期
     window_days: int = 3            # 观测窗口(交易日)
 
-    # === 脉冲公式 ===
-    pulse_min_pct: float = 2.0      # 单次脉冲最小涨幅(个点)
-    reversal_pct: float = 2.0       # ZigZag 反转阈值(回调多深才切分两次脉冲)
+    # === 脉冲（同花顺口径）===
+    pulse_min_pct: float = 1.5      # 3 分钟内急拉超过该点(%)
+    pulse_lookback: int = 3         # 脉冲回看分钟数(3分钟)
+    pulse_vol_mult: float = 2.5     # 脉冲量 > MA(VOL,20) x 该倍
 
-    # === 进攻型门槛（用户要求：逐波抬高为必需）===
-    min_pulses: int = 2             # 窗口内最少脉冲数(至少2次才能"下一次比上一次高")
-    min_raise_ratio: float = 1.0    # 逐波抬高比例下限(1.0=每次都必须抬高)
+    # === 5 维强弱分权重/封顶 ===
+    score_cnt_mult: float = 3.0     # 出现次数得分：min(次数*该值, 封顶)
+    score_cnt_cap: float = 15.0
+    score_zf_mult: float = 6.0      # 最大脉冲幅度得分
+    score_zf_cap: float = 25.0
+    score_vol_mult: float = 4.0     # 平均量比得分
+    score_vol_cap: float = 20.0
+    score_hold_base: float = 25.0   # 回落抗跌得分：max(base - 回撤%*10, 0)
+    score_lead_mult: float = 1.0    # 3日窗口涨幅得分：min(max(涨幅,0)*该值, 封顶)
+    score_lead_cap: float = 15.0
 
-    # === 强弱分权重 ===
-    weight_n: float = 2.0
-    weight_amp: float = 1.0
-    weight_struct: float = 10.0
+    # === 进攻型过滤 ===
+    min_pulses: int = 2             # 窗口内至少 2 次脉冲
+    require_trend_up: bool = True   # 窗口末价 > 窗口首价
 
-    # === 回测卖出 ===
-    exit_mode: str = 'fixed_hold'   # fixed_hold / stop
-    max_hold_days: int = 1          # 固定持有 / 最大持有期(交易日)
-    drop_exit_pct: float = 8.0      # stop 模式：盘中跌破昨收 x (1-X%) 卖出
+    # === 选股过滤 ===
+    price_max: float = 50.0         # 仅选买入价 < 该值的票(回测取当时股价)
+    exclude_limitup_in_window: bool = True  # 窗口内已涨停的票不算
+
+    # === 涨停判定 ===
+    limit_up_pct_main: float = 9.5
+    limit_up_pct_gem: float = 19.5
+
+    # === 回测：分数阈值 / 前 N ===
+    score_threshold: float = 0.0    # 分数 >= 该值才视为买入
+    top_n: int = 0                  # 只买前 N 名(0=全部)
 
     # === 实时扫描 ===
-    recent_days: int = 1            # compute 要求信号日落在最近 N 个交易日内
+    recent_days: int = 1
 
     @classmethod
     def from_dict(cls, d):

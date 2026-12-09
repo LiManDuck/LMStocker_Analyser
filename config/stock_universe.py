@@ -183,7 +183,18 @@ A_SHARE_CACHE = 'cache/a_share_list.json'
 
 
 def _fetch_a_share_online(include_bj: bool = False) -> List[Dict[str, str]]:
-    """在线获取全A股列表（akshare stock_info_a_code_name），带本地缓存回退。"""
+    """获取全A股列表：优先本地缓存(秒级)，缓存缺失才在线获取并写缓存。"""
+    # 优先本地缓存（避免 akshare 网络抖动拖慢选股）
+    if os.path.exists(A_SHARE_CACHE):
+        try:
+            with open(A_SHARE_CACHE, 'r', encoding='utf-8') as f:
+                cached = json.load(f)
+            if not include_bj:
+                cached = [s for s in cached if not is_bj_code(s['code'])]
+            if cached:
+                return cached
+        except Exception:
+            pass
     stocks: List[Dict[str, str]] = []
     try:
         import akshare as ak

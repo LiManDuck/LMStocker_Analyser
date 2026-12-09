@@ -10,7 +10,6 @@ from .base import BaseGenerator, jsonable
 from front.charts import render_kline, render_intraday
 from src.analysis.strategies.offensive_intraday.config import OffensiveIntradayConfig
 from src.analysis.strategies.offensive_intraday.signal import find_signals
-from src.analysis.strategies.offensive_intraday.formula import extract_pulses, day_offensive
 
 
 class OffensiveIntradayGenerator(BaseGenerator):
@@ -83,9 +82,10 @@ class OffensiveIntradayGenerator(BaseGenerator):
                 'name': name,
                 'price': round(float(np.asarray(hist.closes)[-1]), 2) if hist is not None and len(hist.closes) else 0.0,
                 'score': round(float(sig.score), 3),
-                'detail': '窗口 %s：脉冲 %d 次、总拉升 %.1f%%、抬高比 %.2f' % (
-                    v.get('window_dates', ''), int(v.get('n_pulses', 0)),
-                    float(v.get('total_amp_pct', 0.0)), float(v.get('raise_ratio', 0.0))),
+                'detail': '窗口 %s：脉冲 %d 次、最大脉冲 %+.1f%%、量比 %.1f、回撤 %.1f%%、3日涨幅 %+.1f%%' % (
+                    v.get('window_dates', ''), int(v.get('cnt', 0)),
+                    float(v.get('max_zf', 0.0)), float(v.get('avg_vol', 0.0)),
+                    float(v.get('pullback', 0.0)), float(v.get('zf_3d', 0.0))),
                 'values': {k: jsonable(val) for k, val in v.items() if k != 'window_dates'},
                 'window_dates': v.get('window_dates', ''),
                 'chart': 'assets/charts/%s/%s.png' % (self.name, code) if ok else '',
