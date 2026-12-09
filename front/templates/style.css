@@ -60,6 +60,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 /* 弹层 */
 .modal { position: fixed; inset: 0; background: rgba(15,23,42,.6); display: flex; align-items: center;
   justify-content: center; padding: 20px; z-index: 50; }
+/* 关键：作者 CSS 的 display 会覆盖 [hidden]，必须显式隐藏 */
+.modal[hidden] { display: none; }
 .modal-inner { background: #fff; border-radius: 14px; max-width: 1100px; width: 100%; max-height: 92vh;
   overflow: auto; padding: 16px; position: relative; }
 .modal-close { position: absolute; right: 10px; top: 8px; border: 0; background: transparent; font-size: 24px;
