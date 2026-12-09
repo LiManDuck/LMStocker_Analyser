@@ -25,10 +25,11 @@ from typing import List, Dict, Optional, Iterable
 logger = logging.getLogger(__name__)
 
 # === 可选股票范围 ===
-UNIVERSE_RANGES = ['a_share', 'csi300', 'csi500', 'csi1000', 'star50', 'etf']
+UNIVERSE_RANGES = ['main_board', 'a_share', 'csi300', 'csi500', 'csi1000', 'star50', 'etf']
 
-# 默认股票池：上证+深圳+科创 + 精选ETF
-DEFAULT_UNIVERSE = ['a_share', 'etf']
+# 默认股票池：沪深主板（10%涨跌停），排除创业板(30x)/科创板(68x)/北交所
+# —— 因为这些 20% 涨跌停的板块大部分市场参与者无权限购买，策略默认只做主板的票
+DEFAULT_UNIVERSE = ['main_board']
 
 # === 精选主流ETF清单（宽基 + 主流行业，约30只） ===
 # 选取规模大、流动性好的代表性ETF；细分/小规模行业ETF刻意不纳入以降低噪音
@@ -101,6 +102,18 @@ def is_bj_code(code) -> bool:
     return code.startswith(('43', '83', '87', '88', '920'))
 
 
+def is_main_board_code(code) -> bool:
+    """判断是否为主板（10% 涨跌停）股票代码。
+
+    主板 = 沪主板(60xxxx，非科创板688) + 深主板(00xxxx，非创业板300)。
+    排除 20% 涨跌停的创业板(30x)/科创板(68x) 与北交所。
+    """
+    code = str(code).strip().zfill(6)
+    if is_bj_code(code):
+        return False
+    return code.startswith('60') or code.startswith('00')
+
+
 def _load_csi300_local() -> List[Dict[str, str]]:
     """从本地 data/csi300_stocks.json 读取沪深300成分股。"""
     local_file = './data/csi300_stocks.json'
@@ -165,26 +178,49 @@ def _fetch_index_cons_online(index_symbol: str, label: str = '') -> List[Dict[st
     return []
 
 
+# 全A股列表本地缓存（在线获取失败时回退；网络通畅时刷新）
+A_SHARE_CACHE = 'cache/a_share_list.json'
+
+
 def _fetch_a_share_online(include_bj: bool = False) -> List[Dict[str, str]]:
-    """在线获取全A股列表（akshare stock_info_a_code_name）。"""
+    """在线获取全A股列表（akshare stock_info_a_code_name），带本地缓存回退。"""
+    stocks: List[Dict[str, str]] = []
     try:
         import akshare as ak
         df = ak.stock_info_a_code_name()
         if df is None or df.empty:
-            return []
+            raise RuntimeError('akshare 返回空')
         # 兼容不同版本列名
         code_col = 'code' if 'code' in df.columns else df.columns[0]
         name_col = 'name' if 'name' in df.columns else df.columns[1]
-        stocks = []
         for c, n in zip(df[code_col].tolist(), df[name_col].tolist()):
             code = str(c).strip().zfill(6)
             if not include_bj and is_bj_code(code):
                 continue  # 默认剔除北交所
             stocks.append({'code': code, 'name': str(n)})
+        # 写本地缓存
+        if stocks:
+            os.makedirs(os.path.dirname(A_SHARE_CACHE), exist_ok=True)
+            try:
+                with open(A_SHARE_CACHE, 'w', encoding='utf-8') as f:
+                    json.dump(stocks, f, ensure_ascii=False)
+            except Exception:
+                pass
         return stocks
     except Exception as e:
         logger.warning(f"在线获取全A股列表失败: {e}")
-    return []
+        # 回退本地缓存
+        if os.path.exists(A_SHARE_CACHE):
+            try:
+                with open(A_SHARE_CACHE, 'r', encoding='utf-8') as f:
+                    cached = json.load(f)
+                if not include_bj:
+                    cached = [s for s in cached if not is_bj_code(s['code'])]
+                logger.info(f"使用本地缓存全A股列表: {len(cached)} 只")
+                return cached
+            except Exception as e2:
+                logger.warning(f"读取本地缓存失败: {e2}")
+    return stocks
 
 
 # 名称关键词排除：过滤掉名称里带这些关键词的标的（如期货公司，避免拉入期货相关内容）
@@ -232,7 +268,12 @@ def get_universe_stocks(ranges: Optional[List[str]] = None,
     merged: List[Dict[str, str]] = []
 
     for r in ranges:
-        if r == 'a_share':
+        if r == 'main_board':
+            logger.info("拉取主板股票列表(排除创业板/科创板/北交所)...")
+            _all = _fetch_a_share_online(include_bj=False)
+            raw = [s for s in _all if is_main_board_code(s['code'])]
+            logger.info(f"  main_board: {len(raw)} 只")
+        elif r == 'a_share':
             logger.info("拉取全A股列表...")
             raw = _fetch_a_share_online(include_bj=include_bj)
             logger.info(f"  a_share: {len(raw)} 只")
