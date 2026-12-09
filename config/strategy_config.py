@@ -65,8 +65,13 @@ STRATEGY_PARAMS = {
     },
     'market_regime_strategy': {
         # 大盘阶段分析(抗跌/进攻/共振)：默认 windows=[5,10,15,30]，阶段阈值2%。
-        # 可覆盖键: windows, regime_threshold_pct, down_weight, sideways_weight,
-        #   up_weight, signal_threshold, recent_days, min_history_days
+        # 默认值已对齐 v2 优化配置(见 src/analysis/strategies/market_regime_strategy/config.py)：
+        #   signal_threshold=25、require_strong=True、entry_mode='cross'、dedup_days=20、
+        #   exit_mode='fixed_hold'、max_hold_days=20。
+        # 注：该策略在沪深300(大盘股)有效，全A(小盘股)失效，建议限定 csi300 池使用。
+        # 可覆盖键: windows, regime_threshold_pct, down_weight, sideways_weight, up_weight,
+        #   signal_threshold, require_strong, entry_mode, dedup_days, exit_mode,
+        #   drop_exit_pct, max_hold_days, recent_days, min_history_days
     },
     'railroad_strategy': {
         # 量化火车轨：陶博士 SXHCG 公式默认参数(2.0)

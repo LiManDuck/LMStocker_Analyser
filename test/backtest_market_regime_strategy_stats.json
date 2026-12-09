@@ -1,0 +1,14 @@
+{
+  "strategy": "market_regime_strategy",
+  "total_signals": 25,
+  "valid_signals": 25,
+  "win_count": 12,
+  "loss_count": 13,
+  "win_rate": 0.48,
+  "avg_return_pct": 0.1,
+  "median_return_pct": -0.5,
+  "max_return_pct": 27.08,
+  "min_return_pct": -19.54,
+  "sharpe": 0.01,
+  "trade_count": 25
+}

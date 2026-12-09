@@ -10,7 +10,7 @@ import numpy as np
 
 from ..base import Strategy, StrategyResult, StrategySignal
 from .config import MarketRegimeConfig
-from .signal import check_latest, find_signals
+from .signal import check_latest, find_signals, find_entry_signals
 
 
 class MarketRegimeStrategy(Strategy):
@@ -32,6 +32,11 @@ class MarketRegimeStrategy(Strategy):
         values = check_latest(code, history, self.config, benchmark_closes=benchmark_closes)
         if values is None:
             return None
+        # 与回测信号门槛对齐：score > threshold 且(require_strong)三能力兼备
+        if values.get('score_pct', 0.0) <= self.config.signal_threshold:
+            return None
+        if self.config.require_strong and not values.get('is_strong', False):
+            return None
         return StrategyResult(
             code=code,
             score=float(values.get('score_pct', 0.0)),
@@ -49,8 +54,8 @@ class MarketRegimeStrategy(Strategy):
 
     def generate_signals(self, code: str, history,
                          benchmark_closes: Optional[np.ndarray] = None) -> List[StrategySignal]:
-        return find_signals(code, history, self.config, restrict_recent=False,
-                            benchmark_closes=benchmark_closes)
+        return find_entry_signals(code, history, self.config,
+                                  benchmark_closes=benchmark_closes)
 
     @property
     def signal_threshold(self) -> float:
