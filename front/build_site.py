@@ -82,13 +82,17 @@ def ensure_templates(out_dir):
     tpl = os.path.join(ROOT, 'front', 'templates')
     assets = os.path.join(out_dir, 'assets')
     os.makedirs(assets, exist_ok=True)
+    ver = datetime.now().strftime('%Y%m%d%H%M')
     pairs = [('index.html', os.path.join(out_dir, 'index.html')),
              ('app.js', os.path.join(assets, 'app.js')),
              ('style.css', os.path.join(assets, 'style.css'))]
     for src, dst in pairs:
         sp = os.path.join(tpl, src)
         if os.path.exists(sp):
-            shutil.copyfile(sp, dst)
+            with open(sp, 'r', encoding='utf-8') as f:
+                content = f.read().replace('__V__', ver)
+            with open(dst, 'w', encoding='utf-8') as f:
+                f.write(content)
 
 
 def main():

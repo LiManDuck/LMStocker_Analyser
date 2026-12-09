@@ -92,10 +92,10 @@
       });
     }
     body.innerHTML = h;
-    $('modal').hidden = false;
+    $('modal').classList.add('open');
     window.scrollTo(0, 0);
   }
-  function closeModal() { $('modal').hidden = true; $('modal-body').innerHTML = ''; }
+  function closeModal() { $('modal').classList.remove('open'); $('modal-body').innerHTML = ''; }
 
   /* ---------- 选股页 ---------- */
   function renderPageHead(meta, tab) {
