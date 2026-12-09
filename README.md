@@ -146,6 +146,22 @@ python run_offensive_intraday_recall.py --universe a_share --version v1
 | -7% | +101.96% | 22.5% | 亏损过深 |
 | -10% | +99.78% | 23.1% | 回撤翻倍 |
 
+## 前端静态站点（策略选股网页）
+
+把各策略的**选股结果**与**历史回测**生成纯静态站，可直接部署到 Cloudflare Pages。
+
+```bash
+# 全部策略 → 生成到前端仓
+python -m front.build_site --strategies all --universe a_share --out /Users/a1-6/code/LMStocker_front
+
+# 只刷新单个策略（其余策略数据保留）
+python -m front.build_site --strategies tiger_capture --universe a_share
+```
+
+- 左侧栏=策略列表；右侧=选股表(+逐股日K线) / 历史回测(统计卡片+逐笔明细+K线)
+- 进攻型分时策略额外提供**按天的 1 分钟分时图**
+- 生成器说明见 [front/README.md](front/README.md)；前端仓自带部署说明
+
 ## 技术栈
 
 - 数据源: 腾讯财经K线API + akshare 财报数据

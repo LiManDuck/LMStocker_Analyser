@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""前端静态站点构建 CLI。
+
+用法：
+  python -m front.build_site --strategies all --universe csi300
+  python -m front.build_site --strategies tiger_capture --out /Users/a1-6/code/LMStocker_front
+  python -m front.build_site --strategies all --skip-backtest
+
+输出目录默认 /Users/a1-6/code/LMStocker_front（可用 --out 覆盖）。
+只刷新指定策略时，其余策略的既有 data 会保留（合并 site.json）。
+"""
+import os
+import sys
+import json
+import shutil
+import asyncio
+import argparse
+import logging
+from datetime import datetime
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+os.environ['NO_PROXY'] = '*'
+os.environ['no_proxy'] = '*'
+for _k in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'ALL_PROXY', 'all_proxy'):
+    os.environ.pop(_k, None)
+
+try:
+    sys.stdout.reconfigure(encoding='utf-8')
+except Exception:
+    pass
+
+from front.strategies import GENERATORS, GENERATOR_CLASSES
+from front.strategies.base import (BuildContext, resolve_backtest_stats,
+                                   backtest_trades_path, read_csv_rows)
+from front.charts import render_kline  # noqa: F401
+
+logger = logging.getLogger('front')
+
+
+def setup_logging():
+    logging.basicConfig(level=logging.INFO,
+                        format='%(asctime)s %(levelname)s %(message)s',
+                        handlers=[logging.StreamHandler(sys.stdout)])
+
+
+def load_universe(universe, limit=None):
+    from config.stock_universe import get_universe_stocks
+    ranges = [r.strip() for r in universe.split(',') if r.strip()]
+    recs = get_universe_stocks(ranges, include_bj=False, as_dataframe=False)
+    if limit:
+        recs = recs[:limit]
+    return recs
+
+
+def load_history(codes, count=320, max_concurrent=20):
+    from src.data.history_fetcher import fetch_deep_history_sync
+    return fetch_deep_history_sync(codes, max_concurrent=max_concurrent, count=count)
+
+
+def load_benchmark(benchmark='csi300'):
+    from src.data.history_fetcher import fetch_benchmark_history_sync
+    from src.analysis.strategies.registry import _resolve_benchmark
+    sym = _resolve_benchmark(benchmark)
+    return fetch_benchmark_history_sync(sym)
+
+
+def load_minute_map(codes):
+    from src.data.minute_fetcher import load_minute_days
+    out = {}
+    for c in codes:
+        d = load_minute_days(c, '1')
+        if d:
+            out[c] = d
+    return out
+
+
+def ensure_templates(out_dir):
+    tpl = os.path.join(ROOT, 'front', 'templates')
+    assets = os.path.join(out_dir, 'assets')
+    os.makedirs(assets, exist_ok=True)
+    pairs = [('index.html', os.path.join(out_dir, 'index.html')),
+             ('app.js', os.path.join(assets, 'app.js')),
+             ('style.css', os.path.join(assets, 'style.css'))]
+    for src, dst in pairs:
+        sp = os.path.join(tpl, src)
+        if os.path.exists(sp):
+            shutil.copyfile(sp, dst)
+
+
+def main():
+    setup_logging()
+    ap = argparse.ArgumentParser(description='构建量化策略前端静态站点')
+    ap.add_argument('--strategies', default='all', help="逗号分隔策略名，或 all")
+    ap.add_argument('--universe', default='csi300', help='股票池: csi300 / a_share / a_share,etf')
+    ap.add_argument('--limit', type=int, default=None, help='限制股票数(调试)')
+    ap.add_argument('--out', default='/Users/a1-6/code/LMStocker_front', help='输出目录')
+    ap.add_argument('--top', type=int, default=60, help='每策略选股展示+出图数量')
+    ap.add_argument('--backtest-top', type=int, default=120, help='回测结果出图数量(按收益降序、按股票去重)')
+    ap.add_argument('--kline-days', type=int, default=120, help='K线展示天数')
+    ap.add_argument('--history-count', type=int, default=320)
+    ap.add_argument('--skip-selection', action='store_true')
+    ap.add_argument('--skip-backtest', action='store_true')
+    ap.add_argument('--benchmark', default='csi300')
+    args = ap.parse_args()
+
+    if args.strategies.strip().lower() == 'all':
+        names = [c.name for c in GENERATOR_CLASSES]
+    else:
+        names = [s.strip() for s in args.strategies.split(',') if s.strip()]
+    unknown = [n for n in names if n not in GENERATORS]
+    if unknown:
+        logger.error('未知策略: %s', unknown)
+        return 2
+
+    out_dir = os.path.abspath(args.out)
+    os.makedirs(out_dir, exist_ok=True)
+    data_dir = os.path.join(out_dir, 'data')
+    os.makedirs(data_dir, exist_ok=True)
+
+    logger.info('构建策略: %s', names)
+    logger.info('股票池: %s | 输出: %s', args.universe, out_dir)
+
+    recs = load_universe(args.universe, args.limit)
+    codes = [r['code'] for r in recs]
+    code2name = {r['code']: r['name'] for r in recs}
+    logger.info('股票池: %d 只', len(codes))
+
+    history_map = load_history(codes, count=args.history_count)
+    logger.info('深历史: %d/%d 只', len(history_map), len(codes))
+
+    # 补充「回测涉及但不在股票池」的代码历史（兜底历史信号也要能画K线）
+    extra = set()
+    for _name in names:
+        sp = resolve_backtest_stats(GENERATORS[_name], ROOT)
+        if not sp:
+            continue
+        try:
+            _cols, _rows = read_csv_rows(backtest_trades_path(sp), limit=400)
+        except Exception:
+            continue
+        for _r in _rows:
+            _c = str(_r.get('code', '')).zfill(6)
+            if _c and _c not in history_map:
+                extra.add(_c)
+    if extra:
+        logger.info('补充回测代码历史: %d 只', len(extra))
+        history_map.update(load_history(sorted(extra), count=args.history_count))
+        logger.info('深历史(含补充): %d 只', len(history_map))
+
+    bench_closes = load_benchmark(args.benchmark)
+
+    minute_map = {}
+    if 'offensive_intraday' in names:
+        minute_map = load_minute_map(list(history_map.keys()))
+        logger.info('分钟数据: %d 只', len(minute_map))
+
+    # 火车轨需 RPS 注入
+    if 'railroad_strategy' in names:
+        from src.analysis.strategies.registry import get_strategy
+        from src.analysis.strategies.trailroad_strategy.rps import compute_rps_matrix, make_rps_lookup
+        s = get_strategy('railroad_strategy')
+        if s is not None:
+            periods = (s.config.rps_120_days, s.config.rps_250_days)
+            logger.info('火车轨: 计算 RPS 矩阵 ...')
+            ad, di, ci, rm = compute_rps_matrix(history_map, periods)
+            s._rps_lookup = make_rps_lookup(ad, di, ci, rm, periods)
+
+    ctx = BuildContext(out_dir=out_dir, history_map=history_map, bench_closes=bench_closes,
+                       minute_map=minute_map, code2name=code2name,
+                       chart_top=args.top, backtest_chart_top=args.backtest_top,
+                       kline_days=args.kline_days, repo_root=ROOT,
+                       universe_codes=codes)
+
+    # 既有 site.json（用于增量合并）
+    site_path = os.path.join(data_dir, 'site.json')
+    old_site = {}
+    if os.path.exists(site_path):
+        try:
+            old_site = json.load(open(site_path, encoding='utf-8'))
+        except Exception:
+            old_site = {}
+    old_map = {s['name']: s for s in old_site.get('strategies', [])}
+
+    results = []
+    for name in names:
+        cls = GENERATORS[name]
+        gen = cls(ctx)
+        sdir = os.path.join(data_dir, name)
+        os.makedirs(sdir, exist_ok=True)
+        meta = {'name': name, 'display': cls.display}
+
+        if not args.skip_selection:
+            try:
+                sel = gen.build_selection()
+                sel['generated_at'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                json.dump(sel, open(os.path.join(sdir, 'selection.json'), 'w', encoding='utf-8'),
+                          ensure_ascii=False)
+                meta['selection_count'] = sel.get('count', 0)
+                meta['selection_date'] = sel.get('scan_date')
+                logger.info('[%s] 选股 %d 只', name, sel.get('count', 0))
+            except Exception as e:
+                logger.exception('[%s] 选股生成失败: %s', name, e)
+                meta['selection_count'] = 0
+
+        if not args.skip_backtest:
+            try:
+                bt = gen.build_backtest()
+                json.dump(bt, open(os.path.join(sdir, 'backtest.json'), 'w', encoding='utf-8'),
+                          ensure_ascii=False)
+                meta['has_backtest'] = bool(bt.get('available'))
+                if bt.get('stats'):
+                    meta['backtest_stats'] = bt['stats']
+                logger.info('[%s] 回测 %s (行数 %d)', name, '可用' if bt.get('available') else '无',
+                            len(bt.get('rows') or []))
+            except Exception as e:
+                logger.exception('[%s] 回测生成失败: %s', name, e)
+                meta['has_backtest'] = False
+
+        merged = dict(old_map.get(name, {}))
+        merged.update(meta)
+        old_map[name] = merged
+
+    # 侧边栏顺序：按 GENERATOR_CLASSES 排序，未在本次构建的也保留
+    order = {c.name: i for i, c in enumerate(GENERATOR_CLASSES)}
+    strategies = sorted(old_map.values(), key=lambda s: order.get(s['name'], 99))
+    site = {'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            'universe': args.universe, 'strategies': strategies}
+    json.dump(site, open(site_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+
+    ensure_templates(out_dir)
+    logger.info('站点构建完成: %s', out_dir)
+    print('\n[OK] 静态站点已生成 -> %s' % out_dir)
+    print('     index.html + assets/ + data/')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main() or 0)
