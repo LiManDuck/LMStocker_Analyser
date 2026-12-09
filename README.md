@@ -14,6 +14,7 @@
 | tiger_capture | 底部两次涨停 | 底部两次涨停(间隔10~90日)+防二波+二次放量+横盘，盘中跌-8%卖出 |
 | railroad_strategy | 量化火车轨 | 陶博士 SXHCG 公式：RPS120+RPS250 + 均线多头 + 小回撤 + 右侧趋势 |
 | market_regime_strategy | 大盘阶段分析 | 按5/10/15/30日划分大盘(下跌/震荡/上升)，选出抗跌/进攻/共振的强势票 |
+| weak_to_strong | 弱转强(竞价) | 近期涨停票昨日收绿线，今日竞价高开≥1点且放量 → 超短线(1日) |
 
 ## 核心策略逻辑（MA60 趋势择时）
 
@@ -108,6 +109,9 @@ python run_railroad_recall.py --preset default --universe csi300
 
 # 大盘阶段分析(市场时机相对强度)回测复盘
 python run_market_regime_recall.py --universe csi300 --threshold 25 --exit-mode fixed_hold --max-hold-days 20 --version v2
+
+# 弱转强(竞价爆量高开)回测复盘
+python run_weak_to_strong_recall.py --universe a_share --history-count 800
 ~~~
 
 ## 参数优化验证（MA60 策略）
@@ -154,6 +158,7 @@ python run_market_regime_recall.py --universe csi300 --threshold 25 --exit-mode 
 ├── run_tiger_capture_recall.py # tiger_capture 专项回测复盘
 ├── run_railroad_recall.py      # 火车轨专项回测复盘
 ├── run_market_regime_recall.py  # 大盘阶段分析策略专项回测复盘
+├── run_weak_to_strong_recall.py # 弱转强策略专项回测复盘
 ├── run_backtest_optimized.py   # MA60 策略回测脚本
 ├── refresh_history.py         # 刷新全A股深历史缓存
 ├── config/

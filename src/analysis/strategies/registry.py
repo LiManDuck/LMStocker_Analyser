@@ -22,6 +22,7 @@ from .momentum_12_1_weekly import Momentum12_1Weekly
 from .fifty_two_week_high import FiftyTwoWeekHigh
 from .tiger_capture import TigerCaptureStrategy
 from .market_regime_strategy import MarketRegimeStrategy
+from .weak_to_strong import WeakToStrongStrategy
 from .trailroad_strategy import RailroadStrategy
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,7 @@ STRATEGY_REGISTRY: Dict[str, Strategy] = {
         TigerCaptureStrategy(),
         RailroadStrategy(),
         MarketRegimeStrategy(),
+        WeakToStrongStrategy(),
     ]
 }
 

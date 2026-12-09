@@ -73,6 +73,13 @@ STRATEGY_PARAMS = {
         #   signal_threshold, require_strong, entry_mode, dedup_days, exit_mode,
         #   drop_exit_pct, max_hold_days, recent_days, min_history_days
     },
+    'weak_to_strong': {
+        # 弱转强(竞价爆量高开)：昨日绿线 + 今日高开>=1点且放量 + 近期涨停(5日>=1或10日>=2)。
+        # 面向全A热门短线票，默认 universe=a_share。
+        # 可覆盖键: limit_up_pct_main, limit_up_pct_gem, win1_days, win1_min,
+        #   win2_days, win2_min, require_green_y, open_up_pct, vol_ratio, vol_avg_days,
+        #   exclude_yiziban, exit_mode, drop_exit_pct, max_hold_days, recent_days
+    },
     'railroad_strategy': {
         # 量化火车轨：陶博士 SXHCG 公式默认参数(2.0)
         # 可覆盖键: rps_sum_min, max_drawdown_20d, close_to_250d_high_min,

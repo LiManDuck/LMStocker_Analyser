@@ -12,6 +12,7 @@ from .momentum_12_1_weekly import Momentum12_1Weekly
 from .fifty_two_week_high import FiftyTwoWeekHigh
 from .tiger_capture import TigerCaptureStrategy
 from .market_regime_strategy import MarketRegimeStrategy
+from .weak_to_strong import WeakToStrongStrategy
 from .trailroad_strategy import RailroadStrategy
 from .registry import (
     STRATEGY_REGISTRY,
@@ -25,7 +26,7 @@ from .backtest import StrategyBacktester, BacktestStats, run_backtest as _run_bt
 __all__ = [
     'Strategy', 'StrategyResult', 'StrategySignal', 'slice_mean',
     'Momentum12_1', 'Momentum12_1Weekly', 'FiftyTwoWeekHigh',
-    'TigerCaptureStrategy', 'MarketRegimeStrategy', 'RailroadStrategy',
+    'TigerCaptureStrategy', 'MarketRegimeStrategy', 'WeakToStrongStrategy', 'RailroadStrategy',
     'STRATEGY_REGISTRY', 'list_strategies', 'get_strategy',
     'run_momentum_scan', 'run_backtest',
     'StrategyBacktester', 'BacktestStats',
