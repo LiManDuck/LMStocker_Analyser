@@ -36,7 +36,7 @@ class CaptureTrade:
     exit_date: str = ''
     exit_idx: int = -1
     exit_price: float = 0.0
-    exit_reason: str = ''     # 'stop' / 'still_holding'
+    exit_reason: str = ''     # 'stop' / 'green' / 'still_holding'
     holding_days: int = 0
     ret_pct: float = 0.0      # 实现收益率(%）
     max_gain_pct: float = 0.0
@@ -107,13 +107,17 @@ class TigerCaptureBacktester:
         """
         n = len(closes)
         stop = self.config.drop_exit_pct / 100.0
+        green = getattr(self.config, 'drop_green_exit_pct', 5.0) / 100.0
         exit_idx = -1
         exit_price = 0.0
         reason = 'still_holding'
         for t in range(buy_idx, n):
+            if t == 0:
+                continue
             prev_close = float(closes[t - 1])
             if prev_close <= 0:
                 continue
+            # 条件1：盘中跌破昨收 -8%（条件单，立即按该价卖出）
             stop_level = prev_close * (1.0 - stop)
             if float(lows[t]) <= stop_level:
                 if t == buy_idx and t + 1 < n:
@@ -127,6 +131,12 @@ class TigerCaptureBacktester:
                 else:
                     break  # 买入当天触发且无次日数据，视为仍持有
                 reason = 'stop'
+                break
+            # 条件2（v4）：日线绿线 -5%（收盘较昨收跌超 drop_green_exit_pct 个点，收盘走人）
+            if t > buy_idx and float(closes[t]) <= prev_close * (1.0 - green):
+                exit_idx = t
+                exit_price = float(closes[t])
+                reason = 'green'
                 break
         if exit_idx < 0:
             exit_idx = n - 1
@@ -199,7 +209,7 @@ class TigerCaptureBacktester:
 
     def _stats(self, trades, raw_total=0, excl_yizi=0):
         entered = len(trades)
-        closed = sum(1 for t in trades if t.exit_reason == 'stop')
+        closed = sum(1 for t in trades if t.exit_reason in ('stop', 'green'))
         still = sum(1 for t in trades if t.exit_reason == 'still_holding')
         rets = [t.ret_pct for t in trades]
         holdings = [t.holding_days for t in trades]

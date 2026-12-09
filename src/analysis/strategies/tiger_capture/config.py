@@ -39,16 +39,20 @@ class TigerCaptureConfig:
     max_interval_days: int = 90       # 两次涨停不超过 90 个交易日
 
     # === 洗盘约束：A->B 间最低价 >= A开盘价 x (1 - break_tolerance_pct/100) ===
-    break_tolerance_pct: float = 5.0  # 允许最多 5 个点的破位
+    break_tolerance_pct: float = 2.0  # 允许最多 2 个点的破位（v4 收紧：不破第一次涨停价 2%）
 
     # === 防二波约束（v2 新增）：A->B 间最高价 <= A最高价 x (1 + mid_high_tolerance_pct/100) ===
     mid_high_tolerance_pct: float = 9.9  # 中间最高点不得高于第一次涨停最高价超过 9.9 个点
 
+    # === 中间破首板次数（v4 新增）：A->B 间收盘价/最高价超过 A 最高价的天数不得太多 ===
+    # 规则：超过 A 最高价的天数 <= max(3, 中间期天数/4)，否则视为非吸筹（放量出货）
+
     # === 量要求（v2 新增）：B 量 >= A 量 x retest_volume_mult ===
     retest_volume_mult: float = 1.5   # 第二次涨停量 >= 第一次涨停量 x 1.5
 
-    # === 回测卖出（v3 修订）：当天盘中跌破昨收 x (1 - drop_exit_pct/100) 即按该价卖出 ===
-    drop_exit_pct: float = 8.0        # 当天盘中跌到 -8 个点（相对昨收）即卖出
+    # === 回测卖出（v4 修订）：双重卖出条件叠加 ===
+    drop_exit_pct: float = 8.0        # 条件单：当天盘中跌破昨收 -8 个点即按该价卖出
+    drop_green_exit_pct: float = 5.0   # 日线绿线：收盘价较昨收跌 >= 5 个点即收盘走人（二次涨停视为走加速，见绿线离场）
 
     # === 横盘前提（v3 新增）：第一次涨停 A 之前的 sideways_lookback 个交易日处于横盘状态 ===
     sideways_lookback: int = 20       # A 前多少个交易日考察横盘

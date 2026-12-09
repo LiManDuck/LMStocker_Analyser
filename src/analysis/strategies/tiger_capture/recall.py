@@ -124,8 +124,8 @@ def _conclusion_v3(stats, cfg):
     if not r or r.get("valid", 0) == 0:
         return "无信号, 无法评估."
     parts = [
-        "盘中跌-%.1f%%卖出: %d 个信号(剔除一字板%d)中, 已触发卖出 %d, 仍持有 %d." % (
-            cfg.drop_exit_pct, stats.entered, stats.excluded_yiziban,
+        "双重卖出(盘中-%.1f%% / 绿线-%.1f%%): %d 个信号(剔除一字板%d)中, 已触发卖出 %d, 仍持有 %d." % (
+            cfg.drop_exit_pct, cfg.drop_green_exit_pct, stats.entered, stats.excluded_yiziban,
             stats.closed, stats.still_holding),
         "胜率 %.0f%%, 平均收益 %+.2f%%, 中位收益 %+.2f%%, 平均持有 %.1f 个交易日." % (
             r["win_rate"] * 100, r["avg_return_pct"], r["median_return_pct"], r["avg_holding_days"]),
@@ -147,11 +147,11 @@ def _f(t, T):
     return "-" if v is None else "%+.2f%%" % v
 
 
-def write_report_v3(ranked, stats, cfg, out_dir, total_codes, total_days, chart_list):
+def write_report_v3(ranked, stats, cfg, out_dir, total_codes, total_days, chart_list, version="v4"):
     os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "v3_回测报告.md")
+    path = os.path.join(out_dir, "%s_回测报告.md" % version)
     L = [
-        "# tiger_capture 底部两次涨停 v3 回测报告（异常过滤 + 横盘前提）",
+        "# tiger_capture 底部两次涨停 %s 回测报告（洗盘2%% + 双卖出 + 破首板次数过滤）" % version,
         "",
         "- 生成时间: %s" % datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "- 股票池: %d 只, 深历史: %d 个交易日(约三年)" % (total_codes, total_days),
@@ -164,14 +164,14 @@ def write_report_v3(ranked, stats, cfg, out_dir, total_codes, total_days, chart_
         "4. 量要求: B 成交量 >= A 成交量 x %.1f。" % cfg.retest_volume_mult,
         "5. 横盘前提: A 之前 %d 个交易日波动不超过 %.1f%%。" % (cfg.sideways_lookback, cfg.sideways_range_pct),
         "6. 异常过滤: 剔除 B+1 一字板（买不进）。",
-        "7. 买入: B+1 开盘（T+1，当天不能卖）；卖出: 当天盘中跌破昨收 x (1 - %.1f%%) 即按该价卖出（买入当天触发则次日开盘卖）。" % cfg.drop_exit_pct,
+        "7. 买入: B+1 开盘（T+1，当天不能卖）；卖出(双条件叠加): ①当天盘中跌破昨收 x (1 - %.1f%%) 即按该价卖出；②日线收盘较昨收跌超 %.1f%%（绿线）即收盘走人（买入当天触发则次日开盘卖）。" % (cfg.drop_exit_pct, cfg.drop_green_exit_pct),
         "",
         "## 配置",
         "~~~json",
         json.dumps(cfg.to_dict(), ensure_ascii=False, indent=2),
         "~~~",
         "",
-        "## 盘中跌-8%卖出统计（相对 B+1 开盘买入价）",
+        "## 卖出统计（盘中-8% / 绿线-5% 双条件，相对 B+1 开盘买入价）",
         "| 指标 | 数值 |",
         "|:--|--:|",
     ]
@@ -209,7 +209,8 @@ def write_report_v3(ranked, stats, cfg, out_dir, total_codes, total_days, chart_
     # 逐笔明细 + 内嵌K线图
     L += ["", "## 逐笔明细与K线图（按实现收益降序，全部 %d 只）" % len(chart_list)]
     for i, (t, img) in enumerate(chart_list):
-        reason = "已卖出" if t.exit_reason == "stop" else "仍持有"
+        reason = ("已卖出(盘中-8%)" if t.exit_reason == "stop"
+                  else "已卖出(绿线-5%)" if t.exit_reason == "green" else "仍持有")
         L += [
             "### %d. %s %s — 收益 %+.2f%%　持有 %d 日（%s）" % (i + 1, t.code, t.name, t.ret_pct, t.holding_days, reason),
             "",
@@ -226,7 +227,7 @@ def write_report_v3(ranked, stats, cfg, out_dir, total_codes, total_days, chart_
     return path
 
 
-def generate_report_v3(history_map, code2name, cfg, out_dir, total_days, horizons=None, chart_top=None):
+def generate_report_v3(history_map, code2name, cfg, out_dir, total_days, horizons=None, chart_top=None, version="v4"):
     bt = TigerCaptureBacktester(cfg, horizons=horizons)
     trades, stats = bt.run(history_map, code2name)
     ranked = sorted(trades, key=lambda t: t.ret_pct, reverse=True)
@@ -249,7 +250,7 @@ def generate_report_v3(history_map, code2name, cfg, out_dir, total_days, horizon
         except Exception as e:
             print("   chart fail %s: %s" % (t.code, e))
     print("charts written: %d" % len(chart_list))
-    write_report_v3(ranked, stats, cfg, out_dir, len(history_map), total_days, chart_list)
+    write_report_v3(ranked, stats, cfg, out_dir, len(history_map), total_days, chart_list, version=version)
     write_trades_csv(ranked, stats, out_dir)
     write_stats_json(stats, cfg, out_dir, len(history_map), total_days)
     return ranked, stats

@@ -109,6 +109,12 @@ def find_signals(code, history, config, restrict_recent=False):
             if seg_h.size and highs[a] > 0:
                 if float(np.max(seg_h)) > highs[a] * (1.0 + mid_tol):
                     continue
+            # 中间破首板次数（v4）：超过 A 最高价的天数 <= max(3, 间隔/4)
+            if seg_h.size and highs[a] > 0:
+                break_high_days = int(np.sum(seg_h > highs[a]))
+                max_break_days = max(3, int(interval / 4))
+                if break_high_days > max_break_days:
+                    continue
             # 量要求：B 量 >= A 量 x retest_volume_mult
             if volumes[a] > 0 and volumes[b] < volumes[a] * config.retest_volume_mult:
                 continue
@@ -130,6 +136,7 @@ def find_signals(code, history, config, restrict_recent=False):
         seg_h = highs[a + 1:b]
         min_low = float(np.min(seg)) if seg.size else float(opens[a])
         max_high = float(np.max(seg_h)) if seg_h.size else float(highs[a])
+        break_high_days = int(np.sum(seg_h > highs[a])) if (seg_h.size and highs[a] > 0) else 0
         break_pct = (opens[a] - min_low) / opens[a] * 100.0 if opens[a] > 0 else 0.0
         mid_high_pct = (max_high - highs[a]) / highs[a] * 100.0 if highs[a] > 0 else 0.0
         vol_ratio = (volumes[b] / volumes[a]) if volumes[a] > 0 else 0.0
@@ -156,6 +163,7 @@ def find_signals(code, history, config, restrict_recent=False):
                 'break_pct': round(break_pct, 2),
                 'max_high': round(max_high, 4),
                 'mid_high_pct': round(mid_high_pct, 2),
+                'break_high_days': int(break_high_days),
                 'vol_ratio': round(vol_ratio, 2),
             },
         ))

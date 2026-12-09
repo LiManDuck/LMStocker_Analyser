@@ -92,9 +92,9 @@ def main():
     history_map = asyncio.run(fetcher.fetch_many(codes))
     logger.info("深历史: %d/%d 只成功", len(history_map), len(codes))
 
-    print("\n生成回测报告(底部两次涨停 v3, 盘中跌-8%)...")
+    print("\n生成回测报告(底部两次涨停 v4, 双卖出)...")
     ranked, stats = generate_report_v3(history_map, code2name, cfg, out_dir, args.history_count,
-                                       horizons=horizons, chart_top=args.chart_top)
+                                       horizons=horizons, chart_top=args.chart_top, version="v4")
 
     print("\n" + "=" * 90)
     print("tiger_capture v3 底部两次涨停  池: %d 只  总信号: %d" % (len(codes), stats.total_signals))
