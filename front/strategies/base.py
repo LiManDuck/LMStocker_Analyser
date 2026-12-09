@@ -163,14 +163,9 @@ class BaseGenerator:
             return self._selection_from_history()
         top = results[:self.ctx.chart_top]
         stocks = []
-        from front.charts import render_kline
-        cdir = self.ctx.asset_dir(self.name, 'charts')
+        from front.charts import kline_payload
         for i, r in enumerate(top):
             hist = self.ctx.history_map.get(r.code)
-            png = os.path.join(cdir, '%s.png' % r.code)
-            ok = render_kline(r.code, self.ctx.code2name.get(r.code, ''), hist, png,
-                              days=self.ctx.kline_days,
-                              title_suffix='评分 %.2f' % r.score)
             vals = r.values or {}
             stocks.append({
                 'rank': i + 1,
@@ -180,7 +175,7 @@ class BaseGenerator:
                 'score': round(float(r.score), 3),
                 'detail': r.detail or '',
                 'values': {k: jsonable(v) for k, v in list(vals.items())[:14]},
-                'chart': 'assets/charts/%s/%s.png' % (self.name, r.code) if ok else '',
+                'kline': kline_payload(hist, days=self.ctx.kline_days),
                 'intraday': [],
             })
         return {
@@ -194,7 +189,7 @@ class BaseGenerator:
 
     def _selection_from_history(self) -> Dict:
         """当前无实时信号时，回退展示回测里最近的历史信号。"""
-        from front.charts import render_kline
+        from front.charts import kline_payload
         src = self.load_backtest_source()
         if not src:
             return {'strategy': self.name, 'display': self.display, 'scan_date': None,
@@ -216,20 +211,16 @@ class BaseGenerator:
             picked.append((d, row))
             if len(picked) >= self.ctx.chart_top:
                 break
-        cdir = self.ctx.asset_dir(self.name, 'charts')
         stocks = []
         for i, (d, row) in enumerate(picked):
             code = str(row.get('code', '')).zfill(6)
             hist = self.ctx.history_map.get(code)
-            png = os.path.join(cdir, '%s_%s.png' % (code, d.replace('-', '')))
-            ok = render_kline(code, row.get('name', ''), hist, png, days=self.ctx.kline_days,
-                              title_suffix='历史信号 %s' % d)
             rv = row.get('ret_pct') or row.get('forward_return_pct') or ''
             stocks.append({
                 'rank': i + 1, 'code': code, 'name': row.get('name', ''),
                 'price': round(float(np.asarray(hist.closes)[-1]), 2) if hist is not None and len(hist.closes) else 0.0,
                 'score': None, 'detail': '历史信号日 %s · 回测收益 %s%%' % (d, rv),
-                'values': {}, 'chart': 'assets/charts/%s/%s_%s.png' % (self.name, code, d.replace('-', '')) if ok else '',
+                'values': {}, 'kline': kline_payload(hist, days=self.ctx.kline_days),
                 'intraday': [], 'is_historical': True,
             })
         return {'strategy': self.name, 'display': self.display,
@@ -268,47 +259,31 @@ class BaseGenerator:
             trades_path = stats_path.replace('_stats.json', '_trades.csv')
         columns, rows = read_csv_rows(trades_path, limit=400)
         tag = os.path.basename(base_dir) if os.path.basename(stats_path) == 'stats.json' else 'test'
-        # 回测结果 K 线（按收益降序取前 N）
-        from front.charts import render_kline
-        cdir = self.ctx.asset_dir(self.name, 'backtest_charts')
+        # 回测结果 K 线（按收益降序取前 N，ECharts JSON）
+        from front.charts import kline_payload
         def _ret(row):
             try:
                 return float(row.get('ret_pct') or row.get('forward_return_pct') or -1e9)
             except Exception:
                 return -1e9
         ranked = sorted(rows, key=_ret, reverse=True)
-        chart_map = {}
+        kline_map = {}
         for row in ranked:
             code = str(row.get('code', '')).zfill(6)
-            if code in chart_map:
+            if code in kline_map:
                 continue
-            if len(chart_map) >= self.ctx.backtest_chart_top:
+            if len(kline_map) >= self.ctx.backtest_chart_top:
                 break
             hist = self.ctx.history_map.get(code)
             if hist is None:
                 continue
-            sd = row.get('signal_date') or row.get('signal_date_b') or row.get('buy_date') or ''
-            # 信号日标记（相对切片位置）
-            markers = []
-            try:
-                dates = list(getattr(hist, 'dates', None) or [])
-                n = len(dates)
-                start = max(0, n - max(self.ctx.kline_days, 30))
-                if sd in dates:
-                    rel = dates.index(sd) - start
-                    if rel >= 0:
-                        markers.append({'index': rel, 'kind': 'signal', 'tag': 'S', 'label': '信号'})
-            except Exception:
-                markers = []
-            png = os.path.join(cdir, '%s_%s.png' % (code, str(sd).replace('-', '')))
-            rv = row.get('ret_pct') or row.get('forward_return_pct') or ''
-            ok = render_kline(code, row.get('name', ''), hist, png, days=self.ctx.kline_days,
-                              title_suffix='回测 收益%s%%' % rv, markers=markers)
-            if ok:
-                chart_map[code] = 'assets/backtest_charts/%s/%s_%s.png' % (self.name, code, str(sd).replace('-', ''))
+            kp = kline_payload(hist, days=self.ctx.kline_days)
+            if kp:
+                kline_map[code] = kp
         for row in rows:
             code = str(row.get('code', '')).zfill(6)
-            row['chart'] = chart_map.get(code, '')
+            row['kline'] = kline_map.get(code)
+            row['signal_date_'] = row.get('signal_date') or row.get('signal_date_b') or row.get('buy_date') or ''
         return {
             'strategy': self.name,
             'display': self.display,

@@ -7,7 +7,7 @@ from typing import Dict, List
 import numpy as np
 
 from .base import BaseGenerator, jsonable
-from front.charts import render_kline, render_intraday
+from front.charts import kline_payload, intraday_payload
 from src.analysis.strategies.offensive_intraday.config import OffensiveIntradayConfig
 from src.analysis.strategies.offensive_intraday.signal import find_signals
 
@@ -64,18 +64,13 @@ class OffensiveIntradayGenerator(BaseGenerator):
             v = sig.values
             win_dates = [d for d in str(v.get('window_dates', '')).split(',') if d]
             all_dates = sorted(days.keys())
-            # 每日分时图：窗口日 + 最近若干日（去重，升序）
+            # 每日分时图：窗口日 + 最近若干日（去重，升序）→ ECharts JSON
             show_dates = sorted(set(win_dates) | set(all_dates[-self.intraday_top_days:]))
             intra = []
             for d in show_dates:
-                png = os.path.join(idir, '%s_%s.png' % (code, d.replace('-', '')))
-                if render_intraday(code, name, d, days.get(d), png):
-                    intra.append({'date': d, 'chart': 'assets/intraday/%s/%s_%s.png' % (
-                        self.name, code, d.replace('-', ''))})
-            # 日K线
-            kpng = os.path.join(cdir, '%s.png' % code)
-            ok = render_kline(code, name, hist, kpng, days=self.ctx.kline_days,
-                              title_suffix='强弱分 %.1f' % sig.score)
+                ip = intraday_payload(days.get(d), d)
+                if ip:
+                    intra.append(ip)
             stocks.append({
                 'rank': i + 1,
                 'code': code,
@@ -88,7 +83,7 @@ class OffensiveIntradayGenerator(BaseGenerator):
                     float(v.get('pullback', 0.0)), float(v.get('zf_3d', 0.0))),
                 'values': {k: jsonable(val) for k, val in v.items() if k != 'window_dates'},
                 'window_dates': v.get('window_dates', ''),
-                'chart': 'assets/charts/%s/%s.png' % (self.name, code) if ok else '',
+                'kline': kline_payload(hist, days=self.ctx.kline_days),
                 'intraday': intra,
             })
         return {

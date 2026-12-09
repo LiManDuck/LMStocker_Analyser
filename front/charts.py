@@ -13,6 +13,53 @@ def _slice(arr, start, end):
     return np.asarray(arr, dtype=float)[start:end]
 
 
+def kline_payload(hist, days: int = 120) -> Optional[Dict]:
+    """生成前端 ECharts 用的日K JSON（dates/open/high/low/close/volume）。"""
+    if hist is None:
+        return None
+    closes = np.asarray(hist.closes, dtype=float)
+    n = len(closes)
+    if n < 5:
+        return None
+    opens = np.asarray(hist.opens, dtype=float) if getattr(hist, 'opens', None) is not None else closes.copy()
+    highs = np.asarray(hist.highs, dtype=float) if getattr(hist, 'highs', None) is not None else closes.copy()
+    lows = np.asarray(hist.lows, dtype=float) if getattr(hist, 'lows', None) is not None else closes.copy()
+    vols = np.asarray(hist.volumes, dtype=float) if getattr(hist, 'volumes', None) is not None else np.ones(n)
+    dates = list(getattr(hist, 'dates', None) or [])
+    start = max(0, n - max(days, 30))
+    sl = slice(start, n)
+    return {
+        'dates': [str(d) for d in dates[sl]],
+        'open': [round(float(x), 3) for x in opens[sl]],
+        'high': [round(float(x), 3) for x in highs[sl]],
+        'low': [round(float(x), 3) for x in lows[sl]],
+        'close': [round(float(x), 3) for x in closes[sl]],
+        'volume': [round(float(x), 0) for x in vols[sl]],
+    }
+
+
+def intraday_payload(day: Dict, date: str) -> Optional[Dict]:
+    """生成前端 ECharts 用的某日 1 分钟分时 JSON。"""
+    if not day:
+        return None
+    times = list(day.get('times') or [])
+    closes = [float(x) for x in (day.get('close') or [])]
+    if len(times) < 5 or len(closes) < 5:
+        return None
+    opens = [float(x) for x in (day.get('open') or [])] or closes
+    highs = [float(x) for x in (day.get('high') or [])] or closes
+    lows = [float(x) for x in (day.get('low') or [])] or closes
+    opens = [o if o > 0 else c for o, c in zip(opens, closes)]
+    return {
+        'date': date,
+        'times': [t for t in times],
+        'open': [round(float(x), 3) for x in opens],
+        'high': [round(float(x), 3) for x in highs],
+        'low': [round(float(x), 3) for x in lows],
+        'close': [round(float(x), 3) for x in closes],
+    }
+
+
 def render_kline(code: str, name: str, hist, out_png: str, days: int = 120,
                  title_suffix: str = '', markers=None, ma_lines=(5, 20)) -> bool:
     """渲染个股最近 N 个交易日的日K线，保存为 PNG。"""

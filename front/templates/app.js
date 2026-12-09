@@ -79,23 +79,107 @@
     $('foot').textContent = '生成 ' + (site.generated_at || '') + ' · 池 ' + (site.universe || '');
   }
 
-  /* ---------- 弹层 ---------- */
-  function openModal(title, images) {
-    var body = $('modal-body');
-    var h = '<h3>' + esc(title) + '</h3>';
-    if (!images || !images.length) {
-      h += '<div class="empty">暂无图表</div>';
-    } else {
-      images.forEach(function (im) {
-        if (im.label) h += '<div class="day">' + esc(im.label) + '</div>';
-        h += '<img src="' + esc(im.src) + '" alt="' + esc(title) + '" loading="lazy">';
+  /* ---------- 弹层（ECharts） ---------- */
+  function candlestickOption(kline, signalDate) {
+    if (!window.echarts || !kline || !kline.dates) return null;
+    var cats = kline.dates.map(function (d) { return d.slice(5); });
+    var vals = [];
+    for (var i = 0; i < kline.close.length; i++) {
+      vals.push([kline.open[i], kline.close[i], kline.low[i], kline.high[i]]);
+    }
+    function ma(n) {
+      return kline.close.map(function (_, i) {
+        if (i < n - 1) return null;
+        var s = 0;
+        for (var j = i - n + 1; j <= i; j++) s += kline.close[j];
+        return +(s / n).toFixed(3);
       });
     }
-    body.innerHTML = h;
+    var markPoint = [];
+    if (signalDate) {
+      var idx = kline.dates.indexOf(signalDate);
+      if (idx >= 0) {
+        markPoint = [{ name: '信号', coord: [cats[idx], kline.high[idx]], value: '信号', itemStyle: { color: '#f59e0b' } }];
+      }
+    }
+    return {
+      animation: false,
+      tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+      grid: [{ left: 50, right: 20, top: 20, height: '62%' }, { left: 50, right: 20, top: '74%', height: '16%' }],
+      xAxis: [{ type: 'category', data: cats, gridIndex: 0, boundaryGap: true, axisLabel: { show: false } },
+              { type: 'category', data: cats, gridIndex: 1, axisLabel: { show: false } }],
+      yAxis: [{ scale: true, gridIndex: 0 }, { gridIndex: 1, axisLabel: { show: false } }],
+      dataZoom: [{ type: 'inside', xAxisIndex: [0, 1], start: 55, end: 100 }],
+      series: [
+        { type: 'candlestick', data: vals, xAxisIndex: 0, yAxisIndex: 0,
+          itemStyle: { color: '#e11d48', color0: '#059669', borderColor: '#e11d48', borderColor0: '#059669' },
+          markPoint: { data: markPoint, label: { fontSize: 10 } } },
+        { type: 'line', data: ma(5), xAxisIndex: 0, yAxisIndex: 0, symbol: 'none', lineStyle: { width: 1, color: '#f59e0b' }, name: 'MA5' },
+        { type: 'line', data: ma(20), xAxisIndex: 0, yAxisIndex: 0, symbol: 'none', lineStyle: { width: 1, color: '#2563eb' }, name: 'MA20' },
+        { type: 'bar', data: kline.volume, xAxisIndex: 1, yAxisIndex: 1,
+          itemStyle: { color: function (p) { return kline.close[p.dataIndex] >= kline.open[p.dataIndex] ? '#e11d48' : '#059669'; } } }
+      ]
+    };
+  }
+  function intradayOption(intra) {
+    var cats = intra.times.map(function (t) { return t.slice(0, 2) + ':' + t.slice(2); });
+    return {
+      animation: false,
+      tooltip: { trigger: 'axis' },
+      grid: { left: 50, right: 20, top: 24, bottom: 26 },
+      xAxis: { type: 'category', data: cats },
+      yAxis: { scale: true },
+      series: [
+        { type: 'line', data: intra.close, symbol: 'none', lineStyle: { color: '#2563eb', width: 1.2 },
+          areaStyle: { opacity: 0.08 } },
+        { type: 'line', data: intra.high, symbol: 'none', lineStyle: { color: '#e11d48', width: 0.8, opacity: 0.5 } },
+        { type: 'line', data: intra.low, symbol: 'none', lineStyle: { color: '#059669', width: 0.8, opacity: 0.5 } }
+      ]
+    };
+  }
+  function openModal(title, charts) {
+    var body = $('modal-body');
+    body.innerHTML = '<h3>' + esc(title) + '</h3><div class="echarts-wrap"></div>';
     $('modal').classList.add('open');
+    if (!window.echarts) {
+      body.querySelector('.echarts-wrap').innerHTML = '<div class="empty">ECharts 未加载（需联网）</div>';
+      return;
+    }
+    var wrap = body.querySelector('.echarts-wrap');
+    (charts || []).forEach(function (c) {
+      if (c.type === 'intraday') {
+        var lbl = document.createElement('div');
+        lbl.className = 'day';
+        lbl.textContent = c.date + ' 分时';
+        wrap.appendChild(lbl);
+        var d = document.createElement('div');
+        d.style.height = '200px';
+        wrap.appendChild(d);
+        var ch = window.echarts.init(d);
+        ch.setOption(intradayOption(c.data));
+      } else {
+        var d2 = document.createElement('div');
+        d2.style.height = '420px';
+        wrap.appendChild(d2);
+        var ch2 = window.echarts.init(d2);
+        var opt = candlestickOption(c.kline, c.signalDate);
+        if (opt) ch2.setOption(opt);
+      }
+    });
     window.scrollTo(0, 0);
   }
-  function closeModal() { $('modal').classList.remove('open'); $('modal-body').innerHTML = ''; }
+  function closeModal() {
+    var wrap = $('modal-body').querySelector('.echarts-wrap');
+    if (wrap && window.echarts) {
+      var nodes = wrap.querySelectorAll('div');
+      for (var i = 0; i < nodes.length; i++) {
+        var inst = window.echarts.getInstanceByDom(nodes[i]);
+        if (inst) inst.dispose();
+      }
+    }
+    $('modal').classList.remove('open');
+    $('modal-body').innerHTML = '';
+  }
 
   /* ---------- 选股页 ---------- */
   function renderPageHead(meta, tab) {
@@ -191,12 +275,12 @@
       var act = btn.getAttribute('data-act');
       if (act === 'kline') {
         openModal(s.code + ' ' + (s.name || '') + ' · 日K线',
-          s.chart ? [{ src: s.chart, label: '日K线（近' + 'N' + '日）' }] : []);
+          s.kline ? [{ type: 'kline', kline: s.kline }] : []);
       } else if (act === 'intraday') {
-        var imgs = (s.intraday || []).map(function (x) {
-          return { src: x.chart, label: x.date + ' 分时' };
+        var charts = (s.intraday || []).map(function (x) {
+          return { type: 'intraday', date: x.date, data: x };
         });
-        openModal(s.code + ' ' + (s.name || '') + ' · 分时', imgs);
+        openModal(s.code + ' ' + (s.name || '') + ' · 分时', charts);
       }
     });
   }
@@ -281,7 +365,7 @@
       if (!r) return;
       var rv = (r.ret_pct !== undefined && r.ret_pct !== '') ? r.ret_pct : r.forward_return_pct;
       openModal((r.code || '') + ' ' + (r.name || '') + ' · 回测K线',
-        r.chart ? [{ src: r.chart, label: '日K线 · 收益 ' + pct(rv) }] : []);
+        r.kline ? [{ type: 'kline', kline: r.kline, signalDate: r.signal_date_ }] : []);
     });
   }
 
