@@ -20,6 +20,7 @@
 | market_regime_strategy | 大盘阶段分析 | 按5/10/15/30日划分大盘(下跌/震荡/上升)，选出抗跌/进攻/共振的强势票 |
 | weak_to_strong | 弱转强(竞价) | 近期涨停票昨日收绿线，今日竞价高开≥1点且放量 → 超短线(1日) |
 | offensive_intraday | 进攻型分时 | 1分钟脉冲(3分钟急拉≥1.5%且放量)+5维强弱分，3日窗口，统计1/2日收益+涨停率 |
+| bottom_volume_board | 底部爆量首板 | 底部爆量涨停首板+量能不萎缩+不破首板开盘+震荡未加速，埋伏后续连板(不做常规回测) |
 
 ## 核心策略逻辑（MA60 趋势择时）
 
@@ -67,8 +68,14 @@
 日度选股需历史行情（近三年 OHLCV，`cache/history_deep/`）+ 股票主数据与快照：
 
 ```bash
+# 一键日更：同步数据 + 重建前端（--deploy 自动部署 Cloudflare）
+python run_daily_update.py
+
 # 同步股票主表(板块/行业/股本) + 当日快照(换手率/成交额/市值)
 python sync_stock_data.py
+
+# 大盘/板块/概念：涨跌停池 + 行业/概念板块 + 板块资金流
+python sync_market_data.py --days 6
 
 # 定时(工作日盘后)：
 # 30 16 * * 1-5 cd /Users/a1-6/code/LMStocker_Analyser && /opt/homebrew/Caskroom/miniconda/base/bin/python sync_stock_data.py
@@ -181,7 +188,11 @@ python -m front.build_site --strategies all --universe a_share --out /Users/a1-6
 python -m front.build_site --strategies tiger_capture --universe a_share
 ```
 
-- 左侧栏=策略列表；右侧=选股表(+逐股日K线) / 历史回测(统计卡片+逐笔明细+K线)
+- 左侧栏=「大盘」+ 策略列表；右侧=选股 / 历史回测(多版本) / 选股变化 / 大盘视图
+- **大盘视图**：近10日成交额曲线、涨跌停家数、每日热门板块(按涨停家数)、热门概念、板块资金流
+- **选股变化**：近10日 × 代码 命中矩阵（谁一直命中）；历史数据**不自动删除**
+- **回测多版本**：下拉切换各版本(v1/v2/v3/v4)，对比统计与逐笔
+- 图表均为前端 **ECharts 交互式**（日K/分时），不再用静态图片
 - 进攻型分时策略额外提供**按天的 1 分钟分时图**
 - 生成器说明见 [front/README.md](front/README.md)；前端仓自带部署说明
 

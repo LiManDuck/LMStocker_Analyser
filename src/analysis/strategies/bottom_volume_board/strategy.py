@@ -23,17 +23,11 @@ class BottomVolumeBoardStrategy(Strategy):
         return BottomVolumeConfig.from_dict(self.params or {})
 
     def compute(self, code, history, benchmark_closes=None):
-        p = _prepare(code, history, self.config)
-        if p is None:
+        sigs = find_signals(code, history, self.config, restrict_recent=True)
+        if not sigs:
             return None
-        n = p['n']
-        v = None
-        for i in range(n - 1, max(self.config.min_history_days, n - self.config.recent_days) - 1, -1):
-            v = evaluate_day(code, i, p, self.config)
-            if v is not None:
-                break
-        if v is None:
-            return None
+        sig = max(sigs, key=lambda s: s.signal_index)
+        v = sig.values
         detail = ('首板 %s(开%.2f) 量比%.1f 维持%.1f 底部位%.2f 后%d日 涨%.1f%% 最高%.1f%%' % (
             v['board_date'], v['board_open'], v['vol_ratio'], v['sustain_ratio'],
             v['bottom_pos'], v['days_after'], v['gain_since_board'], v['max_gain']))

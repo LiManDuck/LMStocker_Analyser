@@ -81,8 +81,8 @@ def fetch_limit_down_pool(date: str) -> Optional[List[Dict]]:
 def fetch_index_daily(symbol: str = 'sh000300', count: int = 10) -> Optional[List[Dict]]:
     """大盘指数近 count 个交易日（点位 + 成交额）。"""
     import akshare as ak
-    # 东财指数日线：含成交额
-    df = _retry(ak.index_zh_daily_em, symbol=symbol)
+    # 东财指数日线：含成交额（多试几次，push2his 偶发 502）
+    df = _retry(ak.index_zh_daily_em, symbol=symbol, tries=6, sleep=3)
     if df is not None and not df.empty:
         d = df.tail(count)
         return [{'date': str(r['date'])[:10], 'close': round(float(r['close']), 2),

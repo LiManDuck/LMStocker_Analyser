@@ -65,12 +65,18 @@ def build_market_payload(out_dir: str, days: int = 10) -> Optional[Dict]:
         d = _load(ffs[-1]) or {}
         fund = {'date': d.get('date', ''), 'rows': (d.get('rows') or [])[:20]}
 
-    # 指数日线
+    # 指数日线（点位）；成交额优先用东财，缺失则用本地「全市场成交额」历史补齐
     try:
         from src.data.market_data import fetch_index_daily
         index = fetch_index_daily('sh000300', days) or []
     except Exception:
         index = []
+    amt_hist = (_load(os.path.join(CACHE, 'amount_history.json')) or {}).get('rows') or {}
+    for x in index:
+        if not x.get('amount'):
+            a = amt_hist.get(x['date'])
+            if a:
+                x['amount'] = a
 
     payload = {
         'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),

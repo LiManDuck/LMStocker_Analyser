@@ -30,7 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from config.config import LOG_CONFIG
 from src.data.stock_master import (build_master_from_exchanges, save_master,
-                                   fetch_snapshot_em, save_snapshot)
+                                   fetch_snapshot_em, save_snapshot, record_market_amount)
 
 
 def setup_logging():
@@ -68,6 +68,9 @@ def main():
             if rows:
                 p = save_snapshot(rows)
                 logger.info('快照: %d 条 -> %s', len(rows), p)
+                amt = record_market_amount(rows)
+                if amt:
+                    logger.info('全市场成交额: %.2f 亿', amt / 1e8)
         except Exception as e:
             logger.exception('快照同步失败: %s', e)
 

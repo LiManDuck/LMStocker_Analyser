@@ -147,6 +147,40 @@ def save_snapshot(rows: List[Dict], date: Optional[str] = None) -> str:
     return path
 
 
+AMOUNT_HISTORY_PATH = 'cache/market/amount_history.json'
+
+
+def record_market_amount(rows: List[Dict], date: Optional[str] = None) -> Optional[float]:
+    """从当日快照汇总全市场成交额，追加到 cache/market/amount_history.json（供大盘成交额曲线）。"""
+    date = date or datetime.now().strftime('%Y-%m-%d')
+    total = 0.0
+    n = 0
+    for r in rows or []:
+        a = r.get('amount')
+        if a:
+            try:
+                total += float(a)
+                n += 1
+            except Exception:
+                pass
+    if n == 0 or total <= 0:
+        return None
+    os.makedirs(os.path.dirname(AMOUNT_HISTORY_PATH), exist_ok=True)
+    data = {}
+    if os.path.exists(AMOUNT_HISTORY_PATH):
+        try:
+            with open(AMOUNT_HISTORY_PATH, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+        except Exception:
+            data = {}
+    rows_ = data.get('rows') or {}
+    rows_[date] = round(total, 0)
+    data = {'rows': rows_}
+    with open(AMOUNT_HISTORY_PATH, 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False)
+    return round(total, 0)
+
+
 def sync_all() -> Dict:
     """同步主表 + 当日快照。"""
     result = {'master': 0, 'snapshot': 0}

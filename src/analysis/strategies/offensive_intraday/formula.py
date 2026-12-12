@@ -20,11 +20,16 @@ import numpy as np
 
 
 def rolling_mean(a, window):
+    """滚动均值（O(n)，累计和实现）。"""
+    a = np.asarray(a, dtype=float)
     n = len(a)
     out = np.full(n, np.nan)
+    if n == 0 or window <= 0:
+        return out
+    c = np.cumsum(np.r_[0.0, a])
     for i in range(n):
         s = max(0, i - window + 1)
-        out[i] = float(np.mean(a[s:i + 1]))
+        out[i] = (c[i + 1] - c[s]) / float(i + 1 - s)
     return out
 
 
