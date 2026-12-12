@@ -510,6 +510,24 @@
         main.appendChild(p2);
       }
 
+      // 热门概念（同花顺概念资金流排名）
+      var cr = d.concept_rank || {};
+      if (cr.rows && cr.rows.length) {
+        var p4 = document.createElement('div'); p4.className = 'panel'; p4.style.marginTop = '14px';
+        var t4 = '<div class="tbl-wrap"><table><thead><tr><th>#</th><th>概念</th><th class="num">涨跌幅</th><th class="num">净额</th><th>领涨股</th></tr></thead><tbody>';
+        cr.rows.forEach(function (x, i) {
+          t4 += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(x.name) + '</td><td class="num ' + cls(x.change_pct) + '">' + pct(x.change_pct) + '</td><td class="num">' + num(x.net_flow) + '</td><td>' + esc(x.lead_stock || '') + '</td></tr>';
+        });
+        t4 += '</tbody></table></div>';
+        var hdr = document.createElement('div');
+        hdr.className = 'day';
+        hdr.style.padding = '8px 12px 0';
+        hdr.textContent = '热门概念（' + (cr.date || '') + '，按涨跌幅）';
+        p4.appendChild(hdr);
+        p4.insertAdjacentHTML('beforeend', t4);
+        main.appendChild(p4);
+      }
+
       // 资金流
       var ff = d.fund_flow || {};
       if (ff.rows && ff.rows.length) {

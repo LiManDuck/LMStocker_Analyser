@@ -188,6 +188,60 @@ def fetch_fund_flow_rank() -> Optional[List[Dict]]:
     return rows
 
 
+def fetch_concept_rank_ths() -> Optional[List[Dict]]:
+    """概念资金流排名（同花顺，一次拿到全部概念的热度；不依赖东财）。"""
+    import akshare as ak
+    df = _retry(ak.stock_fund_flow_concept_ths, symbol='即时', tries=4, sleep=3)
+    if df is None or df.empty:
+        return None
+    def _find(*keys):
+        for k in keys:
+            for c in df.columns:
+                if k in str(c):
+                    return c
+        return None
+    c_name = _find('概念名称', '概念', '名称')
+    c_chg = _find('涨跌幅')
+    c_net = _find('净额', '净流入')
+    c_in = _find('流入资金')
+    c_lead = _find('领涨股')
+    rows = []
+    for _, r in df.iterrows():
+        def g(c):
+            if not c:
+                return None
+            v = r[c]
+            try:
+                return round(float(v), 2)
+            except Exception:
+                return None
+        rows.append({'name': str(r[c_name]) if c_name else '',
+                     'change_pct': g(c_chg), 'net_flow': g(c_net),
+                     'inflow': g(c_in),
+                     'lead_stock': str(r[c_lead]) if c_lead and str(r[c_lead]) not in ('nan', 'None') else ''})
+    return rows
+
+
+def compute_market_amount_ths() -> Optional[float]:
+    """用同花顺行业资金流（流入+流出之和）估算全市场成交额（元）。"""
+    import akshare as ak
+    df = _retry(ak.stock_fund_flow_industry_ths, symbol='即时', tries=3, sleep=3)
+    if df is None or df.empty:
+        return None
+    cin = next((c for c in df.columns if '流入资金' in str(c)), None)
+    cout = next((c for c in df.columns if '流出资金' in str(c)), None)
+    if not cin or not cout:
+        return None
+    total_yi = 0.0
+    for _, r in df.iterrows():
+        try:
+            total_yi += float(r[cin]) + float(r[cout])
+        except Exception:
+            pass
+    # 同花顺资金流单位=亿
+    return round(total_yi * 1e8, 0) if total_yi > 0 else None
+
+
 def sync_market_data(days: int = 10) -> Dict:
     """同步全部大盘/板块/概念数据。"""
     result = {}
@@ -218,11 +272,33 @@ def sync_market_data(days: int = 10) -> Dict:
             json.dump({'updated': datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 'boards': boards}, f, ensure_ascii=False)
     result['boards'] = {k: (len(v) if v else 0) for k, v in boards.items()}
 
-    # 资金流
+    # 资金流（行业）
     ff = fetch_fund_flow_rank()
     if ff:
         with open(os.path.join(d, 'fund_flow_%s.json' % today.strftime('%Y%m%d')), 'w', encoding='utf-8') as f:
             json.dump({'date': today.strftime('%Y-%m-%d'), 'rows': ff}, f, ensure_ascii=False)
     result['fund_flow'] = len(ff or [])
+
+    # 热门概念（同花顺概念资金流排名，一次拿到全部概念）
+    cr = fetch_concept_rank_ths()
+    if cr:
+        with open(os.path.join(d, 'concept_rank_%s.json' % today.strftime('%Y%m%d')), 'w', encoding='utf-8') as f:
+            json.dump({'date': today.strftime('%Y-%m-%d'), 'rows': cr}, f, ensure_ascii=False)
+    result['concept_rank'] = len(cr or [])
+
+    # 全市场成交额（同花顺行业资金流求和，补齐东财缺失）
+    amt = compute_market_amount_ths()
+    if amt:
+        p = os.path.join(d, 'amount_history.json')
+        hist = {}
+        if os.path.exists(p):
+            try:
+                hist = json.load(open(p, encoding='utf-8')).get('rows') or {}
+            except Exception:
+                hist = {}
+        hist[today.strftime('%Y-%m-%d')] = amt
+        with open(p, 'w', encoding='utf-8') as f:
+            json.dump({'rows': hist}, f, ensure_ascii=False)
+    result['market_amount'] = amt
 
     return result

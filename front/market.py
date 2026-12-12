@@ -65,6 +65,17 @@ def build_market_payload(out_dir: str, days: int = 10) -> Optional[Dict]:
         d = _load(ffs[-1]) or {}
         fund = {'date': d.get('date', ''), 'rows': (d.get('rows') or [])[:20]}
 
+    # 热门概念（同花顺概念资金流排名，最新一期；比 stock_concept_map 更稳）
+    concept_rank = {}
+    crs = sorted(glob.glob(os.path.join(CACHE, 'concept_rank_*.json')))
+    if crs:
+        d = _load(crs[-1]) or {}
+        rows_ = d.get('rows') or []
+        # 按涨跌幅降序取前 20 作为「热门概念」
+        rows_ = sorted([r for r in rows_ if r.get('change_pct') is not None],
+                       key=lambda x: x['change_pct'], reverse=True)[:20]
+        concept_rank = {'date': d.get('date', ''), 'rows': rows_}
+
     # 指数日线（点位）；成交额优先用东财，缺失则用本地「全市场成交额」历史补齐
     try:
         from src.data.market_data import fetch_index_daily
@@ -85,6 +96,7 @@ def build_market_payload(out_dir: str, days: int = 10) -> Optional[Dict]:
         'limit_stats': limit_stats,
         'hot_industries': hot_industries,
         'hot_concepts': hot_concepts,
+        'concept_rank': concept_rank,
         'fund_flow': fund,
     }
     os.makedirs(os.path.join(out_dir, 'data'), exist_ok=True)
