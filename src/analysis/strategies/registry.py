@@ -24,6 +24,7 @@ from .tiger_capture import TigerCaptureStrategy
 from .market_regime_strategy import MarketRegimeStrategy
 from .weak_to_strong import WeakToStrongStrategy
 from .trailroad_strategy import RailroadStrategy
+from .bottom_volume_board import BottomVolumeBoardStrategy
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,7 @@ STRATEGY_REGISTRY: Dict[str, Strategy] = {
         RailroadStrategy(),
         MarketRegimeStrategy(),
         WeakToStrongStrategy(),
+        BottomVolumeBoardStrategy(),
     ]
 }
 

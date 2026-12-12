@@ -170,7 +170,8 @@ python run_offensive_experiment.py --universe main_board --price-max 50
 
 ## 前端静态站点（策略选股网页）
 
-把各策略的**选股结果**与**历史回测**生成纯静态站，可直接部署到 Cloudflare Pages。
+把各策略的**选股结果**与**历史回测**生成纯静态站，部署在 Cloudflare Workers（静态资源模式）：
+<https://tocker-front.limanduck.workers.dev>
 
 ```bash
 # 全部策略 → 生成到前端仓

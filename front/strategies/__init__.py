@@ -9,6 +9,7 @@ from .railroad_strategy import RailroadGenerator
 from .market_regime_strategy import MarketRegimeGenerator
 from .weak_to_strong import WeakToStrongGenerator
 from .offensive_intraday import OffensiveIntradayGenerator
+from .bottom_volume_board import BottomVolumeBoardGenerator
 
 
 # 顺序 = 侧边栏顺序
@@ -21,6 +22,7 @@ GENERATOR_CLASSES = [
     MarketRegimeGenerator,
     WeakToStrongGenerator,
     OffensiveIntradayGenerator,
+    BottomVolumeBoardGenerator,
 ]
 
 GENERATORS = {cls.name: cls for cls in GENERATOR_CLASSES}

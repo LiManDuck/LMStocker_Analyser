@@ -14,6 +14,7 @@ from .tiger_capture import TigerCaptureStrategy
 from .market_regime_strategy import MarketRegimeStrategy
 from .weak_to_strong import WeakToStrongStrategy
 from .trailroad_strategy import RailroadStrategy
+from .bottom_volume_board import BottomVolumeBoardStrategy
 from .registry import (
     STRATEGY_REGISTRY,
     list_strategies,
@@ -27,6 +28,7 @@ __all__ = [
     'Strategy', 'StrategyResult', 'StrategySignal', 'slice_mean',
     'Momentum12_1', 'Momentum12_1Weekly', 'FiftyTwoWeekHigh',
     'TigerCaptureStrategy', 'MarketRegimeStrategy', 'WeakToStrongStrategy', 'RailroadStrategy',
+    'BottomVolumeBoardStrategy',
     'STRATEGY_REGISTRY', 'list_strategies', 'get_strategy',
     'run_momentum_scan', 'run_backtest',
     'StrategyBacktester', 'BacktestStats',
