@@ -1,0 +1,818 @@
+[
+ {
+  "n": 2114,
+  "hit_lianban": 325,
+  "hit_rate": 15.4,
+  "avg_ret": 1.51,
+  "median_ret": -4.2,
+  "avg_ret_when_hit": 25.16,
+  "avg_boards": 2.6,
+  "stop_loss_n": 1252,
+  "cfg": {
+   "vol_mult": 4.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 30.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 2114,
+  "hit_lianban": 325,
+  "hit_rate": 15.4,
+  "avg_ret": 1.51,
+  "median_ret": -4.21,
+  "avg_ret_when_hit": 25.16,
+  "avg_boards": 2.6,
+  "stop_loss_n": 1252,
+  "cfg": {
+   "vol_mult": 4.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 30.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 2090,
+  "hit_lianban": 319,
+  "hit_rate": 15.3,
+  "avg_ret": 1.59,
+  "median_ret": -4.17,
+  "avg_ret_when_hit": 25.46,
+  "avg_boards": 2.6,
+  "stop_loss_n": 1246,
+  "cfg": {
+   "vol_mult": 4.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 15.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 2090,
+  "hit_lianban": 319,
+  "hit_rate": 15.3,
+  "avg_ret": 1.59,
+  "median_ret": -4.19,
+  "avg_ret_when_hit": 25.46,
+  "avg_boards": 2.6,
+  "stop_loss_n": 1246,
+  "cfg": {
+   "vol_mult": 4.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 15.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 2111,
+  "hit_lianban": 324,
+  "hit_rate": 15.3,
+  "avg_ret": 1.48,
+  "median_ret": -4.22,
+  "avg_ret_when_hit": 25.23,
+  "avg_boards": 2.6,
+  "stop_loss_n": 1252,
+  "cfg": {
+   "vol_mult": 4.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 30.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 2111,
+  "hit_lianban": 324,
+  "hit_rate": 15.3,
+  "avg_ret": 1.48,
+  "median_ret": -4.22,
+  "avg_ret_when_hit": 25.23,
+  "avg_boards": 2.6,
+  "stop_loss_n": 1252,
+  "cfg": {
+   "vol_mult": 4.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 30.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 2087,
+  "hit_lianban": 318,
+  "hit_rate": 15.2,
+  "avg_ret": 1.57,
+  "median_ret": -4.2,
+  "avg_ret_when_hit": 25.53,
+  "avg_boards": 2.6,
+  "stop_loss_n": 1246,
+  "cfg": {
+   "vol_mult": 4.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 15.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 2087,
+  "hit_lianban": 318,
+  "hit_rate": 15.2,
+  "avg_ret": 1.57,
+  "median_ret": -4.2,
+  "avg_ret_when_hit": 25.53,
+  "avg_boards": 2.6,
+  "stop_loss_n": 1246,
+  "cfg": {
+   "vol_mult": 4.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 15.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 4330,
+  "hit_lianban": 656,
+  "hit_rate": 15.2,
+  "avg_ret": 1.44,
+  "median_ret": -4.47,
+  "avg_ret_when_hit": 26.03,
+  "avg_boards": 2.6,
+  "stop_loss_n": 2553,
+  "cfg": {
+   "vol_mult": 3.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 30.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 4326,
+  "hit_lianban": 656,
+  "hit_rate": 15.2,
+  "avg_ret": 1.44,
+  "median_ret": -4.49,
+  "avg_ret_when_hit": 26.02,
+  "avg_boards": 2.6,
+  "stop_loss_n": 2550,
+  "cfg": {
+   "vol_mult": 3.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 30.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 4321,
+  "hit_lianban": 655,
+  "hit_rate": 15.2,
+  "avg_ret": 1.43,
+  "median_ret": -4.51,
+  "avg_ret_when_hit": 26.06,
+  "avg_boards": 2.6,
+  "stop_loss_n": 2549,
+  "cfg": {
+   "vol_mult": 3.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 30.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 4325,
+  "hit_lianban": 655,
+  "hit_rate": 15.1,
+  "avg_ret": 1.44,
+  "median_ret": -4.48,
+  "avg_ret_when_hit": 26.07,
+  "avg_boards": 2.6,
+  "stop_loss_n": 2552,
+  "cfg": {
+   "vol_mult": 3.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 30.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 4264,
+  "hit_lianban": 640,
+  "hit_rate": 15.0,
+  "avg_ret": 1.5,
+  "median_ret": -4.47,
+  "avg_ret_when_hit": 26.34,
+  "avg_boards": 2.6,
+  "stop_loss_n": 2539,
+  "cfg": {
+   "vol_mult": 3.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 15.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 4260,
+  "hit_lianban": 639,
+  "hit_rate": 15.0,
+  "avg_ret": 1.5,
+  "median_ret": -4.48,
+  "avg_ret_when_hit": 26.38,
+  "avg_boards": 2.6,
+  "stop_loss_n": 2538,
+  "cfg": {
+   "vol_mult": 3.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 15.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 4260,
+  "hit_lianban": 640,
+  "hit_rate": 15.0,
+  "avg_ret": 1.5,
+  "median_ret": -4.49,
+  "avg_ret_when_hit": 26.33,
+  "avg_boards": 2.6,
+  "stop_loss_n": 2536,
+  "cfg": {
+   "vol_mult": 3.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 15.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 4256,
+  "hit_lianban": 639,
+  "hit_rate": 15.0,
+  "avg_ret": 1.49,
+  "median_ret": -4.5,
+  "avg_ret_when_hit": 26.36,
+  "avg_boards": 2.6,
+  "stop_loss_n": 2535,
+  "cfg": {
+   "vol_mult": 3.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 15.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 8646,
+  "hit_lianban": 1265,
+  "hit_rate": 14.6,
+  "avg_ret": 1.43,
+  "median_ret": -4.73,
+  "avg_ret_when_hit": 26.0,
+  "avg_boards": 2.6,
+  "stop_loss_n": 5000,
+  "cfg": {
+   "vol_mult": 2.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 30.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 8627,
+  "hit_lianban": 1260,
+  "hit_rate": 14.6,
+  "avg_ret": 1.42,
+  "median_ret": -4.73,
+  "avg_ret_when_hit": 26.0,
+  "avg_boards": 2.6,
+  "stop_loss_n": 4994,
+  "cfg": {
+   "vol_mult": 2.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 30.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 8793,
+  "hit_lianban": 1275,
+  "hit_rate": 14.5,
+  "avg_ret": 1.53,
+  "median_ret": -4.69,
+  "avg_ret_when_hit": 26.03,
+  "avg_boards": 2.6,
+  "stop_loss_n": 5074,
+  "cfg": {
+   "vol_mult": 2.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 30.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 8779,
+  "hit_lianban": 1273,
+  "hit_rate": 14.5,
+  "avg_ret": 1.52,
+  "median_ret": -4.69,
+  "avg_ret_when_hit": 26.05,
+  "avg_boards": 2.6,
+  "stop_loss_n": 5067,
+  "cfg": {
+   "vol_mult": 2.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 30.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 8520,
+  "hit_lianban": 1229,
+  "hit_rate": 14.4,
+  "avg_ret": 1.41,
+  "median_ret": -4.76,
+  "avg_ret_when_hit": 26.12,
+  "avg_boards": 2.6,
+  "stop_loss_n": 4974,
+  "cfg": {
+   "vol_mult": 2.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 15.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 8511,
+  "hit_lianban": 1227,
+  "hit_rate": 14.4,
+  "avg_ret": 1.41,
+  "median_ret": -4.76,
+  "avg_ret_when_hit": 26.14,
+  "avg_boards": 2.6,
+  "stop_loss_n": 4972,
+  "cfg": {
+   "vol_mult": 2.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 15.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 8677,
+  "hit_lianban": 1243,
+  "hit_rate": 14.3,
+  "avg_ret": 1.52,
+  "median_ret": -4.7,
+  "avg_ret_when_hit": 26.15,
+  "avg_boards": 2.6,
+  "stop_loss_n": 5048,
+  "cfg": {
+   "vol_mult": 2.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 15.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 8668,
+  "hit_lianban": 1241,
+  "hit_rate": 14.3,
+  "avg_ret": 1.51,
+  "median_ret": -4.7,
+  "avg_ret_when_hit": 26.17,
+  "avg_boards": 2.6,
+  "stop_loss_n": 5045,
+  "cfg": {
+   "vol_mult": 2.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.9,
+   "max_gain_pct": 15.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 2271,
+  "hit_lianban": 301,
+  "hit_rate": 13.3,
+  "avg_ret": 1.92,
+  "median_ret": -4.12,
+  "avg_ret_when_hit": 28.5,
+  "avg_boards": 2.6,
+  "stop_loss_n": 1324,
+  "cfg": {
+   "vol_mult": 3.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 15.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 2269,
+  "hit_lianban": 301,
+  "hit_rate": 13.3,
+  "avg_ret": 1.91,
+  "median_ret": -4.12,
+  "avg_ret_when_hit": 28.5,
+  "avg_boards": 2.6,
+  "stop_loss_n": 1323,
+  "cfg": {
+   "vol_mult": 3.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 15.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 2311,
+  "hit_lianban": 307,
+  "hit_rate": 13.3,
+  "avg_ret": 1.89,
+  "median_ret": -4.1,
+  "avg_ret_when_hit": 28.26,
+  "avg_boards": 2.6,
+  "stop_loss_n": 1329,
+  "cfg": {
+   "vol_mult": 3.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 30.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 2308,
+  "hit_lianban": 307,
+  "hit_rate": 13.3,
+  "avg_ret": 1.89,
+  "median_ret": -4.1,
+  "avg_ret_when_hit": 28.26,
+  "avg_boards": 2.6,
+  "stop_loss_n": 1328,
+  "cfg": {
+   "vol_mult": 3.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 30.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 2308,
+  "hit_lianban": 307,
+  "hit_rate": 13.3,
+  "avg_ret": 1.89,
+  "median_ret": -4.1,
+  "avg_ret_when_hit": 28.23,
+  "avg_boards": 2.6,
+  "stop_loss_n": 1327,
+  "cfg": {
+   "vol_mult": 3.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 30.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 2305,
+  "hit_lianban": 307,
+  "hit_rate": 13.3,
+  "avg_ret": 1.88,
+  "median_ret": -4.1,
+  "avg_ret_when_hit": 28.23,
+  "avg_boards": 2.6,
+  "stop_loss_n": 1326,
+  "cfg": {
+   "vol_mult": 3.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 30.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 2274,
+  "hit_lianban": 301,
+  "hit_rate": 13.2,
+  "avg_ret": 1.92,
+  "median_ret": -4.11,
+  "avg_ret_when_hit": 28.54,
+  "avg_boards": 2.6,
+  "stop_loss_n": 1326,
+  "cfg": {
+   "vol_mult": 3.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 15.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 2272,
+  "hit_lianban": 301,
+  "hit_rate": 13.2,
+  "avg_ret": 1.92,
+  "median_ret": -4.11,
+  "avg_ret_when_hit": 28.54,
+  "avg_boards": 2.6,
+  "stop_loss_n": 1325,
+  "cfg": {
+   "vol_mult": 3.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 15.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 4789,
+  "hit_lianban": 618,
+  "hit_rate": 12.9,
+  "avg_ret": 2.0,
+  "median_ret": -4.24,
+  "avg_ret_when_hit": 27.63,
+  "avg_boards": 2.6,
+  "stop_loss_n": 2657,
+  "cfg": {
+   "vol_mult": 2.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 30.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 4778,
+  "hit_lianban": 615,
+  "hit_rate": 12.9,
+  "avg_ret": 1.99,
+  "median_ret": -4.24,
+  "avg_ret_when_hit": 27.61,
+  "avg_boards": 2.6,
+  "stop_loss_n": 2655,
+  "cfg": {
+   "vol_mult": 2.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 30.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 4899,
+  "hit_lianban": 625,
+  "hit_rate": 12.8,
+  "avg_ret": 2.17,
+  "median_ret": -4.16,
+  "avg_ret_when_hit": 27.66,
+  "avg_boards": 2.6,
+  "stop_loss_n": 2704,
+  "cfg": {
+   "vol_mult": 2.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 30.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 4893,
+  "hit_lianban": 625,
+  "hit_rate": 12.8,
+  "avg_ret": 2.16,
+  "median_ret": -4.16,
+  "avg_ret_when_hit": 27.66,
+  "avg_boards": 2.6,
+  "stop_loss_n": 2701,
+  "cfg": {
+   "vol_mult": 2.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 30.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 4718,
+  "hit_lianban": 599,
+  "hit_rate": 12.7,
+  "avg_ret": 1.95,
+  "median_ret": -4.28,
+  "avg_ret_when_hit": 27.69,
+  "avg_boards": 2.6,
+  "stop_loss_n": 2650,
+  "cfg": {
+   "vol_mult": 2.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 15.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 4714,
+  "hit_lianban": 599,
+  "hit_rate": 12.7,
+  "avg_ret": 1.95,
+  "median_ret": -4.28,
+  "avg_ret_when_hit": 27.69,
+  "avg_boards": 2.6,
+  "stop_loss_n": 2649,
+  "cfg": {
+   "vol_mult": 2.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 15.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 4837,
+  "hit_lianban": 609,
+  "hit_rate": 12.6,
+  "avg_ret": 2.14,
+  "median_ret": -4.18,
+  "avg_ret_when_hit": 27.74,
+  "avg_boards": 2.6,
+  "stop_loss_n": 2697,
+  "cfg": {
+   "vol_mult": 2.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 15.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 4833,
+  "hit_lianban": 609,
+  "hit_rate": 12.6,
+  "avg_ret": 2.13,
+  "median_ret": -4.18,
+  "avg_ret_when_hit": 27.74,
+  "avg_boards": 2.6,
+  "stop_loss_n": 2695,
+  "cfg": {
+   "vol_mult": 2.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 15.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 1070,
+  "hit_lianban": 129,
+  "hit_rate": 12.1,
+  "avg_ret": 1.69,
+  "median_ret": -3.95,
+  "avg_ret_when_hit": 28.36,
+  "avg_boards": 2.6,
+  "stop_loss_n": 635,
+  "cfg": {
+   "vol_mult": 4.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 15.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 1070,
+  "hit_lianban": 129,
+  "hit_rate": 12.1,
+  "avg_ret": 1.69,
+  "median_ret": -3.95,
+  "avg_ret_when_hit": 28.36,
+  "avg_boards": 2.6,
+  "stop_loss_n": 635,
+  "cfg": {
+   "vol_mult": 4.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 15.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 1071,
+  "hit_lianban": 129,
+  "hit_rate": 12.0,
+  "avg_ret": 1.71,
+  "median_ret": -3.94,
+  "avg_ret_when_hit": 28.36,
+  "avg_boards": 2.6,
+  "stop_loss_n": 635,
+  "cfg": {
+   "vol_mult": 4.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 15.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 1071,
+  "hit_lianban": 129,
+  "hit_rate": 12.0,
+  "avg_ret": 1.71,
+  "median_ret": -3.94,
+  "avg_ret_when_hit": 28.36,
+  "avg_boards": 2.6,
+  "stop_loss_n": 635,
+  "cfg": {
+   "vol_mult": 4.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 15.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 1083,
+  "hit_lianban": 130,
+  "hit_rate": 12.0,
+  "avg_ret": 1.65,
+  "median_ret": -3.95,
+  "avg_ret_when_hit": 28.13,
+  "avg_boards": 2.6,
+  "stop_loss_n": 636,
+  "cfg": {
+   "vol_mult": 4.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 30.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 1083,
+  "hit_lianban": 130,
+  "hit_rate": 12.0,
+  "avg_ret": 1.65,
+  "median_ret": -3.95,
+  "avg_ret_when_hit": 28.13,
+  "avg_boards": 2.6,
+  "stop_loss_n": 636,
+  "cfg": {
+   "vol_mult": 4.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 30.0,
+   "max_days_after": 30
+  }
+ },
+ {
+  "n": 1082,
+  "hit_lianban": 130,
+  "hit_rate": 12.0,
+  "avg_ret": 1.63,
+  "median_ret": -3.96,
+  "avg_ret_when_hit": 28.13,
+  "avg_boards": 2.6,
+  "stop_loss_n": 636,
+  "cfg": {
+   "vol_mult": 4.0,
+   "vol_sustain": 1.0,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 30.0,
+   "max_days_after": 8
+  }
+ },
+ {
+  "n": 1082,
+  "hit_lianban": 130,
+  "hit_rate": 12.0,
+  "avg_ret": 1.63,
+  "median_ret": -3.96,
+  "avg_ret_when_hit": 28.13,
+  "avg_boards": 2.6,
+  "stop_loss_n": 636,
+  "cfg": {
+   "vol_mult": 4.0,
+   "vol_sustain": 1.5,
+   "bottom_pos_max": 0.5,
+   "max_gain_pct": 30.0,
+   "max_days_after": 8
+  }
+ }
+]

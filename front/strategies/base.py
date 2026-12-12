@@ -81,18 +81,23 @@ def jsonable(obj):
     return obj
 
 
+def resolve_candidate(cand: str, repo_root: str) -> Optional[str]:
+    """解析单个候选 -> stats.json 路径。"""
+    if cand.startswith('test:'):
+        nm = cand[len('test:'):]
+        p = os.path.join(repo_root, 'test', 'backtest_%s_stats.json' % nm)
+        return p if os.path.exists(p) else None
+    p = os.path.join(repo_root, cand)
+    sp = os.path.join(p, 'stats.json')
+    return sp if os.path.exists(sp) else None
+
+
 def resolve_backtest_stats(obj, repo_root: str) -> Optional[str]:
     """按候选列表解析回测 stats.json 路径。obj 需有 backtest_candidates 属性。"""
     for cand in getattr(obj, 'backtest_candidates', []) or []:
-        if cand.startswith('test:'):
-            nm = cand[len('test:'):]
-            p = os.path.join(repo_root, 'test', 'backtest_%s_stats.json' % nm)
-            if os.path.exists(p):
-                return p
-        else:
-            p = os.path.join(repo_root, cand)
-            if os.path.exists(os.path.join(p, 'stats.json')):
-                return os.path.join(p, 'stats.json')
+        p = resolve_candidate(cand, repo_root)
+        if p:
+            return p
     return None
 
 
@@ -241,26 +246,23 @@ class BaseGenerator:
 
     def locate_backtest(self) -> Optional[str]:
         return resolve_backtest_stats(self, self.ctx.repo_root)
-        return None
 
-    def build_backtest(self) -> Dict:
-        stats_path = self.locate_backtest()
-        if not stats_path:
-            return {'strategy': self.name, 'display': self.display, 'available': False,
-                    'stats': {}, 'columns': [], 'rows': [], 'kind': 'backtest'}
+    def _load_version(self, stats_path: str) -> Optional[Dict]:
+        from front.charts import kline_payload
         base_dir = os.path.dirname(stats_path)
-        with open(stats_path, 'r', encoding='utf-8') as f:
-            raw = json.load(f)
+        try:
+            with open(stats_path, 'r', encoding='utf-8') as f:
+                raw = json.load(f)
+        except Exception:
+            return None
         stats = normalize_stats(raw)
-        # 两种命名：recall 目录用 trades.csv；test/ 用 backtest_<name>_trades.csv
         if os.path.basename(stats_path) == 'stats.json':
             trades_path = os.path.join(base_dir, 'trades.csv')
+            tag = os.path.basename(base_dir)
         else:
             trades_path = stats_path.replace('_stats.json', '_trades.csv')
+            tag = 'test'
         columns, rows = read_csv_rows(trades_path, limit=400)
-        tag = os.path.basename(base_dir) if os.path.basename(stats_path) == 'stats.json' else 'test'
-        # 回测结果 K 线（按收益降序取前 N，ECharts JSON）
-        from front.charts import kline_payload
         def _ret(row):
             try:
                 return float(row.get('ret_pct') or row.get('forward_return_pct') or -1e9)
@@ -284,13 +286,29 @@ class BaseGenerator:
             code = str(row.get('code', '')).zfill(6)
             row['kline'] = kline_map.get(code)
             row['signal_date_'] = row.get('signal_date') or row.get('signal_date_b') or row.get('buy_date') or ''
+        return {'tag': tag, 'label': tag, 'stats': jsonable(stats),
+                'columns': columns, 'rows': jsonable(rows)}
+
+    def build_backtest(self) -> Dict:
+        versions = []
+        for cand in (self.backtest_candidates or []):
+            sp = resolve_candidate(cand, self.ctx.repo_root)
+            if not sp:
+                continue
+            v = self._load_version(sp)
+            if v:
+                versions.append(v)
+        if not versions:
+            return {'strategy': self.name, 'display': self.display, 'available': False,
+                    'versions': [], 'stats': {}, 'columns': [], 'rows': [], 'kind': 'backtest'}
+        best = versions[0]
         return {
             'strategy': self.name,
             'display': self.display,
             'available': True,
-            'source': tag,
-            'stats': jsonable(stats),
-            'columns': columns,
-            'rows': jsonable(rows),
+            'versions': versions,
+            'stats': best['stats'],
+            'columns': best['columns'],
+            'rows': best['rows'],
             'kind': 'backtest',
         }

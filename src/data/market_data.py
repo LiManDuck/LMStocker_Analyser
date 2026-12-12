@@ -78,23 +78,23 @@ def fetch_limit_down_pool(date: str) -> Optional[List[Dict]]:
     return rows
 
 
-def fetch_index_daily(symbol: str = 'sh000300', count: int = 60) -> Optional[List[Dict]]:
+def fetch_index_daily(symbol: str = 'sh000300', count: int = 10) -> Optional[List[Dict]]:
     """大盘指数近 count 个交易日（点位 + 成交额）。"""
-    try:
-        from src.data.history_fetcher import DeepHistoryFetcher
-        import asyncio
-        f = DeepHistoryFetcher(count=count)
-        hist = asyncio.run(f.fetch_benchmark(symbol))
-        if hist is None:
-            return None
-        closes = hist['closes'] if isinstance(hist, dict) else None
-        dates = hist['dates'] if isinstance(hist, dict) else None
-        if not closes:
-            return None
-        return [{'date': str(d), 'close': round(float(c), 2)} for d, c in zip(dates, closes)]
-    except Exception as e:
-        logger.warning('大盘指数获取失败 %s: %s', symbol, e)
-        return None
+    import akshare as ak
+    # 东财指数日线：含成交额
+    df = _retry(ak.index_zh_daily_em, symbol=symbol)
+    if df is not None and not df.empty:
+        d = df.tail(count)
+        return [{'date': str(r['date'])[:10], 'close': round(float(r['close']), 2),
+                 'amount': round(float(r['amount']), 0) if 'amount' in df.columns else None}
+                for _, r in d.iterrows()]
+    # 回退新浪（无成交额，但有 volume）
+    df = _retry(ak.index_zh_daily_sina, symbol=symbol)
+    if df is not None and not df.empty:
+        d = df.tail(count)
+        return [{'date': str(r['date'])[:10], 'close': round(float(r['close']), 2),
+                 'amount': None} for _, r in d.iterrows()]
+    return None
 
 
 def fetch_board_names(kind: str = 'industry') -> Optional[List[Dict]]:
@@ -168,18 +168,23 @@ def build_stock_concept_map() -> Optional[Dict[str, Dict]]:
 
 
 def fetch_fund_flow_rank() -> Optional[List[Dict]]:
-    """板块资金流排名（行业，今日）。"""
+    """板块资金流排名（行业，即时）。同花顺优先（东财 push2 常 502）。"""
     import akshare as ak
-    df = _retry(ak.stock_fund_flow_sector_rank_em, indicator='今日', sector_type='行业资金流')
+    df = _retry(ak.stock_fund_flow_industry_ths, symbol='即时')
     if df is None or df.empty:
-        df = _retry(ak.stock_fund_flow_industry_ths, indicator='今日')
+        df = _retry(ak.stock_fund_flow_sector_rank_em, indicator='今日', sector_type='行业资金流')
     if df is None or df.empty:
         return None
+    col_name = next((c for c in df.columns if c in ('行业', '名称', '板块名称')), None)
+    col_net = next((c for c in df.columns if '净额' in c or '净流入' in c), None)
+    col_chg = next((c for c in df.columns if '涨跌幅' in c), None)
+    col_lead = next((c for c in df.columns if c == '领涨股'), None)
     rows = []
     for _, r in df.iterrows():
-        name = next((str(r[c]) for c in df.columns if '名称' in c), '')
-        net = next((r[c] for c in df.columns if '净额' in c or '净流入' in c), None)
-        rows.append({'name': name, 'net_flow': net})
+        rows.append({'name': str(r[col_name]) if col_name else '',
+                     'net_flow': r[col_net] if col_net else None,
+                     'change_pct': r[col_chg] if col_chg else None,
+                     'lead_stock': str(r[col_lead]) if col_lead and not (isinstance(r[col_lead], float)) else ''})
     return rows
 
 

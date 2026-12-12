@@ -105,6 +105,7 @@ def main():
     ap.add_argument('--top', type=int, default=60, help='每策略选股展示+出图数量')
     ap.add_argument('--backtest-top', type=int, default=120, help='回测结果出图数量(按收益降序、按股票去重)')
     ap.add_argument('--kline-days', type=int, default=120, help='K线展示天数')
+    ap.add_argument('--history-display', type=int, default=10, help='选股历史展示天数(不删除旧数据)')
     ap.add_argument('--history-count', type=int, default=320)
     ap.add_argument('--skip-selection', action='store_true')
     ap.add_argument('--skip-backtest', action='store_true')
@@ -205,20 +206,34 @@ def main():
                           ensure_ascii=False)
                 meta['selection_count'] = sel.get('count', 0)
                 meta['selection_date'] = sel.get('scan_date')
-                # 历史保留：按天存一份，保留最近 10 天
+                # 历史保留：按天存一份（**不删除旧数据**，前端只展示最近 N 天）
                 scan_day = (sel.get('scan_date') or datetime.now().strftime('%Y-%m-%d'))[:10]
                 hist_dir = os.path.join(sdir, 'history')
                 os.makedirs(hist_dir, exist_ok=True)
                 json.dump(sel, open(os.path.join(hist_dir, '%s.json' % scan_day), 'w', encoding='utf-8'),
                           ensure_ascii=False)
-                hist_days = sorted([f[:-5] for f in os.listdir(hist_dir) if f.endswith('.json')], reverse=True)
-                for f in hist_days[10:]:
+                hist_days_all = sorted([f[:-5] for f in os.listdir(hist_dir) if f.endswith('.json')], reverse=True)
+                meta['history_dates'] = hist_days_all[:args.history_display]
+                meta['history_total'] = len(hist_days_all)
+                # 选股变化图数据：最近 N 天 × 代码 命中矩阵
+                last_n = hist_days_all[:args.history_display]
+                matrix = {}
+                for d in last_n:
                     try:
-                        os.remove(os.path.join(hist_dir, '%s.json' % f))
+                        hd = json.load(open(os.path.join(hist_dir, '%s.json' % d), encoding='utf-8'))
                     except Exception:
-                        pass
-                meta['history_dates'] = hist_days[:10]
-                logger.info('[%s] 选股 %d 只 (历史保留 %d 天)', name, sel.get('count', 0), len(meta['history_dates']))
+                        continue
+                    for st in (hd.get('stocks') or []):
+                        c = str(st.get('code', '')).zfill(6)
+                        if not c:
+                            continue
+                        rec = matrix.setdefault(c, {'code': c, 'name': st.get('name', ''), 'hits': {}})
+                        rec['hits'][d] = 1
+                codes_sorted = sorted(matrix.values(), key=lambda x: (-len(x['hits']), x['code']))
+                with open(os.path.join(sdir, 'changes.json'), 'w', encoding='utf-8') as f:
+                    json.dump({'dates': last_n, 'codes': codes_sorted[:200]}, f, ensure_ascii=False)
+                logger.info('[%s] 选股 %d 只 (历史共 %d 天, 展示 %d 天)', name, sel.get('count', 0),
+                            len(hist_days_all), len(last_n))
             except Exception as e:
                 logger.exception('[%s] 选股生成失败: %s', name, e)
                 meta['selection_count'] = 0
@@ -240,6 +255,17 @@ def main():
         merged = dict(old_map.get(name, {}))
         merged.update(meta)
         old_map[name] = merged
+
+    # 大盘视图（任务1c）
+    try:
+        from front.market import build_market_payload
+        mk = build_market_payload(out_dir, days=10)
+        if mk:
+            logger.info('大盘视图: 指数 %d 日, 涨停统计 %d 日, 热门行业 %d 日',
+                        len(mk.get('index') or []), len(mk.get('limit_stats') or []),
+                        len(mk.get('hot_industries') or {}))
+    except Exception as e:
+        logger.warning('大盘视图构建失败: %s', e)
 
     # 侧边栏顺序：按 GENERATOR_CLASSES 排序，未在本次构建的也保留
     order = {c.name: i for i, c in enumerate(GENERATOR_CLASSES)}

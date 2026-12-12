@@ -25,7 +25,7 @@ class BottomVolumeConfig:
     # === 首板与爆量 ===
     board_lookback: int = 30        # 在最近 N 个交易日内找首板
     vol_avg_days: int = 60          # 爆量基准：首板前 N 日均量
-    vol_mult: float = 2.0           # 首板量 >= 前N日均量 x 该倍（爆量）
+    vol_mult: float = 3.0           # 首板量 >= 前N日均量 x 该倍（爆量；v2 迭代：2.0->3.0 连板率14.6%->15.2%）
     vol_sustain: float = 1.0        # 首板后平均量 >= 前N日均量 x 该倍（不萎缩）
 
     # === 底部 ===
@@ -39,7 +39,7 @@ class BottomVolumeConfig:
     no_break_open: bool = True      # 首板后最低价不破首板开盘价
     break_tolerance_pct: float = 0.5  # 允许破位容忍（%）
     no_lianban: bool = True         # 首板后不得出现连板（连续两日涨停）
-    max_gain_pct: float = 30.0      # 首板后最大涨幅上限（超过视为加速）
+    max_gain_pct: float = 15.0      # 首板后最大涨幅上限（超过视为加速；v2 迭代 30->15 收益略优）
     min_gain_pct: float = -8.0      # 首板后最小涨幅下限
 
     # === 选股过滤 ===

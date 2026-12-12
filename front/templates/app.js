@@ -68,6 +68,11 @@
     var nav = $('nav');
     nav.innerHTML = '';
     var cur = activeName();
+    var mk = document.createElement('button');
+    mk.className = 'nav-item' + (cur === 'market' ? ' active' : '');
+    mk.innerHTML = '<span>大盘 / 板块 / 概念</span>';
+    mk.onclick = function () { location.hash = '#/market'; };
+    nav.appendChild(mk);
     (site.strategies || []).forEach(function (s) {
       var b = document.createElement('button');
       b.className = 'nav-item' + (s.name === cur ? ' active' : '');
@@ -203,8 +208,48 @@
     t2.textContent = '历史回测';
     t2.disabled = !(meta.has_backtest || meta.name === 'offensive_intraday');
     t2.onclick = function () { location.hash = '#/' + meta.name + '/backtest'; };
-    wrap.appendChild(t1); wrap.appendChild(t2);
+    var t3 = document.createElement('button');
+    t3.className = 'tab' + (tab === 'changes' ? ' active' : '');
+    t3.textContent = '选股变化';
+    t3.onclick = function () { location.hash = '#/' + meta.name + '/changes'; };
+    wrap.appendChild(t1); wrap.appendChild(t2); wrap.appendChild(t3);
     return wrap;
+  }
+
+  function renderChanges(meta, data) {
+    var main = $('main');
+    main.innerHTML = '';
+    main.appendChild(renderPageHead(meta, 'changes'));
+    main.appendChild(renderTabs(meta, 'changes'));
+    var dates = (data && data.dates) || [];
+    var codes = (data && data.codes) || [];
+    if (!dates.length || !codes.length) {
+      var e = document.createElement('div');
+      e.className = 'panel';
+      e.innerHTML = '<div class="empty">暂无历史选股数据（需多日运行后累积）</div>';
+      main.appendChild(e);
+      return;
+    }
+    var panel = document.createElement('div');
+    panel.className = 'panel';
+    var h = '<div class="tbl-wrap"><table><thead><tr><th class="num">#</th><th>代码</th><th>名称</th><th class="num">命中</th>';
+    dates.forEach(function (d) { h += '<th class="num">' + esc(d.slice(5)) + '</th>'; });
+    h += '</tr></thead><tbody>';
+    codes.forEach(function (c, i) {
+      h += '<tr><td class="num">' + (i + 1) + '</td><td><code>' + esc(c.code) + '</code></td><td>' + esc(c.name) + '</td>' +
+        '<td class="num"><b>' + Object.keys(c.hits || {}).length + '</b></td>';
+      dates.forEach(function (d) {
+        h += (c.hits && c.hits[d]) ? '<td class="num" style="color:#e11d48">●</td>' : '<td class="num" style="color:#e5e7eb">·</td>';
+      });
+      h += '</tr>';
+    });
+    h += '</tbody></table></div>';
+    panel.innerHTML = h;
+    main.appendChild(panel);
+    var note = document.createElement('div');
+    note.className = 'note';
+    note.textContent = '● = 当日命中该策略选股；命中列按天数降序。';
+    main.appendChild(note);
   }
 
   function renderSelection(meta, data, noDate) {
@@ -300,7 +345,7 @@
     return cards;
   }
 
-  function renderBacktest(meta, data) {
+  function renderBacktest(meta, data, vIdx) {
     var main = $('main');
     main.innerHTML = '';
     main.appendChild(renderPageHead(meta, 'backtest'));
@@ -313,7 +358,22 @@
       main.appendChild(e);
       return;
     }
-    var cards = statCards(data.stats || {});
+    var versions = data.versions || [];
+    var vidx = (typeof vIdx === 'number' && vIdx >= 0 && vIdx < versions.length) ? vIdx : 0;
+    var cur = versions.length ? versions[vidx] : { stats: data.stats, columns: data.columns, rows: data.rows };
+    if (versions.length > 1) {
+      var vbar = document.createElement('div');
+      vbar.className = 'date-bar';
+      var vopts = versions.map(function (v, i) {
+        return '<option value="' + i + '"' + (i === vidx ? ' selected' : '') + '>' + esc(v.label || v.tag) + '</option>';
+      }).join('');
+      vbar.innerHTML = '<label>回测版本：</label><select id="ver-sel">' + vopts + '</select>';
+      main.appendChild(vbar);
+      $('ver-sel').addEventListener('change', function () {
+        renderBacktest(meta, data, Number($('ver-sel').value));
+      });
+    }
+    var cards = statCards(cur.stats || {});
     if (cards.length) {
       var cw = document.createElement('div');
       cw.className = 'cards';
@@ -322,8 +382,8 @@
       }).join('');
       main.appendChild(cw);
     }
-    var cols = data.columns || [];
-    var rows = data.rows || [];
+    var cols = cur.columns || [];
+    var rows = cur.rows || [];
     if (!rows.length) {
       var p0 = document.createElement('div');
       p0.className = 'panel';
@@ -370,21 +430,121 @@
   }
 
   /* ---------- 主渲染 ---------- */
+  /* ---------- 大盘 / 板块 / 概念 ---------- */
+  function renderMarket() {
+    var main = $('main');
+    main.innerHTML = '<div class="loading">加载中…</div>';
+    fetchJson('data/market.json').then(function (d) {
+      main.innerHTML = '';
+      var head = document.createElement('div');
+      head.className = 'page-head';
+      head.innerHTML = '<div><h1>大盘 / 板块 / 概念</h1><div class="sub">生成 ' + esc(d.generated_at || '') +
+        ' · 指数 ' + esc(d.index_name || '') + '</div></div>';
+      main.appendChild(head);
+
+      // 成交额 + 涨停家数
+      var chartWrap = document.createElement('div');
+      chartWrap.className = 'panel';
+      chartWrap.style.padding = '10px';
+      var chartDiv = document.createElement('div');
+      chartDiv.style.height = '300px';
+      chartWrap.appendChild(chartDiv);
+      main.appendChild(chartWrap);
+      var idx = d.index || [];
+      if (idx.length && window.echarts) {
+        var ch = window.echarts.init(chartDiv);
+        ch.setOption({
+          animation: false,
+          tooltip: { trigger: 'axis' },
+          legend: { data: ['成交额(亿)', '收盘点位'] },
+          grid: { left: 60, right: 60, top: 30, bottom: 30 },
+          xAxis: { type: 'category', data: idx.map(function (x) { return x.date.slice(5); }) },
+          yAxis: [{ type: 'value', name: '成交额(亿)' }, { type: 'value', name: '点位' }],
+          series: [
+            { name: '成交额(亿)', type: 'bar', yAxisIndex: 0,
+              data: idx.map(function (x) { return x.amount ? Math.round(x.amount / 1e8) : null; }),
+              itemStyle: { color: '#93c5fd' } },
+            { name: '收盘点位', type: 'line', yAxisIndex: 1, smooth: true,
+              data: idx.map(function (x) { return x.close; }), lineStyle: { color: '#e11d48' } }
+          ]
+        });
+      }
+
+      // 涨停/跌停家数
+      var ls = d.limit_stats || [];
+      var h = '<div class="cards" style="margin-top:14px">';
+      ls.slice(-1).forEach(function (x) {
+        h += '<div class="card"><div class="k">涨停家数(' + esc(x.date) + ')</div><div class="v pos">' + x.zt + '</div></div>';
+        h += '<div class="card"><div class="k">跌停家数(' + esc(x.date) + ')</div><div class="v neg">' + x.dt + '</div></div>';
+      });
+      h += '</div>';
+      var cw = document.createElement('div'); cw.innerHTML = h; main.appendChild(cw);
+
+      // 每日热门行业
+      var hi = d.hot_industries || {};
+      var dates = Object.keys(hi).sort().reverse();
+      if (dates.length) {
+        var p1 = document.createElement('div'); p1.className = 'panel';
+        var t1 = '<div class="tbl-wrap"><table><thead><tr><th>日期</th><th>热门板块(按涨停家数)</th></tr></thead><tbody>';
+        dates.forEach(function (dt) {
+          var items = (hi[dt] || []).map(function (x) { return x.name + '(' + x.n + ')'; }).join('、');
+          t1 += '<tr><td>' + esc(dt) + '</td><td>' + esc(items) + '</td></tr>';
+        });
+        t1 += '</tbody></table></div>';
+        p1.innerHTML = t1;
+        main.appendChild(p1);
+      }
+
+      // 热门概念
+      var hc = d.hot_concepts || {};
+      var cdates = Object.keys(hc).sort().reverse();
+      if (cdates.length) {
+        var p2 = document.createElement('div'); p2.className = 'panel'; p2.style.marginTop = '14px';
+        var t2 = '<div class="tbl-wrap"><table><thead><tr><th>日期</th><th>热门概念(涨停股命中)</th></tr></thead><tbody>';
+        cdates.forEach(function (dt) {
+          var items = (hc[dt] || []).map(function (x) { return x.name + '(' + x.n + ')'; }).join('、');
+          t2 += '<tr><td>' + esc(dt) + '</td><td>' + esc(items) + '</td></tr>';
+        });
+        t2 += '</tbody></table></div>';
+        p2.innerHTML = t2;
+        main.appendChild(p2);
+      }
+
+      // 资金流
+      var ff = d.fund_flow || {};
+      if (ff.rows && ff.rows.length) {
+        var p3 = document.createElement('div'); p3.className = 'panel'; p3.style.marginTop = '14px';
+        var t3 = '<div class="tbl-wrap"><table><thead><tr><th>#</th><th>板块</th><th class="num">净额</th><th class="num">涨跌幅</th><th>领涨股</th></tr></thead><tbody>';
+        ff.rows.forEach(function (x, i) {
+          t3 += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(x.name) + '</td><td class="num">' + num(x.net_flow) + '</td><td class="num ' + cls(x.change_pct) + '">' + pct(x.change_pct) + '</td><td>' + esc(x.lead_stock || '') + '</td></tr>';
+        });
+        t3 += '</tbody></table></div>';
+        p3.innerHTML = t3;
+        main.appendChild(p3);
+      }
+    }).catch(function (err) {
+      main.innerHTML = '<div class="panel"><div class="empty">大盘数据加载失败：' + esc(err.message) + '</div></div>';
+    });
+  }
+
   function render() {
     if (!site) return;
     renderNav();
     var name = activeName();
-    var meta = findMeta(name);
     var main = $('main');
+    if (name === 'market') { renderMarket(); return; }
+    var meta = findMeta(name);
     if (!meta) {
       main.innerHTML = '<div class="empty">请选择左侧策略</div>';
       return;
     }
-    var tab = parseRoute().tab === 'backtest' ? 'backtest' : 'selection';
+    var rtab = parseRoute().tab;
+    var tab = (rtab === 'backtest' || rtab === 'changes') ? rtab : 'selection';
     main.innerHTML = '<div class="loading">加载中…</div>';
     loadStrategyData(name, tab).then(function (data) {
       if (!parseRoute().name) { location.hash = '#/' + name; }
       if (tab === 'backtest') renderBacktest(meta, data);
+      else if (tab === 'changes') renderChanges(meta, data);
       else renderSelection(meta, data);
     }).catch(function (err) {
       main.innerHTML = '<div class="panel"><div class="empty">加载失败：' + esc(err.message) + '</div></div>';
