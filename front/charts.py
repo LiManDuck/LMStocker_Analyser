@@ -13,10 +13,24 @@ def _slice(arr, start, end):
     return np.asarray(arr, dtype=float)[start:end]
 
 
-def kline_payload(hist, days: int = 120) -> Optional[Dict]:
-    """生成前端 ECharts 用的日K JSON（dates/open/high/low/close/volume）。"""
+def kline_payload(hist, days: int = 120, ma_periods=None) -> Optional[Dict]:
+    """生成前端 ECharts 用的日K JSON（dates/open/high/low/close/volume）。
+
+    ma_periods: 需要额外下发的均线周期（如 (10, 20, 250)），基于**完整历史**计算后再切片，
+    因此即使只显示最近 120 天，也能画出 MA250 这类长周期轨道。
+    """
     if hist is None:
         return None
+    closes = np.asarray(hist.closes, dtype=float)
+    n = len(closes)
+    if n < 5:
+        return None
+    start = max(0, n - max(days, 30))
+    return _payload_from_slice(hist, start, n, ma_periods=ma_periods)
+
+
+def _payload_from_slice(hist, start: int, end: int, ma_periods=None) -> Optional[Dict]:
+    """按下标 [start,end) 截取日K payload；MA 用完整历史计算后再截取。"""
     closes = np.asarray(hist.closes, dtype=float)
     n = len(closes)
     if n < 5:
@@ -26,9 +40,10 @@ def kline_payload(hist, days: int = 120) -> Optional[Dict]:
     lows = np.asarray(hist.lows, dtype=float) if getattr(hist, 'lows', None) is not None else closes.copy()
     vols = np.asarray(hist.volumes, dtype=float) if getattr(hist, 'volumes', None) is not None else np.ones(n)
     dates = list(getattr(hist, 'dates', None) or [])
-    start = max(0, n - max(days, 30))
-    sl = slice(start, n)
-    return {
+    start = max(0, min(start, n))
+    end = max(start, min(end, n))
+    sl = slice(start, end)
+    payload = {
         'dates': [str(d) for d in dates[sl]],
         'open': [round(float(x), 3) for x in opens[sl]],
         'high': [round(float(x), 3) for x in highs[sl]],
@@ -36,6 +51,46 @@ def kline_payload(hist, days: int = 120) -> Optional[Dict]:
         'close': [round(float(x), 3) for x in closes[sl]],
         'volume': [round(float(x), 0) for x in vols[sl]],
     }
+    if ma_periods:
+        ma = {}
+        for p in ma_periods:
+            if p <= 0:
+                continue
+            arr = np.full(n, np.nan)
+            if n >= p:
+                csum = np.cumsum(np.r_[0.0, closes])
+                arr[p - 1:] = (csum[p:] - csum[:-p]) / p
+            ma[str(p)] = [None if not np.isfinite(v) else round(float(v), 3) for v in arr[sl]]
+        payload['ma'] = ma
+    return payload
+
+
+def kline_window_payload(hist, start_date: str, end_date: str, pad_before: int = 20,
+                         pad_after: int = 10, ma_periods=None) -> Optional[Dict]:
+    """按交易日期截取窗口（回测买卖点 K 线用）。"""
+    if hist is None:
+        return None
+    dates = list(getattr(hist, 'dates', None) or [])
+    n = len(dates)
+    if n == 0:
+        return None
+
+    def _bidx(d):
+        lo, hi = 0, n
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if dates[mid] < d:
+                lo = mid + 1
+            else:
+                hi = mid
+        return lo
+
+    start_i = max(0, _bidx(str(start_date)[:10]) - pad_before) if start_date else 0
+    end_i = min(n, _bidx(str(end_date)[:10]) + pad_after + 1) if end_date else n
+    if start_i >= end_i:
+        start_i = max(0, n - 60)
+        end_i = n
+    return _payload_from_slice(hist, start_i, end_i, ma_periods=ma_periods)
 
 
 def intraday_payload(day: Dict, date: str) -> Optional[Dict]:

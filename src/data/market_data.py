@@ -78,22 +78,36 @@ def fetch_limit_down_pool(date: str) -> Optional[List[Dict]]:
     return rows
 
 
-def fetch_index_daily(symbol: str = 'sh000300', count: int = 10) -> Optional[List[Dict]]:
-    """大盘指数近 count 个交易日（点位 + 成交额）。"""
+def fetch_index_daily(symbol: str = 'sh000300', count: int = 30) -> Optional[List[Dict]]:
+    """指数日线（用于大盘 K 线）：date/open/high/low/close/volume/amount。
+
+    数据源：东财 index_zh_daily_em（含成交额，偶发限流）→ 回退新浪 index_zh_daily_sina（无成交额）。
+    """
     import akshare as ak
-    # 东财指数日线：含成交额（多试几次，push2his 偶发 502）
-    df = _retry(ak.index_zh_daily_em, symbol=symbol, tries=6, sleep=3)
+
+    def _row(r, has_amount):
+        def f(k):
+            try:
+                return round(float(r[k]), 2)
+            except Exception:
+                return None
+        out = {
+            'date': str(r['date'])[:10],
+            'open': f('open'), 'high': f('high'), 'low': f('low'), 'close': f('close'),
+            'volume': f('volume'),
+            'amount': round(float(r['amount']), 0) if has_amount and r.get('amount') is not None else None,
+        }
+        return out
+
+    df = _retry(ak.index_zh_daily_em, symbol=symbol, tries=3, sleep=3)
     if df is not None and not df.empty:
         d = df.tail(count)
-        return [{'date': str(r['date'])[:10], 'close': round(float(r['close']), 2),
-                 'amount': round(float(r['amount']), 0) if 'amount' in df.columns else None}
-                for _, r in d.iterrows()]
-    # 回退新浪（无成交额，但有 volume）
-    df = _retry(ak.index_zh_daily_sina, symbol=symbol)
+        has_amount = 'amount' in df.columns
+        return [_row(r, has_amount) for _, r in d.iterrows()]
+    df = _retry(ak.index_zh_daily_sina, symbol=symbol, tries=3, sleep=3)
     if df is not None and not df.empty:
         d = df.tail(count)
-        return [{'date': str(r['date'])[:10], 'close': round(float(r['close']), 2),
-                 'amount': None} for _, r in d.iterrows()]
+        return [_row(r, False) for _, r in d.iterrows()]
     return None
 
 
@@ -188,10 +202,16 @@ def fetch_fund_flow_rank() -> Optional[List[Dict]]:
     return rows
 
 
-def fetch_concept_rank_ths() -> Optional[List[Dict]]:
-    """概念资金流排名（同花顺，一次拿到全部概念的热度；不依赖东财）。"""
+CONCEPT_PERIODS = ['即时', '3日排行', '5日排行', '10日排行', '20日排行']
+
+
+def fetch_concept_rank_ths(symbol: str = '即时') -> Optional[List[Dict]]:
+    """概念资金流排名（同花顺，一次拿到全部概念的热度；不依赖东财）。
+
+    symbol: 即时 / 3日排行 / 5日排行 / 10日排行 / 20日排行
+    """
     import akshare as ak
-    df = _retry(ak.stock_fund_flow_concept_ths, symbol='即时', tries=4, sleep=3)
+    df = _retry(ak.stock_fund_flow_concept_ths, symbol=symbol, tries=4, sleep=3)
     if df is None or df.empty:
         return None
     def _find(*keys):
@@ -201,7 +221,7 @@ def fetch_concept_rank_ths() -> Optional[List[Dict]]:
                     return c
         return None
     c_name = _find('概念名称', '概念', '行业', '名称')
-    c_chg = _find('涨跌幅')
+    c_chg = _find('阶段涨跌幅', '涨跌幅')
     c_net = _find('净额', '净流入')
     c_in = _find('流入资金')
     c_lead = _find('领涨股')
@@ -220,6 +240,16 @@ def fetch_concept_rank_ths() -> Optional[List[Dict]]:
                      'inflow': g(c_in),
                      'lead_stock': str(r[c_lead]) if c_lead and str(r[c_lead]) not in ('nan', 'None') else ''})
     return rows
+
+
+def fetch_concept_rank_periods() -> Optional[Dict[str, List[Dict]]]:
+    """多周期概念排行（即时/3日/5日/10日/20日）。"""
+    out = {}
+    for sym in CONCEPT_PERIODS:
+        rows = fetch_concept_rank_ths(sym)
+        if rows:
+            out[sym] = rows
+    return out or None
 
 
 def compute_market_amount_ths() -> Optional[float]:
@@ -248,22 +278,32 @@ def sync_market_data(days: int = 10) -> Dict:
     d = _dir()
     today = datetime.now()
 
-    # 涨跌停家数（近 N 个交易日）
-    limit_rows = []
+    # 涨跌停家数（近 N 个交易日，**增量合并**：保留历史行，仅补缺失日期）
+    hist_path = os.path.join(d, 'limit_pool_history.json')
+    old_rows = {}
+    if os.path.exists(hist_path):
+        try:
+            for r in (json.load(open(hist_path, encoding='utf-8')).get('rows') or []):
+                old_rows[str(r['date'])] = r
+        except Exception:
+            old_rows = {}
+    fetched = 0
     for i in range(days):
-        dt = today - timedelta(days=i)
-        ds = dt.strftime('%Y%m%d')
+        ds = (today - timedelta(days=i)).strftime('%Y%m%d')
+        if ds in old_rows:      # 已有 -> 跳过（增量；非交易日返回空也会缓存）
+            continue
         zt = fetch_limit_pool(ds)
         dt_ = fetch_limit_down_pool(ds)
-        if zt is None and dt_ is None:
-            continue
-        limit_rows.append({'date': ds, 'zt': zt or [], 'dt': dt_ or [],
-                           'zt_count': len(zt or []), 'dt_count': len(dt_ or [])})
+        fetched += 1
+        old_rows[ds] = {'date': ds, 'zt': zt or [], 'dt': dt_ or [],
+                        'zt_count': len(zt or []), 'dt_count': len(dt_ or [])}
         time.sleep(0.5)
-    if limit_rows:
-        with open(os.path.join(d, 'limit_pool_history.json'), 'w', encoding='utf-8') as f:
-            json.dump({'updated': datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 'rows': limit_rows}, f, ensure_ascii=False)
-    result['limit_pool_days'] = len(limit_rows)
+    all_rows = [old_rows[k] for k in sorted(old_rows.keys())]
+    if all_rows:
+        with open(hist_path, 'w', encoding='utf-8') as f:
+            json.dump({'updated': datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 'rows': all_rows}, f, ensure_ascii=False)
+    result['limit_pool_days'] = len(all_rows)
+    result['limit_pool_fetched'] = fetched
 
     # 板块列表 + 个股概念映射
     boards = {'industry': fetch_board_names('industry'), 'concept': fetch_board_names('concept')}
@@ -279,12 +319,13 @@ def sync_market_data(days: int = 10) -> Dict:
             json.dump({'date': today.strftime('%Y-%m-%d'), 'rows': ff}, f, ensure_ascii=False)
     result['fund_flow'] = len(ff or [])
 
-    # 热门概念（同花顺概念资金流排名，一次拿到全部概念）
-    cr = fetch_concept_rank_ths()
-    if cr:
+    # 热门概念（同花顺概念资金流排名；多周期：即时/3日/5日/10日/20日）
+    periods = fetch_concept_rank_periods() or {}
+    if periods:
+        cr = periods.get('即时') or []
         with open(os.path.join(d, 'concept_rank_%s.json' % today.strftime('%Y%m%d')), 'w', encoding='utf-8') as f:
-            json.dump({'date': today.strftime('%Y-%m-%d'), 'rows': cr}, f, ensure_ascii=False)
-    result['concept_rank'] = len(cr or [])
+            json.dump({'date': today.strftime('%Y-%m-%d'), 'rows': cr, 'periods': periods}, f, ensure_ascii=False)
+    result['concept_rank'] = len((periods.get('即时') or []))
 
     # 全市场成交额（同花顺行业资金流求和，补齐东财缺失）
     amt = compute_market_amount_ths()

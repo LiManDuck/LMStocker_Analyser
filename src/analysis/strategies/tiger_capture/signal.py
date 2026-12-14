@@ -156,6 +156,7 @@ def find_signals(code, history, config, restrict_recent=False):
                 'a_high': float(highs[a]),
                 'a_change': round(a_change, 2),
                 'b_index': float(b),
+                'b_date': (dates[b] if b < len(dates) else str(b)),
                 'b_close': float(closes[b]),
                 'b_change': round(b_change, 2),
                 'interval': float(b - a),

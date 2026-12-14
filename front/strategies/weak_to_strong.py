@@ -14,4 +14,5 @@ class WeakToStrongGenerator(BaseGenerator):
     backtest_candidates = [
         _R + 'a_share__weak_to_strong_v2',
         _R + 'a_share__weak_to_strong_v1',
+        _R + 'csi300__weak_to_strong_v1',
     ]

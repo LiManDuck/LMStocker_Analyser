@@ -47,7 +47,7 @@ class OffensiveIntradayGenerator(BaseGenerator):
         items.sort(key=lambda x: x[1].score, reverse=True)
         return items
 
-    def build_selection(self) -> Dict:
+    def build_selection(self, allow_fallback: bool = True) -> Dict:
         items = self.compute_selection()
         if not items:
             return {'strategy': self.name, 'display': self.display, 'scan_date': None,

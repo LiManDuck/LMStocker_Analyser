@@ -61,11 +61,20 @@ def load_history(codes, count=320, max_concurrent=20, force=False):
     return fetch_deep_history_sync(codes, max_concurrent=max_concurrent, count=count, force=force)
 
 
-def load_benchmark(benchmark='csi300'):
+def load_benchmark(benchmark='csi300', count=320):
+    """返回 (closes, dates)。dates 用于前端 K 线叠加指数走势。"""
     from src.data.history_fetcher import fetch_benchmark_history_sync
     from src.analysis.strategies.registry import _resolve_benchmark
     sym = _resolve_benchmark(benchmark)
-    return fetch_benchmark_history_sync(sym)
+    closes = fetch_benchmark_history_sync(sym, count)
+    dates = []
+    try:
+        p = os.path.join(ROOT, 'cache', 'history_deep', sym + '.json')
+        with open(p, 'r', encoding='utf-8') as f:
+            dates = json.load(f).get('dates') or []
+    except Exception:
+        dates = []
+    return closes, dates
 
 
 def load_minute_map(codes):
@@ -109,7 +118,8 @@ def main():
     ap.add_argument('--exclude', default='', help='逗号分隔：本次排除的策略(如 minute 依赖的 offensive_intraday)')
     ap.add_argument('--force-history', action='store_true',
                     help='无条件重拉全部日线（日更用；不做“是否足够新”的判断）')
-    ap.add_argument('--history-count', type=int, default=320)
+    ap.add_argument('--history-count', type=int, default=800,
+                    help='读取的日K根数（回测 K 线窗口需要覆盖较早的历史交易日期）')
     ap.add_argument('--skip-selection', action='store_true')
     ap.add_argument('--skip-backtest', action='store_true')
     ap.add_argument('--benchmark', default='csi300')
@@ -166,7 +176,15 @@ def main():
         history_map.update(load_history(sorted(extra), count=args.history_count))
         logger.info('深历史(含补充): %d 只', len(history_map))
 
-    bench_closes = load_benchmark(args.benchmark)
+    # 数据日期 = 全部股票历史里最后一根K线的最大日期（真实行情截止日）
+    data_dates = []
+    for _c, _h in history_map.items():
+        _d = list(getattr(_h, 'dates', None) or []) if _h is not None else []
+        if _d:
+            data_dates.append(str(_d[-1]))
+    data_date = max(data_dates) if data_dates else datetime.now().strftime('%Y-%m-%d')
+
+    bench_closes, bench_dates = load_benchmark(args.benchmark, count=args.history_count)
 
     minute_map = {}
     if 'offensive_intraday' in names:
@@ -188,7 +206,7 @@ def main():
                        minute_map=minute_map, code2name=code2name,
                        chart_top=args.top, backtest_chart_top=args.backtest_top,
                        kline_days=args.kline_days, repo_root=ROOT,
-                       universe_codes=codes)
+                       universe_codes=codes, bench_dates=bench_dates)
 
     # 既有 site.json（用于增量合并）
     site_path = os.path.join(data_dir, 'site.json')
@@ -217,8 +235,8 @@ def main():
                 meta['selection_count'] = sel.get('count', 0)
                 meta['selection_date'] = sel.get('scan_date')
                 # 历史保留：按天存一份（**不删除旧数据**，前端只展示最近 N 天）
-                # 历史目录按「运行日期」命名（不是信号日期），保证每天一份、可累积
-                scan_day = datetime.now().strftime('%Y-%m-%d')
+                # 用「数据日期」（最后一根K线日期）命名，保证同一天数据不重复存
+                scan_day = data_date
                 hist_dir = os.path.join(sdir, 'history')
                 os.makedirs(hist_dir, exist_ok=True)
                 json.dump(sel, open(os.path.join(hist_dir, '%s.json' % scan_day), 'w', encoding='utf-8'),
@@ -267,27 +285,21 @@ def main():
         merged.update(meta)
         old_map[name] = merged
 
-    # 大盘视图（任务1c）
+    # 大盘视图
     try:
         from front.market import build_market_payload
-        mk = build_market_payload(out_dir, days=10)
+        mk = build_market_payload(out_dir, days=30, history_map=history_map)
         if mk:
-            logger.info('大盘视图: 指数 %d 日, 涨停统计 %d 日, 热门行业 %d 日',
+            logger.info('大盘视图: 指数K线 %d 日, 涨跌停统计 %d 日, 热门行业 %d 日, 热门概念 %d 日',
                         len(mk.get('index') or []), len(mk.get('limit_stats') or []),
-                        len(mk.get('hot_industries') or {}))
+                        len(mk.get('hot_industries') or {}), len(mk.get('hot_concepts') or {}))
     except Exception as e:
         logger.warning('大盘视图构建失败: %s', e)
 
-    # 侧边栏顺序：按 GENERATOR_CLASSES 排序，未在本次构建的也保留
+    # 侧边栏顺序：按 GENERATOR_CLASSES 排序；已从注册表移除的旧策略不再展示
     order = {c.name: i for i, c in enumerate(GENERATOR_CLASSES)}
-    strategies = sorted(old_map.values(), key=lambda s: order.get(s['name'], 99))
-    # 数据日期 = 全部股票历史里最后一根K线的最大日期（真实行情截止日）
-    data_dates = []
-    for _c, _h in history_map.items():
-        _d = list(getattr(_h, 'dates', None) or []) if _h is not None else []
-        if _d:
-            data_dates.append(str(_d[-1]))
-    data_date = max(data_dates) if data_dates else ''
+    strategies = sorted([s for s in old_map.values() if s['name'] in order],
+                        key=lambda s: order.get(s['name'], 99))
     site = {'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
             'data_date': data_date,
             'universe': args.universe, 'strategies': strategies}
