@@ -122,8 +122,16 @@ def stock_marks(name: str, vals: Dict, hist, row: Optional[Dict] = None) -> Dict
     if name == 'tiger_capture':
         a = v.get('a_date') or r.get('a_date')
         b = v.get('b_date') or r.get('signal_date_b') or r.get('signal_date_') or r.get('signal_date')
-        add(a, 'A板')
-        add(b or last, 'B板(信号)')
+
+        def _vol_tag(d):
+            try:
+                idx = dates.index(str(d)[:10])
+                return ' %.0f万手' % (float(getattr(hist, 'volumes')[idx]) / 1e4)
+            except Exception:
+                return ''
+
+        add(a, 'A板' + _vol_tag(a))
+        add(b or last, 'B板(信号)' + _vol_tag(b or last))
     elif name == 'railroad_strategy':
         add(last, '信号')
     elif name == 'market_regime_strategy':
