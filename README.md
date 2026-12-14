@@ -12,15 +12,18 @@
 | 策略 | 名称 | 说明 |
 |------|------|------|
 | MA60 趋势择时 | 进攻/超防守 | 沪深300 收盘价 vs MA60，牛市高动量+高成长，熊市低波动+低PB+高ROE |
-| momentum_12_1 | 12-1 月动量 | 过去12个月(刨除最近1个月)经典动量，沪深300 基线调整 |
-| momentum_12_1_weekly | 12-1 周动量 | 同上，周尺度 |
-| fifty_two_week_high | 52周新高距离 | George-Hwang 经典变体 |
+| momentum_12_1 | 12-1 月动量 | 过去12个月(刨除最近1个月)经典动量，沪深300 基线调整（仅后端，前端已隐藏） |
+| momentum_12_1_weekly | 12-1 周动量 | 同上，周尺度（仅后端，前端已隐藏） |
+| fifty_two_week_high | 52周新高距离 | George-Hwang 经典变体（仅后端，前端已隐藏） |
 | tiger_capture | 底部两次涨停 | 底部两次涨停(间隔10~90日)+防二波+二次放量+横盘，盘中跌-8%卖出 |
 | railroad_strategy | 量化火车轨 | 陶博士 SXHCG 公式：RPS120+RPS250 + 均线多头 + 小回撤 + 右侧趋势 |
 | market_regime_strategy | 大盘阶段分析 | 按5/10/15/30日划分大盘(下跌/震荡/上升)，选出抗跌/进攻/共振的强势票 |
 | weak_to_strong | 弱转强(竞价) | 近期涨停票昨日收绿线，今日竞价高开≥1点且放量 → 超短线(1日) |
 | offensive_intraday | 进攻型分时 | 1分钟脉冲(3分钟急拉≥1.5%且放量)+5维强弱分，3日窗口，统计1/2日收益+涨停率 |
 | bottom_volume_board | 底部爆量首板 | 底部爆量涨停首板+量能不萎缩+不破首板开盘+震荡未加速，埋伏后续连板(不做常规回测) |
+
+> 参考仓策略：已将 Sequoia-X 的 6 个技术策略 + KHunter 的 13 个策略按本仓接口实现并注册（只做选股，不含交易/分仓），
+> 另含 Sequoia-X 定增公告脚本。清单见 [docs/spec/strategies.md](docs/spec/strategies.md) 与 [docs/ref_proj/README.md](docs/ref_proj/README.md)。
 
 ## 核心策略逻辑（MA60 趋势择时）
 
@@ -77,9 +80,23 @@ python sync_stock_data.py
 # 大盘/板块/概念：涨跌停池 + 行业/概念板块 + 板块资金流
 python sync_market_data.py --days 6
 
-# 定时(工作日盘后)：
-# 30 16 * * 1-5 cd /Users/a1-6/code/LMStocker_Analyser && /opt/homebrew/Caskroom/miniconda/base/bin/python sync_stock_data.py
+# 按策略/多个起始日期重算历史选股（默认增量，--force 覆盖）
+python run_recompute.py --strategies tiger_capture,railroad_strategy --start-dates 2026-12-01,2026-12-05
+
+# 9:25 弱转强竞价扫描（写入前端并部署）
+python run_weak_auction.py --deploy
+
+# 一键日更 + QQ邮箱日报（依赖 .env 的 EMAIL_ADDRESS / EMAIL_PASSWORD）
+python run_daily_update.py --deploy --email
 ```
+
+本机定时使用 **LaunchAgents**（macOS crontab 写入受限）：
+
+- 工作日 09:25：`run_weak_auction.py --deploy`
+- 工作日 16:00：`run_daily_update.py --deploy --email`
+
+plist 位于 `~/Library/LaunchAgents/com.lmstocker.weakauction.plist` / `com.lmstocker.daily.plist`，
+日志写 `logs/auction.log` / `logs/daily.log`。数据源调用限制与重试策略见 [docs/spec/data_sources.md](docs/spec/data_sources.md)。
 
 - 主表：`cache/stock_master.json`（code/名称/板块/行业/股本/上市日期）
 - 快照：`cache/snapshot/<YYYY-MM-DD>.json`（现价/涨跌幅/换手率/成交额/总市值/流通市值）
@@ -188,12 +205,15 @@ python -m front.build_site --strategies all --universe a_share --out /Users/a1-6
 python -m front.build_site --strategies tiger_capture --universe a_share
 ```
 
-- 左侧栏=「大盘」+ 策略列表；右侧=选股 / 历史回测(多版本) / 选股变化 / 大盘视图
-- **大盘视图**：近10日成交额曲线、涨跌停家数、每日热门板块(按涨停家数)、热门概念、板块资金流
-- **选股变化**：近10日 × 代码 命中矩阵（谁一直命中）；历史数据**不自动删除**
-- **回测多版本**：下拉切换各版本(v1/v2/v3/v4)，对比统计与逐笔
+- 左侧栏=「大盘」+ 策略列表（前端展示 6 个主策略）；每个策略 4 个 tab：当日选股 / 历史选股 / 选股变化 / 历史回测
+- **K 线内联**：每只股票可直接展开 K 线，顶部「一键展开全部」；K 线附带策略标注：
+  虎捕 A/B 涨停板及量能、火车轨 MA10/20/250 轨线、大盘阶段的沪深300叠加、弱转强昨收/信号、底部首板+止损线
+- **回测 K 线**：按交易日期窗口截取，标注买/卖/信号与收益；行标题显示买入/卖出/收益
+- **回测多版本**：下拉切换版本，并显示版本语义；可展开全部版本语义
+- **历史选股**：近10个交易日下拉；历史文件按数据日期保存，**不自动删除**
+- **选股变化**：ECharts 热力图（日期 × 股票命中方块）+ 命中天数条形图
+- **大盘视图**：沪深300 日K+成交额；多日涨跌停家数/比例、连板比、赚钱效应指数；多日热门板块；同花顺多周期概念排行；资金流
 - 图表均为前端 **ECharts 交互式**（日K/分时），不再用静态图片
-- 进攻型分时策略额外提供**按天的 1 分钟分时图**
 - 生成器说明见 [front/README.md](front/README.md)；前端仓自带部署说明
 
 ## 技术栈
@@ -215,6 +235,9 @@ python -m front.build_site --strategies tiger_capture --universe a_share
 ├── run_market_regime_recall.py  # 大盘阶段分析策略专项回测复盘
 ├── run_weak_to_strong_recall.py # 弱转强策略专项回测复盘
 ├── run_backtest_optimized.py   # MA60 策略回测脚本
+├── run_recompute.py           # 按策略/起始日期重算历史选股
+├── run_weak_auction.py        # 9:25 弱转强竞价扫描
+├── run_daily_update.py        # 一键日更（数据+策略+前端+部署+邮箱）
 ├── refresh_history.py         # 刷新全A股深历史缓存
 ├── config/
 │   ├── config.py               # 筛选参数（PE、止损、持仓数）
@@ -237,18 +260,28 @@ python -m front.build_site --strategies tiger_capture --universe a_share
 │   │       ├── fifty_two_week_high.py
 │   │       ├── tiger_capture/     # 底部两次涨停
 │   │       ├── railroad_strategy/ # 量化火车轨
-│   │       └── market_regime_strategy/  # 大盘阶段分析
-│   ├── notification/          # 邮件发送
+│   │       ├── market_regime_strategy/  # 大盘阶段分析
+│   │       ├── ref_sequoia/       # 参考仓 Sequoia-X 策略实现
+│   │       └── ref_khunter/       # 参考仓 KHunter 策略实现
+│   ├── notification/          # 邮件发送 + daily_digest 日报
 │   ├── visualization/         # K线图绘制（公共接口）
 │   └── scheduler/             # 定时任务
+├── front/                     # 静态站点生成器（数据 + app.js/style.css 模板）
+├── cache/                     # JSON 缓存（history_deep / market / snapshot）
 ├── reports/                   # 生成的分析报告
-├── docs/                      # 开发文档/代码仓开发指导
+├── docs/                      # 开发文档（spec/ref_proj/todo）
 └── plot_daily_curve.py        # 回测净值曲线可视化
 ~~~
 
 ## 文档
 
-- 代码仓开发指导（模块结构 + 回测 + 各策略版本/结果）：docs/代码仓开发指导.md
+- 必读入口 / 约束 / 常用命令：[AGENT.md](AGENT.md)
+- 设计文档：[docs/spec/architecture.md](docs/spec/architecture.md)、[data_sources.md](docs/spec/data_sources.md)、
+  [frontend.md](docs/spec/frontend.md)、[strategies.md](docs/spec/strategies.md)、[scripts.md](docs/spec/scripts.md)、
+  [review.md](docs/spec/review.md)
+- 参考项目与已实现策略：[docs/ref_proj/README.md](docs/ref_proj/README.md)
+- 后续任务与能力进化：[docs/todo/README.md](docs/todo/README.md)
+- 旧版开发指导（保留历史）：docs/代码仓开发指导.md
 - 各策略说明 + 版本历史 + 结果：src/analysis/strategies/<策略>/docs/策略说明.md
 
 ## 许可证
