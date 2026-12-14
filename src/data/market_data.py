@@ -200,7 +200,7 @@ def fetch_concept_rank_ths() -> Optional[List[Dict]]:
                 if k in str(c):
                     return c
         return None
-    c_name = _find('概念名称', '概念', '名称')
+    c_name = _find('概念名称', '概念', '行业', '名称')
     c_chg = _find('涨跌幅')
     c_net = _find('净额', '净流入')
     c_in = _find('流入资金')

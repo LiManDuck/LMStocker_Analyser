@@ -88,6 +88,10 @@ def build_market_payload(out_dir: str, days: int = 10) -> Optional[Dict]:
             a = amt_hist.get(x['date'])
             if a:
                 x['amount'] = a
+    # 兜底：同花顺「即时」成交额落在今天（周末可能是上一交易日），映射到指数最后一日
+    if index and not index[-1].get('amount') and amt_hist:
+        last_key = max(amt_hist.keys())
+        index[-1]['amount'] = amt_hist[last_key]
 
     payload = {
         'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
