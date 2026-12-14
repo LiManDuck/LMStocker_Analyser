@@ -29,6 +29,8 @@ logger = logging.getLogger(__name__)
 
 CACHE_DIR = './cache/history_deep'
 CACHE_EXPIRE_DAYS = 7
+# 数据新鲜度：缓存最后一根 K 线落后今天超过该天数即视为过期（日线无频率限制，重取很便宜）
+CACHE_MAX_LAG_DAYS = 2
 DEFAULT_COUNT = 320  # 约15个月日K，覆盖12-1月/12-1周/52周/放量突破所需
 
 
@@ -50,9 +52,10 @@ class StockHistory:
 class DeepHistoryFetcher:
     """异步批量深历史获取器（OHLCV）。"""
 
-    def __init__(self, max_concurrent: int = 20, count: int = DEFAULT_COUNT):
+    def __init__(self, max_concurrent: int = 20, count: int = DEFAULT_COUNT, force: bool = False):
         self.max_concurrent = max_concurrent
         self.count = count
+        self.force = force  # True=忽略缓存强制重取
         self.semaphore = None
         self.user_agents = [
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -81,6 +84,15 @@ class DeepHistoryFetcher:
             lows = obj.get('lows', [])
             opens = obj.get('opens', [])
             dates = obj.get('dates', [])
+            # 数据新鲜度校验：最后一根 K 线过旧则视为缓存失效（否则日更会一直用旧行情）
+            if not self.force and dates:
+                try:
+                    from datetime import date as _date
+                    lag = (datetime.now().date() - _date.fromisoformat(str(dates[-1])[:10])).days
+                    if lag > CACHE_MAX_LAG_DAYS:
+                        return None
+                except Exception:
+                    pass
             # 旧缓存可能缺 volumes，视为无效以触发重取
             # 缓存长度须满足本次请求的 count（否则如火车轨回测要 500 根会拿到旧 320 根）
             if len(closes) >= self.count and len(volumes) == len(closes):
@@ -262,9 +274,10 @@ def cleanup_expired_cache():
 
 
 def fetch_deep_history_sync(codes: List[str], max_concurrent: int = 20,
-                            count: int = DEFAULT_COUNT) -> Dict[str, StockHistory]:
+                            count: int = DEFAULT_COUNT,
+                            force: bool = False) -> Dict[str, StockHistory]:
     """同步包装：批量获取深历史(OHLCV)。"""
-    fetcher = DeepHistoryFetcher(max_concurrent=max_concurrent, count=count)
+    fetcher = DeepHistoryFetcher(max_concurrent=max_concurrent, count=count, force=force)
     return asyncio.run(fetcher.fetch_many(codes))
 
 

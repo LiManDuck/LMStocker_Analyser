@@ -81,7 +81,7 @@
       b.onclick = function () { location.hash = '#/' + s.name; };
       nav.appendChild(b);
     });
-    $('foot').textContent = '生成 ' + (site.generated_at || '') + ' · 池 ' + (site.universe || '');
+    $('foot').textContent = '数据日 ' + (site.data_date || '?') + ' · 生成 ' + (site.generated_at || '') + ' · 池 ' + (site.universe || '');
   }
 
   /* ---------- 弹层（ECharts） ---------- */
@@ -438,8 +438,8 @@
       main.innerHTML = '';
       var head = document.createElement('div');
       head.className = 'page-head';
-      head.innerHTML = '<div><h1>大盘 / 板块 / 概念</h1><div class="sub">生成 ' + esc(d.generated_at || '') +
-        ' · 指数 ' + esc(d.index_name || '') + '</div></div>';
+      head.innerHTML = '<div><h1>大盘 / 板块 / 概念</h1><div class="sub">数据日 ' + esc(d.data_date || (site && site.data_date) || '?') +
+        ' · 生成 ' + esc(d.generated_at || '') + ' · 指数 ' + esc(d.index_name || '') + '</div></div>';
       main.appendChild(head);
 
       // 成交额 + 涨停家数

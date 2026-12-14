@@ -276,8 +276,17 @@ def main():
     # 侧边栏顺序：按 GENERATOR_CLASSES 排序，未在本次构建的也保留
     order = {c.name: i for i, c in enumerate(GENERATOR_CLASSES)}
     strategies = sorted(old_map.values(), key=lambda s: order.get(s['name'], 99))
+    # 数据日期 = 全部股票历史里最后一根K线的最大日期（真实行情截止日）
+    data_dates = []
+    for _c, _h in history_map.items():
+        _d = list(getattr(_h, 'dates', None) or []) if _h is not None else []
+        if _d:
+            data_dates.append(str(_d[-1]))
+    data_date = max(data_dates) if data_dates else ''
     site = {'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            'data_date': data_date,
             'universe': args.universe, 'strategies': strategies}
+    logger.info('数据日期(K线最后一天): %s', data_date)
     json.dump(site, open(site_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 
     ensure_templates(out_dir)
