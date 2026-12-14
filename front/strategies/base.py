@@ -206,6 +206,8 @@ class BaseGenerator:
             d = row.get('signal_date') or row.get('signal_date_b') or row.get('buy_date') or ''
             if d:
                 dated.append((d, row))
+        uni = set(self.ctx.universe_codes)
+        dated = [(d, row) for d, row in dated if str(row.get('code', '')).zfill(6) in uni]
         dated.sort(key=lambda x: x[0], reverse=True)
         seen, picked = set(), []
         for d, row in dated:
