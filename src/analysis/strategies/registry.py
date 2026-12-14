@@ -25,6 +25,7 @@ from .market_regime_strategy import MarketRegimeStrategy
 from .weak_to_strong import WeakToStrongStrategy
 from .trailroad_strategy import RailroadStrategy
 from .bottom_volume_board import BottomVolumeBoardStrategy
+from .ref_sequoia import REF_SEQUOIA_STRATEGIES
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ STRATEGY_REGISTRY: Dict[str, Strategy] = {
         MarketRegimeStrategy(),
         WeakToStrongStrategy(),
         BottomVolumeBoardStrategy(),
-    ]
+    ] + [cls() for cls in REF_SEQUOIA_STRATEGIES]
 }
 
 # 基准指数映射（开发任务2："需要对大盘做一个基线"）
@@ -171,6 +172,16 @@ def run_momentum_scan(
         _ad, _di, _ci, _rm = compute_rps_matrix(history_map, periods)
         railroad._rps_lookup = make_rps_lookup(_ad, _di, _ci, _rm, periods)
         logger.info(f"火车轨: RPS矩阵就绪({len(_ci)} 股 × {len(_ad)} 全局交易日)")
+
+    # 1c. 参考策略 RPS 注入（Sequoia-X RpsBreakout 用 RPS120）
+    ref_rps = next((s for s in strategies if s.name == 'ref_rps_breakout'), None)
+    if ref_rps is not None:
+        from src.analysis.strategies.trailroad_strategy.rps import (
+            compute_rps_matrix as _crps, make_rps_lookup as _mkl)
+        periods = tuple(getattr(ref_rps, 'rps_periods', (120,)))
+        _ad, _di, _ci, _rm = _crps(history_map, periods)
+        ref_rps._rps_lookup = _mkl(_ad, _di, _ci, _rm, periods)
+        logger.info(f"参考RPS: {periods} 就绪")
 
     # 2. 各策略算分（传入 StockHistory）
     per_strategy: Dict[str, Dict] = {s.name: {} for s in strategies}
