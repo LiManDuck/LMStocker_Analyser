@@ -26,6 +26,7 @@ from .weak_to_strong import WeakToStrongStrategy
 from .trailroad_strategy import RailroadStrategy
 from .bottom_volume_board import BottomVolumeBoardStrategy
 from .ref_sequoia import REF_SEQUOIA_STRATEGIES
+from .ref_khunter import REF_KHUNTER_STRATEGIES
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +41,7 @@ STRATEGY_REGISTRY: Dict[str, Strategy] = {
         MarketRegimeStrategy(),
         WeakToStrongStrategy(),
         BottomVolumeBoardStrategy(),
-    ] + [cls() for cls in REF_SEQUOIA_STRATEGIES]
+    ] + [cls() for cls in REF_SEQUOIA_STRATEGIES] + [cls() for cls in REF_KHUNTER_STRATEGIES]
 }
 
 # 基准指数映射（开发任务2："需要对大盘做一个基线"）
@@ -182,6 +183,13 @@ def run_momentum_scan(
         _ad, _di, _ci, _rm = _crps(history_map, periods)
         ref_rps._rps_lookup = _mkl(_ad, _di, _ci, _rm, periods)
         logger.info(f"参考RPS: {periods} 就绪")
+
+    # 1d. 参考策略低位企稳需要「全市场动量倒数前200」
+    lowst = next((s for s in strategies if s.name == 'ref_low_stabilize'), None)
+    if lowst is not None:
+        from src.analysis.strategies.ref_khunter.strategies import make_momentum_lookup
+        lowst._momentum_lookup = make_momentum_lookup(history_map, window=20, limit=200)
+        logger.info('低位企稳: 全市场动量排名查找器就绪')
 
     # 2. 各策略算分（传入 StockHistory）
     per_strategy: Dict[str, Dict] = {s.name: {} for s in strategies}

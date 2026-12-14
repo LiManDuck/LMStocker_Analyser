@@ -197,6 +197,33 @@ class StrategyBacktester:
             history_map = __import__('asyncio').run(fetcher.fetch_many(codes))
         logger.info(f"回测: {len(history_map)}/{len(codes)} 只股票有历史数据")
 
+        # 截面指标注入：火车轨/参考RpsBreakout 需要全市场 RPS；低位企稳需要全市场动量排名
+        need_rps = [s for s in strategies if s.name in ('railroad_strategy', 'ref_rps_breakout')]
+        if need_rps:
+            try:
+                from src.analysis.strategies.trailroad_strategy.rps import (
+                    compute_rps_matrix, make_rps_lookup)
+                for s in need_rps:
+                    if s.name == 'railroad_strategy':
+                        periods = (s.config.rps_120_days, s.config.rps_250_days)
+                    else:
+                        periods = tuple(getattr(s, 'rps_periods', (120,)))
+                    ad, di, ci, rm = compute_rps_matrix(history_map, periods)
+                    s._rps_lookup = make_rps_lookup(ad, di, ci, rm, periods)
+                    logger.info(f'回测: 已注入 {s.name} 的 RPS {periods}')
+            except Exception as e:
+                logger.warning(f'回测: RPS 注入失败: {e}')
+        if any(s.name == 'ref_low_stabilize' for s in strategies):
+            try:
+                from src.analysis.strategies.ref_khunter.strategies import make_momentum_lookup
+                lookup = make_momentum_lookup(history_map, window=20, limit=200)
+                for s in strategies:
+                    if s.name == 'ref_low_stabilize':
+                        s._momentum_lookup = lookup
+                logger.info('回测: 已注入低位企稳的全市场动量排名')
+            except Exception as e:
+                logger.warning(f'回测: 动量排名注入失败: {e}')
+
         # 基准指数收盘价（动量策略做市场基线调整用；取一次复用）
         bench_closes = None
         try:

@@ -34,10 +34,32 @@ def _dir():
     return CACHE_DIR
 
 
-def _retry(fn, *a, tries=3, sleep=4, **kw):
+def _call_with_timeout(fn, *a, timeout: float = 25.0, **kw):
+    """在 daemon 线程里调用 fn，超过 timeout 秒直接放弃（避免 akshare/requests 永久阻塞）。"""
+    import threading
+    box = {}
+
+    def _target():
+        try:
+            box['v'] = fn(*a, **kw)
+        except Exception as e:
+            box['e'] = e
+
+    t = threading.Thread(target=_target, daemon=True)
+    t.start()
+    t.join(timeout)
+    if t.is_alive():
+        logger.warning('%s 调用超时 %.0fs，放弃本次调用', getattr(fn, '__name__', fn), timeout)
+        return None
+    if 'e' in box:
+        raise box['e']
+    return box.get('v')
+
+
+def _retry(fn, *a, tries=3, sleep=4, timeout: float = 45.0, **kw):
     for i in range(tries):
         try:
-            return fn(*a, **kw)
+            return _call_with_timeout(fn, *a, timeout=timeout, **kw)
         except Exception as e:
             logger.debug('%s try%d fail: %s', getattr(fn, '__name__', fn), i + 1, str(e)[:80])
             if i < tries - 1:
@@ -99,12 +121,12 @@ def fetch_index_daily(symbol: str = 'sh000300', count: int = 30) -> Optional[Lis
         }
         return out
 
-    df = _retry(ak.index_zh_daily_em, symbol=symbol, tries=3, sleep=3)
+    df = _retry(ak.index_zh_daily_em, symbol=symbol, tries=2, sleep=2, timeout=15)
     if df is not None and not df.empty:
         d = df.tail(count)
         has_amount = 'amount' in df.columns
         return [_row(r, has_amount) for _, r in d.iterrows()]
-    df = _retry(ak.index_zh_daily_sina, symbol=symbol, tries=3, sleep=3)
+    df = _retry(ak.index_zh_daily_sina, symbol=symbol, tries=2, sleep=2, timeout=15)
     if df is not None and not df.empty:
         d = df.tail(count)
         return [_row(r, False) for _, r in d.iterrows()]

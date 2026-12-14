@@ -86,8 +86,19 @@ def _breadth(history_map, days: int) -> Dict[str, Dict]:
 def build_market_payload(out_dir: str, days: int = 30, history_map=None) -> Optional[Dict]:
     if not os.path.isdir(CACHE):
         return None
+    # 数据日期（最后一根日K）——过滤掉晚于它的市场数据（例如凌晨会多抓到当日尚未收盘的池子）
+    data_date = ''
+    if history_map:
+        ds = []
+        for h in history_map.values():
+            d = list(getattr(h, 'dates', None) or []) if h is not None else []
+            if d:
+                ds.append(str(d[-1]))
+        data_date = max(ds) if ds else ''
     limit = _load(os.path.join(CACHE, 'limit_pool_history.json')) or {}
     rows = limit.get('rows') or []
+    if data_date:
+        rows = [r for r in rows if ('%s-%s-%s' % (str(r['date'])[:4], str(r['date'])[4:6], str(r['date'])[6:8])) <= data_date]
     rows = sorted(rows, key=lambda x: x['date'])
 
     hot_industries = {}
@@ -167,6 +178,7 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None) -> Opti
 
     payload = {
         'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+        'data_date': data_date,
         'index_name': '沪深300',
         'index': index,
         'limit_stats': limit_stats,

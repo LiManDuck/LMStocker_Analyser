@@ -42,3 +42,9 @@
 - 弱转强「爆量」：3 年历史日K 无竞价量，回测用当日全天量/前5日均量近似；实盘脚本用东财实时量比。
 - 火车轨 RPS 用全市场横截面排名（\`_rps_lookup\`）；单股近似仅作兜底。
 - 历史选股重算用「切片历史」模拟当日可见数据（\`run_recompute.py\`）；分钟策略不做历史重算。
+
+## 参考仓策略（后端已实现，前端未展示）
+
+共 19 个：Sequoia-X 6 个技术策略 + KHunter 13 个，外加上定增公告脚本 ref_sequoia/private_placement.py。
+接口：compute() / generate_signals()；可用 registry.list_strategies() 查看；registry.run_momentum_scan(universe, strategy_names=[...]) 运行。
+ref_rps_breakout 的 RPS 与 ref_low_stabilize 的全市场动量排名由 registry 注入（build_site 未使用它们）。
