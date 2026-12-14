@@ -106,6 +106,7 @@ def main():
     ap.add_argument('--backtest-top', type=int, default=120, help='回测结果出图数量(按收益降序、按股票去重)')
     ap.add_argument('--kline-days', type=int, default=120, help='K线展示天数')
     ap.add_argument('--history-display', type=int, default=10, help='选股历史展示天数(不删除旧数据)')
+    ap.add_argument('--exclude', default='', help='逗号分隔：本次排除的策略(如 minute 依赖的 offensive_intraday)')
     ap.add_argument('--history-count', type=int, default=320)
     ap.add_argument('--skip-selection', action='store_true')
     ap.add_argument('--skip-backtest', action='store_true')
@@ -116,6 +117,10 @@ def main():
         names = [c.name for c in GENERATOR_CLASSES]
     else:
         names = [s.strip() for s in args.strategies.split(',') if s.strip()]
+    excluded = [s.strip() for s in (args.exclude or '').split(',') if s.strip()]
+    if excluded:
+        names = [n for n in names if n not in excluded]
+        logger.info('已排除策略: %s', excluded)
     unknown = [n for n in names if n not in GENERATORS]
     if unknown:
         logger.error('未知策略: %s', unknown)
