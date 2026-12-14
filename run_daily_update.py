@@ -55,7 +55,8 @@ def main():
     ap.add_argument('--universe', default='main_board')
     ap.add_argument('--skip-snapshot', action='store_true')
     ap.add_argument('--skip-market', action='store_true')
-    ap.add_argument('--with-history', action='store_true')
+    ap.add_argument('--skip-history', action='store_true', help='跳过日线全量重拉（默认重拉）')
+    ap.add_argument('--with-history', action='store_true', help='(兼容旧参数，已默认重拉)')
     ap.add_argument('--deploy', action='store_true')
     ap.add_argument('--include-minute', action='store_true',
                     help='包含分钟级策略(offensive_intraday)；默认排除，因其分钟数据下载易被限流')
@@ -72,14 +73,16 @@ def main():
     if not args.skip_market:
         results.append(('大盘/板块/概念', run('同步大盘/板块/概念', [PY, 'sync_market_data.py', '--days', '6'])))
 
-    if args.with_history:
-        results.append(('深历史刷新', run('刷新深历史日K', [PY, 'refresh_history.py'], timeout=3600)))
+    # 深历史：一键日更默认**全量重拉**（不做“是否够新”的猜测），由 build_site --force-history 执行
+    # --skip-history 可跳过重拉（仅用本地已有数据）
 
     # 重建前端（选股 + 回测 + 大盘视图）
     # 分钟级策略（进攻型分时）依赖 1 分钟数据下载，易被数据源限流；默认排除，单独触发。
     exclude = '' if args.include_minute else MINUTE_STRATEGIES
     cmd = [PY, '-m', 'front.build_site', '--strategies', 'all', '--universe', args.universe,
            '--top', str(args.top), '--backtest-top', str(args.backtest_top), '--out', FRONT_DIR]
+    if not args.skip_history:
+        cmd.append('--force-history')
     if exclude:
         cmd += ['--exclude', exclude]
         log.info('本次排除分钟级策略: %s（用 --include-minute 可包含）', exclude)

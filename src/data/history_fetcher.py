@@ -69,7 +69,8 @@ class DeepHistoryFetcher:
     def _cache_path(self, symbol: str) -> str:
         return os.path.join(CACHE_DIR, f"{symbol}.json")
 
-    def _load_cache(self, symbol: str) -> Optional[StockHistory]:
+    def _load_cache(self, symbol: str, ignore_freshness: bool = False) -> Optional[StockHistory]:
+        """读本地日线。ignore_freshness=True 用于“重拉失败后回退旧数据”。"""
         path = self._cache_path(symbol)
         if not os.path.exists(path):
             return None
@@ -85,7 +86,7 @@ class DeepHistoryFetcher:
             opens = obj.get('opens', [])
             dates = obj.get('dates', [])
             # 数据新鲜度校验：最后一根 K 线过旧则视为缓存失效（否则日更会一直用旧行情）
-            if not self.force and dates:
+            if not ignore_freshness and not self.force and dates:
                 try:
                     from datetime import date as _date
                     lag = (datetime.now().date() - _date.fromisoformat(str(dates[-1])[:10])).days
@@ -197,7 +198,11 @@ class DeepHistoryFetcher:
 
             parsed = self._parse_klines(text, symbol)
             if parsed is None:
-                return None
+                # 重拉失败 -> 回退本地旧数据，避免该股票本次直接缺失
+                fallback = self._load_cache(symbol, ignore_freshness=True)
+                if fallback is not None:
+                    fallback.code = code
+                return fallback
             dates, opens, closes, highs, lows, volumes = parsed
             self._save_cache(symbol, dates, opens, closes, highs, lows, volumes)
             return StockHistory(

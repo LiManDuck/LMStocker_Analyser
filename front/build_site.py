@@ -56,9 +56,9 @@ def load_universe(universe, limit=None):
     return recs
 
 
-def load_history(codes, count=320, max_concurrent=20):
+def load_history(codes, count=320, max_concurrent=20, force=False):
     from src.data.history_fetcher import fetch_deep_history_sync
-    return fetch_deep_history_sync(codes, max_concurrent=max_concurrent, count=count)
+    return fetch_deep_history_sync(codes, max_concurrent=max_concurrent, count=count, force=force)
 
 
 def load_benchmark(benchmark='csi300'):
@@ -107,6 +107,8 @@ def main():
     ap.add_argument('--kline-days', type=int, default=120, help='K线展示天数')
     ap.add_argument('--history-display', type=int, default=10, help='选股历史展示天数(不删除旧数据)')
     ap.add_argument('--exclude', default='', help='逗号分隔：本次排除的策略(如 minute 依赖的 offensive_intraday)')
+    ap.add_argument('--force-history', action='store_true',
+                    help='无条件重拉全部日线（日更用；不做“是否足够新”的判断）')
     ap.add_argument('--history-count', type=int, default=320)
     ap.add_argument('--skip-selection', action='store_true')
     ap.add_argument('--skip-backtest', action='store_true')
@@ -139,8 +141,11 @@ def main():
     code2name = {r['code']: r['name'] for r in recs}
     logger.info('股票池: %d 只', len(codes))
 
-    history_map = load_history(codes, count=args.history_count)
-    logger.info('深历史: %d/%d 只', len(history_map), len(codes))
+    t_hist = datetime.now()
+    history_map = load_history(codes, count=args.history_count, force=args.force_history)
+    logger.info('深历史: %d/%d 只%s (%.0fs)', len(history_map), len(codes),
+                ' [全量重拉]' if args.force_history else ' [按需]',
+                (datetime.now() - t_hist).total_seconds())
 
     # 补充「回测涉及但不在股票池」的代码历史（兜底历史信号也要能画K线）
     extra = set()
