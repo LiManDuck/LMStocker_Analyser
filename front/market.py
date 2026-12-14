@@ -124,13 +124,17 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None) -> Opti
                      key=lambda x: x['change_pct'], reverse=True)[:8]
         hot_concepts[dt] = rws
 
+    # 过滤掉晚于数据日期的概念快照（保持与 K 线数据日一致）
+    if data_date:
+        hot_concepts = {k: v for k, v in hot_concepts.items() if str(k)[:10] <= data_date}
+
     # 最新一期 多周期概念排行
     concept_periods = {}
     crs = sorted(glob.glob(os.path.join(CACHE, 'concept_rank_*.json')))
     if crs:
         d = _load(crs[-1]) or {}
         ps = d.get('periods') or {}
-        if ps:
+        if ps and (not data_date or str(d.get('date', ''))[:10] <= data_date):
             concept_periods = {
                 'date': d.get('date', ''),
                 'periods': {k: sorted([x for x in v if x.get('change_pct') is not None],

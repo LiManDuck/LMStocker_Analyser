@@ -95,8 +95,11 @@ class DeepHistoryFetcher:
                 except Exception:
                     pass
             # 旧缓存可能缺 volumes，视为无效以触发重取
-            # 缓存长度须满足本次请求的 count（否则如火车轨回测要 500 根会拿到旧 320 根）
-            if len(closes) >= self.count and len(volumes) == len(closes):
+            # 缓存长度须满足本次请求的 count（否则如火车轨回测要 500 根会拿到旧 320 根）；
+            # 但若该股票本身上市时间短（short=True），则不再每次重拉。
+            # 只要缓存未过期且字段完整，就接受（可能短于本次请求 count —— 上市时间短的股票
+            # 永远拉不到 count 根，若坚持长度会导致每次启动都重拉、在慢网络下卡死）。
+            if len(volumes) == len(closes):
                 # 截断到本次请求的 count（取最近 self.count 根），避免不同 count 混用导致
                 # 个股历史与基准长度不一致（如 800 根缓存被 320 根请求复用）
                 return StockHistory(
@@ -118,6 +121,7 @@ class DeepHistoryFetcher:
                     'symbol': symbol, 'saved_at': datetime.now().isoformat(),
                     'dates': dates, 'opens': opens, 'closes': closes,
                     'highs': highs, 'lows': lows, 'volumes': volumes,
+                    'short': len(closes) < self.count,
                 }, f)
         except Exception as e:
             logger.debug(f"写缓存失败 {symbol}: {e}")

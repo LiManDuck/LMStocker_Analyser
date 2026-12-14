@@ -68,3 +68,7 @@ python -m front.build_site --strategies tiger_capture --universe main_board \
 3. 每次改完跑：\`python -c "import ast..."\` + 小样本 \`front.build_site --limit\` + \`node --check front/templates/app.js\`。
 4. 更新 \`docs/spec/*\`（实现妥协、限制、用法），写 \`ai-work/开发记录_<date>.md\`。
 5. commit + 重试 push 到 \`origin\`。
+
+## Review 记录
+
+- 2026-12-15 的项目 review 与已修复项见 docs/spec/review.md。
