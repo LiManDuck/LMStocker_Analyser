@@ -14,6 +14,7 @@
 """
 import os
 import json
+import time
 import logging
 from datetime import datetime
 from typing import Dict, List, Optional
@@ -52,9 +53,18 @@ def build_master_from_exchanges() -> List[Dict]:
         except Exception as e:
             logger.warning('上交所%s列表失败: %s', board, e)
 
-    # 深交所 A股列表（含板块/行业/股本）
+    # 深交所 A股列表（含板块/行业/股本）；SSL 偶发 EOF，多试几次
+    df = None
+    for _i in range(4):
+        try:
+            df = ak.stock_info_sz_name_code(symbol='A股列表')
+            break
+        except Exception as e:
+            logger.warning('深交所列表第 %d 次失败: %s', _i + 1, str(e)[:90])
+            time.sleep(3)
     try:
-        df = ak.stock_info_sz_name_code(symbol='A股列表')
+        if df is None:
+            raise RuntimeError('深交所列表多次获取失败')
         ccol, ncol = _col(df, 'A股代码'), _col(df, 'A股简称')
         bcol = _col(df, '板块') if '板块' in df.columns else None
         icol = _col(df, '所属行业') if '所属行业' in df.columns else None
@@ -87,14 +97,62 @@ def build_master_from_exchanges() -> List[Dict]:
 
 
 def save_master(records: List[Dict]) -> str:
+    """保存主表。**合并旧数据并做数量校验**，避免部分交易所抓取失败时把好数据覆盖成残缺数据。"""
     os.makedirs(os.path.dirname(MASTER_PATH), exist_ok=True)
-    payload = {'updated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 'records': records}
+
+    # 读旧主表
+    old_recs: Dict[str, Dict] = {}
+    if os.path.exists(MASTER_PATH):
+        try:
+            with open(MASTER_PATH, 'r', encoding='utf-8') as f:
+                for r in (json.load(f).get('records') or []):
+                    c = str(r.get('code', '')).zfill(6)
+                    if c:
+                        old_recs[c] = r
+        except Exception:
+            old_recs = {}
+
+    # 合并：新数据优先，旧数据补缺
+    merged: Dict[str, Dict] = dict(old_recs)
+    for r in records:
+        c = str(r.get('code', '')).zfill(6)
+        if not c:
+            continue
+        old = merged.get(c) or {}
+        rec = dict(old)
+        rec.update({k: v for k, v in r.items() if v not in (None, '', [])})
+        rec['code'] = c
+        merged[c] = rec
+
+    old_n, new_n, merged_n = len(old_recs), len(records), len(merged)
+    if old_n and new_n < old_n * 0.8:
+        logger.warning('主表本次仅取到 %d 只(旧 %d 只)，疑似某交易所抓取失败；已合并为 %d 只，避免覆盖丢失',
+                       new_n, old_n, merged_n)
+
+    final = sorted(merged.values(), key=lambda x: x['code'])
+    payload = {'updated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 'records': final}
     with open(MASTER_PATH, 'w', encoding='utf-8') as f:
         json.dump(payload, f, ensure_ascii=False)
-    # 同步刷新全A列表缓存（供 universe 回退）
-    a_list = [{'code': r['code'], 'name': r['name']} for r in records]
+
+    # 全A列表缓存：同样合并旧缓存，绝不缩小
+    a_list: Dict[str, str] = {}
+    if os.path.exists(A_SHARE_LIST_PATH):
+        try:
+            with open(A_SHARE_LIST_PATH, 'r', encoding='utf-8') as f:
+                for s in json.load(f):
+                    c = str(s.get('code', '')).zfill(6)
+                    n = s.get('name', '')
+                    if c:
+                        a_list[c] = n
+        except Exception:
+            pass
+    for r in final:
+        c, n = r['code'], r.get('name', '')
+        if n or c not in a_list:
+            a_list[c] = n or a_list.get(c, '')
     with open(A_SHARE_LIST_PATH, 'w', encoding='utf-8') as f:
-        json.dump(a_list, f, ensure_ascii=False)
+        json.dump([{'code': c, 'name': n} for c, n in sorted(a_list.items())], f, ensure_ascii=False)
+    logger.info('主表保存: 本次 %d 只 + 旧 %d 只 -> 合并 %d 只', new_n, old_n, merged_n)
     return MASTER_PATH
 
 

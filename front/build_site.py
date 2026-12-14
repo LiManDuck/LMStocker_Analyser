@@ -207,7 +207,8 @@ def main():
                 meta['selection_count'] = sel.get('count', 0)
                 meta['selection_date'] = sel.get('scan_date')
                 # 历史保留：按天存一份（**不删除旧数据**，前端只展示最近 N 天）
-                scan_day = (sel.get('scan_date') or datetime.now().strftime('%Y-%m-%d'))[:10]
+                # 历史目录按「运行日期」命名（不是信号日期），保证每天一份、可累积
+                scan_day = datetime.now().strftime('%Y-%m-%d')
                 hist_dir = os.path.join(sdir, 'history')
                 os.makedirs(hist_dir, exist_ok=True)
                 json.dump(sel, open(os.path.join(hist_dir, '%s.json' % scan_day), 'w', encoding='utf-8'),
