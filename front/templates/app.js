@@ -3,7 +3,7 @@
   'use strict';
   var site = null;
   var dataCache = {};
-  const desk = createDesk({ $, esc, num, pct, cls, fetchJson, head:renderPageHead, tabs:renderTabs, expandChart, activeName });
+  const desk = createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head:renderPageHead, tabs:renderTabs, expandChart, activeName });
   let routeId=0;
   const chartObserver=new ResizeObserver(entries=>entries.forEach(({target})=>{
     if (target.clientWidth) window.echarts?.getInstanceByDom(target)?.resize();
@@ -149,7 +149,7 @@
     if (kline.ma && typeof kline.ma === 'object') {
       Object.keys(kline.ma).forEach(function (p) {
         maSeries.push({ name: 'MA' + p, type: 'line', data: kline.ma[p], symbol: 'none',
-                        lineStyle: { width: 1, color: '#2563eb' } });
+                        lineStyle: { width: 1, color: ({10:'#d97706',20:'#2563eb',250:'#8b5cf6'})[p] || '#2563eb' } });
       });
     } else {
       maSeries.push({ name: 'MA5', type: 'line', data: computeMA(kline.close, 5), symbol: 'none',
@@ -200,7 +200,7 @@
       xAxis: [{ type: 'category', data: cats, gridIndex: 0, boundaryGap: true, axisLabel: { show: false } },
               { type: 'category', data: cats, gridIndex: 1, axisLabel: { fontSize: 10, hideOverlap: true, formatter: function (v) { return String(v).slice(5); } } }],
       yAxis: [{ scale: true, gridIndex: 0 }, { gridIndex: 1, axisLabel: { show: false }, splitLine: { show: false } }],
-      dataZoom: [{ type: 'inside', xAxisIndex: [0, 1], start: 35, end: 100 }],
+      dataZoom: [{ type: 'inside', xAxisIndex: [0, 1], start: opts.marks?.length ? 0 : 35, end: 100 }],
       series: series
     };
   }

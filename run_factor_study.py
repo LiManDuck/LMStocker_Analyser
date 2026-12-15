@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from config.stock_universe import get_strategy_stocks
-from src.analysis.research_signals import PULSE, RAIL, VARIANTS, WEAK, events
+from src.analysis.research_signals import PULSE, RAIL, VARIANTS, active_versions, events
 from src.analysis.strategies.trailroad_strategy.rps import compute_rps_matrix, make_rps_lookup
 from src.data.history_fetcher import align_benchmark, local_history
 from src.data.observations import CACHE, auctions, database, minute_series
@@ -31,10 +31,15 @@ def open_snapshot(path):
     return db
 
 
-def snapshot(path, keys, extended=False):
+def snapshot(path, keys, extended=False, compare_active=False):
     from sync_study_history import prepend
     import zlib
     started = time.monotonic()
+    variants = {k: VARIANTS[k] for k in keys}
+    if compare_active:
+        active = active_versions(keys)
+        variants = {k: [v for v in group if v in (group[0], active[k])]
+                    for k, group in variants.items()}
     stocks = {r["code"]: r["name"] for r in get_strategy_stocks(as_dataframe=False)}
     benchmark = local_history("sh000300")
     if not benchmark:
@@ -69,7 +74,7 @@ def snapshot(path, keys, extended=False):
     print("日线", len(histories), "基准", benchmark.dates[0], benchmark.dates[-1], flush=True)
     lookup = make_rps_lookup(*compute_rps_matrix(histories)) if RAIL in keys else None
     specs = {k: [{"tag": v.tag, "note": v.note, "style": v.style,
-                  "cooldown": v.cooldown, "config": asdict(v.config(k))} for v in VARIANTS[k]] for k in keys}
+                  "cooldown": v.cooldown, "config": asdict(v.config(k))} for v in variants[k]] for k in keys}
     minute_count = auction_count = 0
     with database() as store:
         av = auctions(store)
@@ -79,7 +84,7 @@ def snapshot(path, keys, extended=False):
             minute_count += bool(minutes)
             auction_count += code in av
             for key in keys:
-                for variant in VARIANTS[key]:
+                for variant in variants[key]:
                     found = events(key, variant, code, h, aligned, lookup, minutes, av.get(code))
                     rows = [(key, variant.tag, s.signal_date, code, float(s.score),
                              json.dumps(s.values, ensure_ascii=False, allow_nan=False, default=float))
@@ -101,6 +106,7 @@ if __name__ == "__main__":
     ap.add_argument("--run", default=datetime.now().strftime("%Y%m%d-%H%M%S"))
     ap.add_argument("--strategies", nargs="+", choices=list(VARIANTS), default=list(VARIANTS))
     ap.add_argument("--extended", action="store_true")
+    ap.add_argument("--compare-active", action="store_true", help="仅比较各策略基线和当前版本")
     ap.add_argument("--report-only", action="store_true")
     ap.add_argument("--output", type=Path)
     args = ap.parse_args()
@@ -109,7 +115,7 @@ if __name__ == "__main__":
     if not args.report_only:
         if path.exists():
             raise FileExistsError("请使用新的 --run，或使用 --report-only 读取现有快照")
-        snapshot(path, args.strategies, args.extended)
+        snapshot(path, args.strategies, args.extended, args.compare_active)
     if not path.exists():
         raise FileNotFoundError(path)
     from src.analysis.factor_report import report

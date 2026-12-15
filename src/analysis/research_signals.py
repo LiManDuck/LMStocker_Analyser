@@ -153,8 +153,12 @@ def heat_score(key, s, h, strict):
 
 def regime_events(code, h, bench, cfg):
     """向量化筛掉不过线的日期，用原函数复核边界并输出相同字段。"""
-    if bench is None or len(h.dates) <= cfg.min_history_days:
+    if bench is None or len(bench) != len(h.dates) or len(h.dates) <= cfg.min_history_days:
         return []
+    if not (cfg.down_weight == cfg.up_weight == cfg.sideways_weight == 1.
+            and cfg.require_strong and cfg.entry_mode == "cross" and cfg.windows):
+        from .strategies.market_regime_strategy.signal import find_entry_signals
+        return find_entry_signals(code, h, cfg, bench)
     data = np.zeros(len(bench))
     for w in cfg.windows:
         with np.errstate(divide="ignore", invalid="ignore"):

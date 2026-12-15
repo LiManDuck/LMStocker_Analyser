@@ -1,5 +1,5 @@
 /* 主板研究台。明细与日 K 在用户打开时加载。 */
-function createDesk({ $, esc, num, pct, cls, fetchJson, head, tabs, expandChart, activeName }) {
+function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, expandChart, activeName }) {
   const fmt = v => v == null ? '—' : num(v);
   const pc = v => v == null ? '—' : '<span class="' + cls(v) + '">' + pct(v) + '</span>';
   const tags = {daily:'收盘', auction_live:'竞价', replay:'回放', legacy:'旧版'};
@@ -169,7 +169,8 @@ function createDesk({ $, esc, num, pct, cls, fetchJson, head, tabs, expandChart,
     const start=Math.max(0,i-100), end=i+31;
     const kline={};
     for (const key of ['dates','open','high','low','close','volume']) kline[key]=k[key].slice(start,end);
-    if (k.ma) kline.ma=Object.fromEntries(Object.entries(k.ma).map(([key,v])=>[key,v.slice(start,end)]));
+    if (run) kline.ma=Object.fromEntries([10,20,250].map(n=>[n,computeMA(k.close,n).slice(start,end)]));
+    else if (k.ma) kline.ma=Object.fromEntries(Object.entries(k.ma).map(([key,v])=>[key,v.slice(start,end)]));
     const marks=[{date,label:'信号'}];
     const anchor=row.values?.a_date || row.values?.board_date;
     if (anchor) marks.unshift({date:anchor,label:'起点'});
@@ -271,6 +272,24 @@ function createDesk({ $, esc, num, pct, cls, fetchJson, head, tabs, expandChart,
   }
 
 
+  function review(d) {
+    const months=Object.entries(d.monthly);
+    if (!months.length) return '';
+    const positive=months.filter(([,v])=>v.excess>0).length;
+    const rows=months.map(([m,v])=>tr([esc(m),v.days,pc(v.excess)]));
+    let result='<details class="versions"><summary>前三名 5 日超额为正的月份　'+positive+' / '+months.length+
+      '</summary>'+table(['信号月份','有效信号日','按日等权超额'],rows)+'</details>';
+    if (d.behavior) {
+      const stats=['低分组','高分组','每日前三'].flatMap((label,j)=>
+        d.behavior[['low','high','top'][j]].map((v,i)=>tr([label,['抗跌','横盘进攻','跟涨'][i],v.days,
+          pc(v.rate),pc(v.market),v.days?num(v.rate-v.market)+' 个百分点':'—'])));
+      result+='<div class="panel"><div class="chart-title">入选后 20 日还能保持原有特征吗</div>'+
+        table(['分组','表现','交易日','入选股达标率','同期主板','相差'],stats)+
+        '<p class="caption">只纳入完整 20 日样本。按未来每个交易日计算组内达标比例，再按日等权。抗跌指跌市跑赢指数，横盘进攻要求涨幅超过自身波动的四分之一，跟涨要求捕获指数涨幅的八成。重复入选的窗口可能重叠。</p></div>';
+    }
+    return result;
+  }
+
   async function study(meta) {
     const root=routeHeader(meta,'study');
     const prefix='data/studies/'+meta.study+'/'+meta.name+'/';
@@ -297,6 +316,7 @@ function createDesk({ $, esc, num, pct, cls, fetchJson, head, tabs, expandChart,
       });
       const bands=sample.bands.map((g,i)=>tr([['低分','中分','高分'][i],g.n,pc(g.mean),pc(g.excess),pc(g.peak),pc(g.trough),pc(g.win)]));
       const opening=meta.name==='weak_to_strong';
+      const note=o=>esc(o.note.replace('当日量比',opening?'昨日量比':meta.name.startsWith('tiger')?'B/A 量比':'当日量比'));
       summary.innerHTML='<p class="caption">'+esc(from||data.start)+' 至 '+esc(to==='9999'?data.end:to+' 前')+
         ' · '+(opening?'信号日开盘仅作参照，确认后未必能按此价成交':'信号次日开盘为起点')+
         ' · 期末扣 '+num(data.cost)+'% 往返成本 · 沪深 300 同期对照</p>'+
@@ -305,16 +325,19 @@ function createDesk({ $, esc, num, pct, cls, fetchJson, head, tabs, expandChart,
         metric('前三名平均下探',pc(top.trough))+metric('开盘近涨停剔除',sample.blocked)+'</div>'+
         '<div class="panel"><div class="chart-title">参数版本对比</div>'+
         table(['版本','信号','有效','前三信号日','均值','中位数','前三日均超额','前三上冲','前三下探','前三触及 +5%'],compare)+
-        '<p class="caption"><b>'+esc(v.tag)+'</b>　'+esc(v.note)+'</p></div>'+
+        '<p class="caption"><b>'+esc(v.tag)+'</b>　'+note(v)+'</p></div>'+
         '<details class="versions"><summary>日更采用 '+esc(data.selected)+' · '+esc(data.reason)+'</summary>'+
         '<p>按信号日取前三只，开盘近涨停、停牌、缺口及跨样本期的结果不补位。期末均值按信号计算，前三日均超额按日等权。上冲和下探相对开盘，包含开盘当天，不能视作卖出收益。</p>'+
         '<p>开发中已查看过 2026 年走势。分数不等于未来概率，各版本分值仅适合内部排名。</p>'+
-        data.versions.map(o=>'<div class="ver-row"><b>'+esc(o.tag)+'</b>　'+esc(o.note)+'</div>').join('')+
+        (data.versions.some(t=>t.tag==='R2a')?'<p>R2 按原始形态、20 日与 5 日涨幅、量比及波动打分。双虎使用 B/A 量比，弱转强所有收盘量价指标截至昨日，R2b 进一步限制短期涨幅与放量。</p>':'')+
+        '<div class="attributes">'+Object.entries(v.config).map(([k,x])=>'<span>'+esc(k)+' <b>'+esc(String(x))+'</b></span>').join('')+'</div>'+
+        data.versions.map(o=>'<div class="ver-row"><b>'+esc(o.tag)+'</b>　'+note(o)+'</div>').join('')+
         '</details>'+
         (bands.length ? '<div class="panel"><div class="chart-title">强度分组 · 固定 5 日</div>'+
           table(['分组','有效','均值','超额','上冲','下探','正收益率'],bands)+
           '<p class="caption">训练期 30% / 70% 分位点为 '+v.bounds.map(fmt).join(' / ')+'。同分不拆组。</p></div>' :
           '<p class="note">训练期样本不足，仅展示观察结果。</p>')+
+        (p==='test' && v.tag===data.diagnostics?.tag ? review(data.diagnostics) : '')+
         '<h2>逐笔走势 · '+esc(n)+' 日</h2>';
       summary.onclick=e=>{const b=e.target.closest('[data-tag]');if(b){version.value=b.dataset.tag;draw();}};
       ledger.innerHTML='<div class="loading">加载信号明细…</div>';

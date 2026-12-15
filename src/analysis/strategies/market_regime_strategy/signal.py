@@ -146,19 +146,15 @@ def find_signals(code, history, config, restrict_recent=False, benchmark_closes=
 
     if n != nb:
         return []
-    m = n
-    stock = closes[-m:]
-    bench = benchmark_closes[-m:]
-    offset = n - m
 
     signals = []
-    for i in range(config.min_history_days, m):
-        score, values = evaluate_day(stock, bench, i, config)
+    for i in range(config.min_history_days, n):
+        score, values = evaluate_day(closes, benchmark_closes, i, config)
         if score is None:
             continue
         if score <= config.signal_threshold:
             continue
-        orig_i = i + offset
+        orig_i = i
         signals.append(StrategySignal(
             code=code,
             signal_date=(dates[orig_i] if orig_i < len(dates) else str(orig_i)),
@@ -197,16 +193,12 @@ def find_entry_signals(code, history, config, benchmark_closes=None):
 
     if n != nb:
         return []
-    m = n
-    stock = closes[-m:]
-    bench = benchmark_closes[-m:]
-    offset = n - m
 
     signals = []
     last_sig = -9999
     prev_strong = False
-    for i in range(config.min_history_days, m):
-        score, values = evaluate_day(stock, bench, i, config)
+    for i in range(config.min_history_days, n):
+        score, values = evaluate_day(closes, benchmark_closes, i, config)
         if score is None:
             prev_strong = False
             continue
@@ -224,7 +216,7 @@ def find_entry_signals(code, history, config, benchmark_closes=None):
                 pass
             else:
                 if (i - last_sig) >= config.dedup_days:
-                    orig_i = i + offset
+                    orig_i = i
                     signals.append(StrategySignal(
                         code=code,
                         signal_date=(dates[orig_i] if orig_i < len(dates) else str(orig_i)),
@@ -251,10 +243,7 @@ def check_latest(code, history, config, benchmark_closes=None):
         return None
     if n != nb:
         return None
-    m = n
-    stock = closes[-m:]
-    bench = benchmark_closes[-m:]
-    score, values = evaluate_day(stock, bench, m - 1, config)
+    score, values = evaluate_day(closes, benchmark_closes, n - 1, config)
     if score is None:
         return None
     return values
