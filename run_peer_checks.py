@@ -40,7 +40,7 @@ def check(db, panel, out):
     labels = ['无记录','停牌或无量','ST或状态未知','可观察','开盘达到估算上限','上市初段']
     summary = {}
     with (out/'eligibility.csv').open('w',encoding='utf-8-sig',newline='') as f:
-        writer = csv.writer(f)
+        writer = csv.writer(f, lineterminator="\n")
         writer.writerow(['策略','信号日','代码','名次','原近板规则','状态核验','5日净收益'])
         for key,tag in [('tiger_capture','v4'),('tiger_strategy','v2')]:
             tally = Counter()
