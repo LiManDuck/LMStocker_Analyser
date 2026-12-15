@@ -2,6 +2,10 @@
 # -*- coding: utf-8 -*-
 """用新 below_axis 接口(箭头自K线底部low向下画)生成单张示例图供用户查看。"""
 import os, sys, asyncio
+from pathlib import Path
+root = Path(__file__).resolve().parents[2]
+os.chdir(root)
+sys.path.insert(0,str(root))
 os.environ['NO_PROXY'] = '*'
 for _k in ('HTTP_PROXY','HTTPS_PROXY','http_proxy','https_proxy','ALL_PROXY','all_proxy'):
     os.environ.pop(_k, None)
@@ -21,7 +25,7 @@ cfg = TigerConfig(
 )
 ret = ReturnConfig(buy_mode='b1_open', sell_mode='close', forward_days=[1,2,3], cost_bps=5.0)
 
-code = '300873'; name = '海晨股份'; want_signal = '2026-06-29'
+code = '002242'; name = '九阳股份'; want_signal = '2026-06-29'
 
 print(f"拉取 {code} 深历史 …")
 fetcher = DeepHistoryFetcher(max_concurrent=5, count=320)

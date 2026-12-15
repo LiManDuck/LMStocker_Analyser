@@ -3,6 +3,10 @@
 """tiger 策略 live 选股：用 live 配置(va40+成交额≥3亿)扫全池缓存深历史，
 列出最近 recent_days(3) 个交易日内触发 B 信号的股票(次日开盘买入)。"""
 import os, sys
+from pathlib import Path
+root = Path(__file__).resolve().parents[2]
+os.chdir(root)
+sys.path.insert(0,str(root))
 os.environ['NO_PROXY'] = '*'
 for _k in ('HTTP_PROXY','HTTPS_PROXY','http_proxy','https_proxy','ALL_PROXY','all_proxy'):
     os.environ.pop(_k, None)
@@ -18,11 +22,11 @@ print(f"live 配置: pc={cfg.first_change_pct} va={cfg.volume_avg_days} vm={cfg.
       f"min_avg_turnover={cfg.min_avg_turnover/1e8:g}亿 recent_days={cfg.recent_days} "
       f"washout={cfg.washout_mode}({cfg.washout_min_drawdown_pct}%) bottom_q={cfg.bottom_quantile}")
 
-records = get_strategy_stocks(['a_share'], include_bj=False, as_dataframe=False)
+records = get_strategy_stocks(['main_board'], include_bj=False, as_dataframe=False)
 records = [r for r in records if not str(r['code']).startswith('688')]
 name_map = {r['code']: r['name'] for r in records}
 codes = [r['code'] for r in records]
-print(f"股票池: {len(codes)} 只 (a_share 排除 688/bj)，拉取深历史(缓存)…")
+print(f"股票池: {len(codes)} 只 (沪深主板)，拉取深历史(缓存)…")
 hm = fetch_deep_history_sync(codes, max_concurrent=20)
 print(f"深历史: {len(hm)}/{len(codes)} 只成功")
 

@@ -25,7 +25,7 @@
 | 脚本与定时任务 | `docs/spec/scripts.md` |
 | 参考项目 | `docs/ref_proj/README.md` |
 | 后续开发任务/能力进化 | `docs/todo/README.md` |
-| 脚本分类（旧版索引） | `docs/脚本索引.md` |
+| 脚本归档和逐项审查 | `docs/脚本索引.md` |
 | 历史 AGENT 笔记（旧内容） | `docs/spec/legacy_agent_notes.md` |
 
 ## 当前研究基线

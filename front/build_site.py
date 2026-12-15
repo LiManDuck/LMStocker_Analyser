@@ -107,6 +107,7 @@ def main():
                     help='无条件重拉全部日线（日更用；不做“是否足够新”的判断）')
     ap.add_argument('--history-count', type=int, default=800,
                     help='读取的日K根数（回测 K 线窗口需要覆盖较早的历史交易日期）')
+    ap.add_argument('--require-today', action='store_true', help='日更必须覆盖今天，旧行情不发布')
     ap.add_argument('--offline', action='store_true', help='离线构建')
     ap.add_argument('--replay-days', type=int, default=0, help='补最近 N 日主策略历史，不改已有日期')
     ap.add_argument('--skip-selection', action='store_true')
@@ -154,6 +155,10 @@ def main():
                 (datetime.now() - t_hist).total_seconds())
 
     data_date = max(h.dates[-1] for h in history_map.values() if h.dates)
+    if args.require_today:
+        from zoneinfo import ZoneInfo
+        if data_date != datetime.now(ZoneInfo('Asia/Shanghai')).date().isoformat():
+            raise ValueError(f'行情仍截至 {data_date}，不以旧行情重发')
     coverage = sum(h.dates[-1] == data_date for h in history_map.values())
     if not args.limit and coverage < .8 * len(codes):
         raise ValueError(f"{data_date} 仅覆盖 {coverage}/{len(codes)}，暂停发布并保留上次选股")

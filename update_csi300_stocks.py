@@ -84,6 +84,9 @@ def update_csi300_stocks():
     # 构建股票数据结构
     logger.info(f"去重前: {len(stocks)} 只，去重后: {len(unique_stocks)} 只")
 
+    if len(unique_stocks)!=300 or not all(str(x['code']).isdigit() and len(str(x['code']))==6 for x in unique_stocks):
+        logger.error("成分股缺失或代码格式异常，保留原文件")
+        return False
     # 保存到本地文件
     local_file = './data/csi300_stocks.json'
     os.makedirs('./data', exist_ok=True)
@@ -94,8 +97,9 @@ def update_csi300_stocks():
         'stocks': unique_stocks
     }
     
-    with open(local_file, 'w', encoding='utf-8') as f:
+    with open(local_file+'.tmp', 'w', encoding='utf-8') as f:
         json.dump(save_data, f, ensure_ascii=False, indent=2)
+    os.replace(local_file+'.tmp',local_file)
     
     logger.info(f"✅ 已成功更新沪深300成分股列表到: {local_file}")
     logger.info(f"📊 共更新 {len(unique_stocks)} 只沪深300成分股")

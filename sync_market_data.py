@@ -5,7 +5,6 @@
 用法：
   python sync_market_data.py                 # 近6个交易日涨跌停池 + 板块/概念 + 资金流
   python sync_market_data.py --days 10
-  python sync_market_data.py --limit-only    # 只更新涨跌停池
 """
 import os
 import sys

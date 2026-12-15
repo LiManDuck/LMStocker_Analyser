@@ -29,9 +29,14 @@ def build_digest_html(front_dir: str, top_per_strategy: int = 10) -> str:
     parts.append('<h2>量化策略选股日报 %s</h2>' % (data_date or datetime.now().strftime('%Y-%m-%d')))
     parts.append('<p style="color:#666">数据日 %s · 生成 %s</p>' %
                  (data_date, site.get('generated_at', '')))
+    from front.strategies import DAILY_NAMES
     for meta in site.get('strategies', []):
         name = meta.get('name', '')
+        if name not in DAILY_NAMES or meta.get('selection_date') != data_date:
+            continue
         sel = _load_json(os.path.join(data_dir, name, 'selection.json')) or {}
+        if sel.get('scan_date') != data_date:
+            continue
         stocks = (sel.get('stocks') or [])[:top_per_strategy]
         parts.append('<h3 style="margin-bottom:4px">%s <span style="color:#888;font-weight:400">(%s, %s 只)</span></h3>' % (
             meta.get('display', name), name, meta.get('selection_count', sel.get('count', 0))))

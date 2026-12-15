@@ -16,9 +16,9 @@ python sync_observations.py bars --workers 3
 # 同一流程中采集并刷新分时，耗时取决于接口
 python run_daily_update.py --observations boards auction bars --include-minute
 
-# 独立构建与本地预览，需提前准备股票名录和缓存
+# 离线构建，发布使用正式域名，需提前准备股票名录和缓存
 python -m front.build_site --offline --replay-days 35 --history-display 35 --out ../LMStocker_front
-python -m http.server 8197 --bind 127.0.0.1 --directory ../LMStocker_front
+cd ../LMStocker_front && npx wrangler deploy
 ```
 
 补充采集默认按名录中 00、60 开头的股票，`--all-shares` 可请求其他市场，具体支持依来源而定，策略仍限主板。连续失败时暂停并保留缓存，等来源恢复再执行。前端 `--offline` 使用本地日线和基准，若名录也缺失需先同步。小样本 `--limit` 使用独立输出目录，避免覆盖正式站点。生成分时页面本身只读本地数据，`--include-minute` 不负责抓取。
@@ -70,3 +70,7 @@ python run_weak_auction.py --dry-run
 - `run_strategy_backtest.py` 使用通用固定观察期。历史 `run_*_recall.py`、`run_bottom_volume_sweep.py`、`run_offensive_experiment.py` 保留原实验和卖点定义。主站版本对照统一读新研究。
 - 既有 LaunchAgents 在工作日 09:25 运行 `run_weak_auction.py --deploy`，16:00 运行 `run_daily_update.py --deploy --email`。本轮未更改本机安装或调度。日志在 logs 目录。实际开市状态依赖行情日期，尚无官方节假日日历。
 - `--deploy` 使用前端仓的 Wrangler 和本机 Cloudflare 登录。`--email` 依赖 .env 中 EMAIL_ADDRESS、EMAIL_PASSWORD、TO_EMAIL。`--email-dry` 可查看日报。
+
+## 第二轮更新
+
+见[完整脚本清单](../脚本索引.md)。日更调用 `--strategies daily`，默认七项，显式 `--include-minute` 可加进攻分时。参考组不选股、不重算、不写入日报。下班后采集使用 `--require-today`，行情不是上海当天日期会停止发布。指定 `--skip-history` 明确离线，日期核验由操作者负责。09:25 只读本地前收盘日线，报价迟到时在竞价窗口最多取四次，候选盘前量记入 auction_open.snapshot。清空结果和行情缺失分开，后者保留旧版。两条任务共用 scripts/publish_site.py，部署使用原环境，Node 目录加入 PATH，超时 600 秒。站点为[正式 Worker](https://tocker-front.limanduck.workers.dev/)。

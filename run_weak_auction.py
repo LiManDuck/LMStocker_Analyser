@@ -25,6 +25,7 @@ from datetime import datetime
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
+from scripts.publish_site import FRONT_DIR, deploy
 os.environ['NO_PROXY'] = '*'
 os.environ['no_proxy'] = '*'
 for _k in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'ALL_PROXY', 'all_proxy'):
@@ -37,7 +38,6 @@ except Exception:
 
 import numpy as np
 
-FRONT_DIR = '/Users/a1-6/code/LMStocker_front'
 log = logging.getLogger('auction')
 
 
@@ -162,28 +162,6 @@ def _auction_ratio_map(candidates, cfg):
 
 
 
-def _npx_cmd():
-    """返回可用的 npx 绝对路径（LaunchAgent 的 PATH 很窄，需显式解析）。"""
-    import shutil
-    for cand in ('npx',):
-        if shutil.which(cand):
-            return 'npx'
-    import os
-    nvm = os.path.expanduser('~/.nvm/versions/node')
-    if os.path.isdir(nvm):
-        try:
-            vers = sorted(os.listdir(nvm), reverse=True)
-        except Exception:
-            vers = []
-        for v in vers:
-            p = os.path.join(nvm, v, 'bin', 'npx')
-            if os.path.isfile(p):
-                return p
-    for p in ('/opt/homebrew/bin/npx', '/usr/local/bin/npx'):
-        if os.path.isfile(p):
-            return p
-    return 'npx'
-
 def _today_bj():
     from datetime import datetime as _dt, timedelta, timezone
     return (_dt.now(timezone.utc) + timedelta(hours=8)).strftime('%Y%m%d')
@@ -196,10 +174,13 @@ def main():
     ap.add_argument('--out', default=FRONT_DIR)
     ap.add_argument('--deploy', action='store_true')
     ap.add_argument('--dry-run', action='store_true')
-    ap.add_argument('--history-count', type=int, default=320)
+    ap.add_argument('--history-count', type=int, default=800)
     args = ap.parse_args()
 
-    from front.build_site import load_universe, load_history, load_benchmark
+    from front.build_site import load_universe, load_benchmark
+    from config.stock_universe import symbol_for_code
+    from src.data.history_fetcher import local_history
+    from src.data.observations import database
     from front.charts import kline_payload
     from front import desk
     from config.stock_universe import is_main_board_code
@@ -213,7 +194,7 @@ def main():
     codes = [r['code'] for r in recs]
     code2name = {r['code']: r['name'] for r in recs}
     log.info('股票池 %d 只', len(codes))
-    hist_map = load_history(codes, count=args.history_count)
+    hist_map = {c:h for c in codes if (h:=local_history(symbol_for_code(c),args.history_count))}
     log.info('日K缓存: %d 只', len(hist_map))
 
     today = datetime.strptime(_today_bj(), "%Y%m%d").date().isoformat()
@@ -244,20 +225,29 @@ def main():
             continue
         pre.append((c, c5, c10))
     log.info('前期强 + 昨日绿线 预筛: %d 只', len(pre))
-    if not pre:
-        log.info('无候选')
-        return 0
+    # 仅凭预筛为空不能确认今天开市，另查一只主板报价校验日期。
+    probe = [c for c, _, _ in pre] or codes[:1]
 
     # 2) 9:25 实时行情（腾讯批量接口，避免东财盘前快照限流）
-    quotes = _tencent_quotes([c for c, _, _ in pre])
-    if not quotes:
-        log.error('腾讯实时行情获取失败；本次不写前端')
+    import time
+    for attempt in range(4):
+        quotes = {c:q for c,q in _tencent_quotes(probe).items()
+                  if q['time'][:8]==_today_bj() and len(q['time'])>=14 and q['time'][8:14]>='092500'
+                  and (q.get('open') or 0)>0 and (q.get('prev_close') or 0)>0}
+        if len(quotes)>=.8*len(probe):
+            break
+        if args.dry_run or not '0925' <= datetime.now().strftime('%H%M') < '0930':
+            break
+        if attempt<3:
+            time.sleep(8)
+    if not probe or len(quotes)<.8*len(probe):
+        log.error("有效当日报价仅 %d/%d，不覆盖已有记录", len(quotes),len(probe))
         return 1
-    quotes = {c: q for c, q in quotes.items() if q["time"][:8] == _today_bj()
-              and q["time"][8:14] >= "092500"}
-    if len(quotes) < .8 * len(pre):
-        log.error("有效当日报价仅 %d/%d，不覆盖已有记录", len(quotes), len(pre))
-        return 1
+    if not args.dry_run:
+        with database() as db:
+            db.executemany("INSERT OR IGNORE INTO auction_open VALUES(?,?,?,?,'snapshot')", [
+                (c,today,q['time'][8:14],q['volume']) for c,q in quotes.items()
+                if q['time'][8:14]<'093000' and (q.get('volume') or 0)>0])
     pending = []
     for c, c5, c10 in pre:
         q = quotes.get(c)
@@ -350,7 +340,7 @@ def main():
             'lines': [{'label': '昨日收盘', 'value': round(float(p['prev_close']), 3)}],
         })
 
-    bench_closes, bench_dates = load_benchmark('csi300', count=args.history_count)
+    bench_closes, bench_dates = load_benchmark('csi300', count=args.history_count, offline=True)
     bench = None
     if bench_dates and bench_closes is not None:
         n = 120
@@ -361,7 +351,7 @@ def main():
         'strategy': 'weak_to_strong', 'display': '弱转强(竞价)',
         'scan_date': today, 'count': len(stocks), 'stocks': stocks,
         'kind': 'selection', 'benchmark': bench, 'source': 'auction_live', 'version': '竞价 v3',
-        'note': (f"腾讯盘前快照或 09:30 首笔量代理。有效报价 {len(quotes)}/{len(pre)}，"
+        'note': (f"腾讯盘前快照或 09:30 首笔量代理。有效报价 {len(quotes)}/{len(probe)}，"
                  f"高开量比覆盖 {observed}/{len(pending)}。量比相对前期首笔均量。"),
         'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
     }
@@ -404,15 +394,12 @@ def main():
             rec['hits'][d] = 1
     codes_sorted = sorted(matrix.values(), key=lambda x: (-len(x['hits']), x['code']))
     write_json(sdir/"changes.json", {"dates": last_n, "codes": codes_sorted})
+    site['generated_at'] = sel['generated_at']
     write_json(site_path, site)
     log.info('已写入 %s（%d 只）', sdir, len(stocks))
 
     if args.deploy:
-        import subprocess
-        r = subprocess.run([_npx_cmd(), 'wrangler', 'deploy'], cwd=args.out,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        log.info('部署: %s', (r.stdout or '').strip().splitlines()[-1] if r.stdout else '')
-        return r.returncode
+        return 0 if deploy(args.out,log) else 1
     return 0
 
 

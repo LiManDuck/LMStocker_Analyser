@@ -17,7 +17,15 @@ SW = "https://www.swsresearch.com/swindex/pdf/SwClass2021/StockClassifyUse_stock
 
 
 def industry():
-    r = requests.get(SW, timeout=(10, 60))
+    try:
+        r = requests.get(SW, timeout=(10, 60))
+    except requests.exceptions.SSLError:
+        # 仅复用本次已核对的本地版本，不静默下载未验证的新分类。
+        saved = CACHE/'sw_raw.csv'
+        if saved.exists() and hashlib.sha256(saved.read_bytes()).hexdigest() == "75584f138f12eee1ea81c7523ca267182af5052af1454d204eb4e51eb6e9e4f0":
+            print("证书链不可用，沿用冻结的 2026-12-16 研究分类")
+            return
+        raise
     r.raise_for_status()
     df = pd.read_excel(io.BytesIO(r.content), dtype={"股票代码":str,"行业代码":str}).rename(
         columns={"股票代码":"symbol","行业代码":"industry_code","计入日期":"start_date","更新日期":"update_time"})

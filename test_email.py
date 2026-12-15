@@ -14,6 +14,8 @@ load_dotenv()
 from src.notification.email_sender import EmailSender
 from config.config import EMAIL_CONFIG
 
+__test__ = False  # 手工脚本，测试发现不能触发真实邮件
+
 def test_email():
     """测试邮件发送功能"""
     print("正在测试邮件发送功能...")
@@ -38,4 +40,4 @@ def test_email():
     return result
 
 if __name__ == "__main__":
-    test_email()
+    sys.exit(0 if test_email() else 1)
