@@ -11,11 +11,11 @@ from config.stock_universe import is_main_board_code
 from src.data.observations import CACHE
 
 SOURCES = {
-    'astra_rotation': ('行业轮动', '行业相对强度与领涨', '加入同业广度确认', '强行业内回撤接力'),
-    'astra_daily': ('日线回撤', '三日急跌', '上升趋势中缩量调整', '限制跳空并要求收复开盘'),
-    'astra_theme': ('题材扩散代理', '二级同行双板共振', '只跟随未封板股票', '昨日强股今天仍有溢价'),
-    'astra_index': ('指数与宽度', '沪深300 站上 MA20', '高低价回归斜率走强', '宽度抬升与超跌修复'),
-    'astra_repair': ('分歧修复', '同业强、个股弱', '缩量且日内企稳', '叠加市场广度约束'),
+    'astra_rotation': ('行业轮动', '行业相对强度与领涨', '加入同业广度确认', '强行业内回撤接力', '限制个股涨幅，温和领涨与低波动优先'),
+    'astra_daily': ('日线回撤', '三日急跌', '上升趋势中缩量调整', '限制跳空并要求收复开盘', '回撤后收回开盘，按波动率归一'),
+    'astra_theme': ('题材扩散代理', '二级同行双板共振', '只跟随未封板股票', '昨日强股今天仍有溢价', '按同业近板占比而非家数，排除过热个股'),
+    'astra_index': ('指数与宽度', '沪深300 站上 MA20', '高低价回归斜率走强', '宽度抬升与超跌修复', '指数站稳且宽度回升，只看低波动回撤'),
+    'astra_repair': ('分歧修复', '同业强、个股弱', '缩量且日内企稳', '叠加市场广度约束', '适度分歧与低波动，限制行业过热'),
 }
 SW_FILE = CACHE/'sw_raw.csv'
 
@@ -121,13 +121,15 @@ def features(panel, stop=None):
         short = peers(g//100,r5,ok)-(market[i]/market[i-5]-1)*100
         breadth = peers(g//100,above,ok)
         hot = peers(g,r1>=9.5,ok,minimum=4,total=True)
+        density = peers(g,r1>=9.5,ok,minimum=4)
+        sigma = (cl[i-19:i+1]/cl[i-20:i]-1).std(axis=0)*100
         old = (cl[i-1]/cl[i-2]-1)*100 >= 9.5
         premium = peers(g,r1,ok & old,minimum=1)
         trend = (market[i] > market[i-19:i+1].mean())
         flags = (trend, slopes[i] > .5, broad)
         yield i, dict(ok=ok, r1=r1, r3=r3, r5=r5, r20=r20, gap=gap, body=body, ratio=ratio,
                       above=above, width=width, breadth=breadth, rel=rel, short=short, hot=hot,
-                      premium=premium, index=flags, slope=slopes[i])
+                      density=density, sigma=sigma, premium=premium, index=flags, slope=slopes[i])
 
 
 def rules(f):
@@ -145,16 +147,24 @@ def rules(f):
     lag = (rel>0) & (r5<0) & (r5>-8) & (r20>-5)
     catch = rel-r5+.5*body
     quiet = lag & (ratio<1) & held
+    sigma = f['sigma']
+    stable = (sigma>=.6) & (sigma<3) & (abs(r1)<4) & (r20<15) & (ratio<1.6)
+    resistance = 2*sigma+abs(r1)+abs(r5)
     return {
         'astra_rotation': [(strong,lead),(follow,lead),
-                           (follow & (r3<0) & (r3>-6),rel+short-r3-ratio)],
+                           (follow & (r3<0) & (r3>-6),rel+short-r3-ratio),
+                           (follow & stable & (r20>2),10*b-resistance)],
         'astra_daily': [(dip,-r3),(calm,-r3-2*ratio),
-                        (calm & held & (abs(f['gap'])<2),-r3+body-2*ratio)],
+                        (calm & held & (abs(f['gap'])<2),-r3+body-2*ratio),
+                        (dip & stable & held & (r20>-10),-r3/np.maximum(sigma,.6)-sigma)],
         'astra_theme': [(theme,strength),(theme & (r1<7),strength),
-                        (theme & (r1<7) & (f['premium']>0),strength)],
-        'astra_index': [(index_pool & flag, -r5 + .2*r20 - ratio) for flag in f['index']],
+                        (theme & (r1<7) & (f['premium']>0),strength),
+                        (theme & stable & (r5<6),100*f['density']-resistance)],
+        'astra_index': [(index_pool & flag, -r5 + .2*r20 - ratio) for flag in f['index']] +
+                       [(index_pool & stable & f['index'][0] & f['index'][2], -resistance)],
         'astra_repair': [(lag,catch),(quiet,catch-2*ratio),
-                         (quiet & (f['width']>=.45),catch-2*ratio)]
+                         (quiet & (f['width']>=.45),catch-2*ratio),
+                         (quiet & stable & (rel<8) & (r5>-4), -resistance+body)]
     }
 
 
@@ -169,7 +179,7 @@ def picks(f):
 
 def details(f,j,g):
     d = dict(行业组=int(g),主板宽度=round(f['width']*100,2))
-    for name,key in [('三日涨幅','r3'),('五日涨幅','r5'),('二十日涨幅','r20'),('量比','ratio'),
+    for name,key in [('波动率','sigma'),('近板占比','density'),('三日涨幅','r3'),('五日涨幅','r5'),('二十日涨幅','r20'),('量比','ratio'),
                      ('日内涨幅','body'),('行业相对强度','rel'),('同业近板家数','hot'),('昨板溢价','premium')]:
         if np.isfinite(f[key][j]):
             d[name] = round(float(f[key][j]),3)

@@ -23,6 +23,8 @@ def database(path=DB):
                 code TEXT, day TEXT, industry TEXT, tags TEXT, PRIMARY KEY(code,day));
             CREATE TABLE IF NOT EXISTS auction(
                 code TEXT, day TEXT, volume REAL, PRIMARY KEY(code,day));
+            CREATE TABLE IF NOT EXISTS auction_open(
+                code TEXT, day TEXT, clock TEXT, hands REAL, source TEXT, PRIMARY KEY(code,day,source));
             CREATE INDEX IF NOT EXISTS auction_day ON auction(day,code);
         """)
         with db:
