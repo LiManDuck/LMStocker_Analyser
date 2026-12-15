@@ -1,67 +1,24 @@
-# 架构总览
+# 架构与数据流
 
-## 分层
+分析仓保存源码、配置和可核验的研究结果。相邻的 `LMStocker_front` 保存可直接通过 HTTP 提供的静态站。两者独立提交。研究批次与每日选股有各自的生命周期。
 
-\`\`\`
-config/                     股票池 / 策略参数 / 邮件配置
-src/data/                   行情与市场数据获取
-  history_fetcher.py          日K（腾讯 fqkline，磁盘缓存 cache/history_deep）
-  minute_fetcher.py           1分钟数据 / 9:25 竞价
-  market_data.py              涨跌停池 / 板块概念 / 资金流 / 指数日线
-  stock_master.py             股票主表 / 当日快照 / 全市场成交额
-src/analysis/strategies/    策略插件（base.Strategy 子类 + registry 注册）
-src/analysis/               回测与筛选公共逻辑
-front/                      静态站点生成
-  strategies/                 每个策略的页面生成器（选股 / 历史 / 回测）
-  build_site.py               CLI：加载数据 → 生成 data/*.json → 复制模板
-  market.py                   大盘视图数据
-  templates/                  index.html + app.js + style.css（纯静态 SPA，ECharts CDN）
-run_daily_update.py         一键日更（数据 + 站点 + 部署 + 邮件）
-run_recompute.py            按策略/起始日期重算历史选股
-run_weak_auction.py         9:25 弱转强弱竞价实时选股
-\`\`\`
+## 边界
 
-## 数据流（每日）
+- 采集侧可用 `config.stock_universe.get_universe_stocks` 取全市场。研究、选股、回测入口用 `get_strategy_stocks` 或 `is_main_board_code`，策略池取 60、00 开头的沪深主板股票。指数只作基准。
+- `src/data/history_fetcher.py` 负责日线缓存，`benchmark_series` 统一基准日期与收盘价。停牌缺测不能通过数组尾部对齐。补充数据由 `src/data/observations.py` 以 SQLite 存储，详见 [来源](data_sources.md)。
+- `src/analysis/strategies/registry.py` 注册策略。`research_signals.py` 组合检测函数、版本配置、去重、过滤与排序，日更和研究都调用 `events`。主策略切换看 `config/research.json`。直接调用某个原始检测函数会绕过版本排序。
+- `front/strategies/__init__.py` 决定页面清单与排序。19 个参考策略使用通用生成器，8 个主策略的选股和跟踪由 `front/desk.py` 生成。行情宽度、板块和涨停晋级由 `front/market.py` 生成。
 
-1. \`sync_stock_data.py\`：交易所主表（板块/行业）+ 当日快照（换手/成交额/市值）。
-2. \`sync_market_data.py\`：涨停/跌停池（增量，多日）、板块、概念排行（5周期）、资金流、指数日线。
-3. \`front/build_site.py\`：
-   - 读取日K历史（\`--force-history\` 全量重拉，否则用缓存；缓存有过期校验）；
-   - 调用每个策略 \`compute()\` 得到今日选股；
-   - 写入 \`data/<策略>/selection.json\` 与 \`history/<数据日>.json\`；
-   - 从既有 recall_answer 产物生成多版本 \`backtest.json\`；
-   - 生成 \`changes.json\`（近 N 日命中矩阵）、\`market.json\`、\`site.json\`。
-4. \`npx wrangler deploy\` 部署；完成后可发 QQ 邮箱日报。
+## 一次研究
 
-## 策略插件
+1. `run_factor_study.py` 读取本地日线和个股补充数据，在主板截面计算 RPS。SQLite 文件 `cache/studies/<run>.sqlite3` 包含 meta、prices 和 signals。信号主键为策略、版本、信号日、股票。日线按股票 zlib 压缩，meta 保存日线指纹、展开参数、时间及名称。原始分钟和竞价记录仍在独立缓存，研究快照保留其生成的信号和特征。
+2. `factor_report.py` 读取冻结价格和信号，按版本、年份生成逐笔与汇总。`factor_audit.py` 输出参数、指标表、月度、排序、分块区间、失败样本与三态行为。快照可重算报告，重新检测信号还需要当时的行情缓存与代码。
+3. `front.study` 导出到 `data/studies/<run>/`。研究行情按代码末两位分成约百个 gzip 文件，明细按策略、版本和年份单独压缩。日更只引用已导出的批次。新批次先核验再改配置，同名快照禁止覆盖。
 
-\`src/analysis/strategies/base.py\` 定义 \`Strategy\`：
+## 日常运行
 
-- \`compute(code, history, benchmark_closes) -> StrategyResult | None\`：实时选股（用最新数据）。
-- \`generate_signals(code, history, benchmark_closes) -> List[StrategySignal]\`：历史信号枚举（回测用）。
-- 注册在 \`registry.py\` 的 \`STRATEGY_REGISTRY\`；前端生成器注册在 \`front/strategies/__init__.py\` 的 \`GENERATOR_CLASSES\`（侧边栏顺序）。
-
-\`front/strategies/base.py\` 的 \`BaseGenerator\` 负责把 \`StrategyResult\` 转成前端 JSON，并可被策略生成器覆盖。
-
-## 前端数据契约
-
-- \`selection.json\`：\`{strategy, display, scan_date, count, stocks[], benchmark?, note?}\`；
-  \`stocks[i]\` 含 \`code/name/price/score/detail/values/kline/marks/lines/intraday\`。
-- \`history/<date>.json\` 与 selection 同结构；\`changes.json\` 是近 N 日命中矩阵。
-- \`backtest.json\`：\`versions[{tag,label,note,stats,columns,rows}]}\`；每行可带 \`kline\` 与买/卖日期字段。
-- \`kline\`：\`{dates,open,high,low,close,volume,ma?}\`；\`ma\` 为基于完整历史计算后再切片的均线（如轨道）。
-
-## 增量与重算
-
-- 默认：\`run_daily_update.py\` 只刷新当日选股，历史文件按数据日期累积、**不删除**。
-- 强制重算：\`run_recompute.py --strategies ... --start-dates ... --force\`（见 \`docs/spec/scripts.md\`）。
-- 回测数据仅在 recall_answer 有新产物时更新（\`front/build_site.py\` 每次读取现有产物，不重跑回测）。
-
-## 定时任务（本机）
-
-通过 LaunchAgents 安装（HTTP GUI 会话）：
-
-- \`com.lmstocker.weakauction\`：工作日 09:25 → \`run_weak_auction.py --deploy\`
-- \`com.lmstocker.daily\`：工作日 16:00 → \`run_daily_update.py --deploy --email\`
-
-plist 位于 \`~/Library/LaunchAgents/\`；日志在 \`logs/auction.log\`、\`logs/daily.log\`。
+1. `run_daily_update.py` 调用主表和市场同步，可显式加入补充数据同步。构建失败时不进入部署或邮件流程。
+2. `front.build_site` 以最新完整日线为数据日。非调试构建覆盖低于 80% 或选股日没有基准时停止。日线过期的个股不借用旧信号。个别缺口和全体停留在同一旧日仍可能存在，应在页面查看数据日期和覆盖数。
+3. `selection.json` 是当前页面数据。`history/YYYY-MM-DD.json` 保存全部命中，通常剥离日 K。`archive/` 归档来源或版本变化前的快照，普通补算不覆盖已记录日期。强制重算可以覆盖同版本历史。`auction_live` 保留独立快照，收盘同日弱转强研究写入 `daily/`，不替换竞价记录。
+4. `changes.json` 是近 N 日矩阵，`tracking.json` 保存已有快照后续观察。历史回退占位、日期错配、非主板股票不纳入。已到期数值在原始行情滚出窗口后保留，超过共享日线区间的旧信号可能无法再打开图。共享日线按股票写入 `data/quotes/`。单文件通过临时文件替换，整个站点不具备跨文件事务。
+5. 重新生成 `market.json` 和 `site.json`，复制模板及本地 ECharts。详见 [页面契约](frontend.md) 与 [运行手册](scripts.md)。

@@ -1,63 +1,64 @@
-# 脚本与定时任务
+# 运行与复核
 
-## 核心入口
+在分析仓根目录执行。脚本使用项目当前 Python 环境，静态站默认写入同级 LMStocker_front。未指定部署和邮件选项时无需 Cloudflare 或 SMTP 账号。
 
-| 脚本 | 用途 |
-|---|---|
-| \`run_daily_update.py\` | 一键日更：主表/快照 + 大盘市场数据 + 重建前端（可 \`--deploy\` / \`--email\`） |
-| \`run_recompute.py\` | 按 \`--strategies\` 与 \`--start-dates\`（可多个）重算历史选股；默认增量，\`--force\` 覆盖 |
-| \`run_weak_auction.py\` | 9:25 弱转强竞价实时选股并刷新前端（\`--deploy\`） |
-| \`front/build_site.py\` | 站点构建（\`--strategies\` / \`--universe\` / \`--exclude\` / \`--force-history\` / \`--history-display\`） |
-| \`daily.sh\` | 旧版 cron 包装（保留） |
+## 日常入口
 
-## 常用用法
+```bash
+# 主表、市场、重拉日线和站点。默认跳过进攻分时
+python run_daily_update.py
 
-\`\`\`bash
-# 每日一键（数据 + 重算 + 站点 + 部署 + 邮件）
-python run_daily_update.py --deploy --email
+# 收盘后另行积累板块、首笔量及分钟线，可重复运行
+python sync_observations.py boards --workers 3
+python sync_observations.py auction --workers 3
+python sync_observations.py bars --workers 3
 
-# 按策略重算历史选股（多个起始日期）
+# 同一流程中采集并刷新分时，耗时取决于接口
+python run_daily_update.py --observations boards auction bars --include-minute
+
+# 独立构建与本地预览，需提前准备股票名录和缓存
+python -m front.build_site --offline --replay-days 35 --history-display 35 --out ../LMStocker_front
+python -m http.server 8197 --bind 127.0.0.1 --directory ../LMStocker_front
+```
+
+补充采集默认按名录中 00、60 开头的股票，`--all-shares` 可请求其他市场，具体支持依来源而定，策略仍限主板。连续失败时暂停并保留缓存，等来源恢复再执行。前端 `--offline` 使用本地日线和基准，若名录也缺失需先同步。小样本 `--limit` 使用独立输出目录，避免覆盖正式站点。生成分时页面本身只读本地数据，`--include-minute` 不负责抓取。
+
+## 复现与新增研究
+
+```bash
+# 基于原 SQLite 重建报告，保留已有快照
+python run_factor_study.py --run main-r2-20261215 --report-only
+
+# 重新检测当前缓存在内的所有版本，给出全新编号
+python run_factor_study.py --run my-study-01
+python -m front.study my-study-01 --out ../LMStocker_front
+
+# 仅在数据源可用时尝试补充早期日线并复核日更版本
+python sync_study_history.py --workers 2
+python run_factor_study.py --run my-early-01 --extended --compare-active \
+  --strategies tiger_capture tiger_strategy weak_to_strong bottom_volume_board conditional_strength market_regime_strategy
+```
+
+本地原始快照未进 Git。仅有两个 Git 仓时可以查阅已提交的 [指标表](../research/main-r2-20261215/versions.csv)、参数、案例和完整网站，无法保证重新请求的历史与当时逐分相同。完整研究需有 `cache/history_deep/sh000300.json`、个股日线、股票名录及补充数据。扩展研究先核对 extended 股票数，覆盖不齐时不宜加入截面 RPS。
+
+报告输出到 `cache/studies/<run>/`。检查各 summary.json 的 selected、reason、样本天数、复查表现和实际参数。采用新批次时先完成 `front.study` 导出，再将 `config/research.json` 的 run 和全部 versions 一起改到对应版本，重新构建网站。不要用单策略批次替代全站批次。调整日期切分时同时更新审计和前端的年度标记，本轮专项复核固定为 2026 年。
+
+## 历史补算与竞价
+
+```bash
+# 只在缺失日期补齐。每个策略对应各自的起始日期，也可只传一个公共日期
 python run_recompute.py --strategies tiger_capture,railroad_strategy \
-  --start-dates 2026-12-01,2026-12-05 --force
+  --start-dates 2026-12-01,2026-12-05 --end-date 2026-12-15
 
-# 只补最近 10 个交易日里缺失的历史
-python run_recompute.py --strategies all --days 10
+# 交易日 09:25 以后检查早盘结果，不修改前端
+python run_weak_auction.py --dry-run
+```
 
-# 9:25 竞价（手动触发）
-python run_weak_auction.py --deploy
-\`\`\`
+补算默认 `--days 10`，`all` 不含分钟策略，指定 offensive_intraday 时必须有分钟历史。`--force` 会替换普通历史，同日实时竞价保留。早盘脚本无当日有效报价时停止写入。去掉 `--dry-run` 会更新本地选股和导航，收盘构建补充跟踪。
 
-## 数据同步脚本
+## 旧入口与本机定时
 
-- \`sync_stock_data.py\`（主表/快照，\`--master-only\` / \`--snapshot-only\`）
-- \`sync_market_data.py --days 24\`（涨跌停池增量、板块、概念排行、资金流、指数）
-- \`refresh_history.py\`（全量日K刷新，等价于 build_site --force-history 的简单入口）
-
-## 回测/参数扫描脚本
-
-\`run_tiger_recall.py\`、\`run_tiger_capture_recall.py\`、\`run_railroad_recall.py\`、\`run_railroad_weak_recall.py\`、
-\`run_weak_to_strong_recall.py\`、\`run_market_regime_recall.py\`、\`run_bottom_volume_recall.py\`、
-\`run_bottom_volume_sweep.py\`、\`run_strategy_backtest.py\`、\`run_backtest_optimized.py\`
-（回测产物落到各策略 \`recall_answer/\` 与 \`test/\`，前端从那里读取版本）。
-
-## 定时任务（LaunchAgents）
-
-macOS 的 \`crontab\` 写入 /var/at/tabs 需要更高权限（本机写入会挂起），因此使用 LaunchAgents：
-
-| plist | 时间 | 命令 |
-|---|---|---|
-| \`com.lmstocker.weakauction\` | 工作日 09:25 | \`run_weak_auction.py --deploy\` |
-| \`com.lmstocker.daily\` | 工作日 16:00 | \`run_daily_update.py --deploy --email\` |
-
-> 9:25 弱转强：脚本自身计算约 3s（日K缓存加载 ~2s + 腾讯批量行情 ~1s + 竞价量并发 ~1s），9:25 启动可在 9:30 前写完数据。
-> plist 已显式设置 \`EnvironmentVariables.PATH/HOME\`，保证 LaunchAgent 下能找到 \`npx\`；脚本用 \`_npx_cmd()\` 兜底解析 nvm/node。
-> **「刷新线上页面」取决于 \`npx wrangler deploy\`**：需要 Cloudflare 登录有效（OAuth 或 \`CLOUDFLARE_API_TOKEN\`）。
-> 登录失效时 \`--deploy\` 静默失败，但本地 \`data/weak_to_strong/*.json\` 仍会正常写入（16:00 日更部署时一并上线）。
-
-安装 / 卸载：
-
-\`\`\`bash
-cp <plist> ~/Library/LaunchAgents/
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/<name>.plist
-launchctl bootout  gui/$(id -u) ~/Library/LaunchAgents/<name>.plist
-\`\`\`
+- `sync_stock_data.py` 可选 `--master-only` 或 `--snapshot-only`。`sync_market_data.py --days 24` 同步市场。`refresh_history.py` 单独采集日线。
+- `run_strategy_backtest.py` 使用通用固定观察期。历史 `run_*_recall.py`、`run_bottom_volume_sweep.py`、`run_offensive_experiment.py` 保留原实验和卖点定义。主站版本对照统一读新研究。
+- 既有 LaunchAgents 在工作日 09:25 运行 `run_weak_auction.py --deploy`，16:00 运行 `run_daily_update.py --deploy --email`。本轮未更改本机安装或调度。日志在 logs 目录。实际开市状态依赖行情日期，尚无官方节假日日历。
+- `--deploy` 使用前端仓的 Wrangler 和本机 Cloudflare 登录。`--email` 依赖 .env 中 EMAIL_ADDRESS、EMAIL_PASSWORD、TO_EMAIL。`--email-dry` 可查看日报。
