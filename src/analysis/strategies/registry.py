@@ -21,6 +21,8 @@ from .base import Strategy
 from .momentum_12_1 import Momentum12_1
 from .momentum_12_1_weekly import Momentum12_1Weekly
 from .fifty_two_week_high import FiftyTwoWeekHigh
+from .conditional_strength import ConditionalStrength
+from .tiger_strategy import TigerStrategy
 from .tiger_capture import TigerCaptureStrategy
 from .market_regime_strategy import MarketRegimeStrategy
 from .weak_to_strong import WeakToStrongStrategy
@@ -38,6 +40,8 @@ STRATEGY_REGISTRY: Dict[str, Strategy] = {
         Momentum12_1Weekly(),
         FiftyTwoWeekHigh(),
         TigerCaptureStrategy(),
+        TigerStrategy(),
+        ConditionalStrength(),
         RailroadStrategy(),
         MarketRegimeStrategy(),
         WeakToStrongStrategy(),
