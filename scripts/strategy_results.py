@@ -1,4 +1,5 @@
 """从冻结研究生成每个策略的独立逐版报告。运行 python -m scripts.strategy_results。"""
+import argparse
 import json
 import sqlite3
 import zlib
@@ -8,7 +9,8 @@ import numpy as np
 
 from front.strategies import REFERENCE_SOURCES, DAILY_NAMES, GENERATORS
 from src.analysis.astra import SOURCES
-from src.analysis.reliability import reliability
+from src.analysis.reliability import block_win, reliability, score_grade
+from src.analysis.factor_report import summarize
 from src.analysis.strategies.registry import STRATEGY_REGISTRY
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +43,20 @@ def metrics(a):
     return f"{a['days']} | {a['n']} | {num(a.get('win'))} | {ci(a.get('ci'))} | {num(a.get('median'))} | {num(a.get('tail'))}"
 
 
+def front_grades(rows, cuts, lo, hi, calendar):
+    """按已冻结的原排名与原分交叉。无收益的前三不能让第四名补位。"""
+    bands = [[] for _ in range(5)] if cuts else []
+    if not bands:
+        return []
+    dates = [d for d in calendar if lo <= d < hi]
+    for r in rows:
+        if (lo <= r['day'] < hi and r['rank'] <= 3
+                and '5' in r and r['5'][0] < hi):
+            bands[score_grade(r['score'],cuts)-1].append(r)
+    return [(summarize([r for r in g if r['rank']==1], hi),
+             summarize(g, hi), block_win(g,dates)) for g in bands]
+
+
 def render(k,title,summary,v,directory,calendar):
     tag = v['tag']
     note = v['note']
@@ -51,8 +67,8 @@ def render(k,title,summary,v,directory,calendar):
     run = summary['run']
     out = directory/'results'/run
     out.mkdir(exist_ok=True,parents=True)
+    rows = [r for y in v['years'] for r in json.loads((DATA/run/k/f'{tag}-{y}.json').read_text())]
     if 'cuts' not in v:
-        rows = [r for y in v['years'] for r in json.loads((DATA/run/k/f'{tag}-{y}.json').read_text())]
         lo,hi = summary['periods']['train']
         scores = [r['score'] for r in rows if lo<=r['day']<hi]
         v['cuts'] = np.quantile(scores,[.2,.4,.6,.8]).tolist() if scores else []
@@ -80,7 +96,23 @@ def render(k,title,summary,v,directory,calendar):
         enough = band and min(band[0]['days'],band[-1]['days'])>=30
         check = (f"高低档胜率差 {band[-1]['win']-band[0]['win']:+.2f} 个百分点" if enough else '高低档有效日数不足')
         notes.append(f"- {period}共 {s['signals']} 条，开盘近涨停 {s['blocked']} 条。前三胜率分块区间 {ci(t['three'].get('block'))}。{check}。")
-    lines += ['', *notes, '', '## 前三分期限', '', '| 分期 | 入场后交易日 | 样本 | 胜率 | 中位数 | 下十分位 | 平均净收益 |','|---|---:|---:|---:|---:|---:|---:|']
+    lines += ['', *notes, '', '## 前排按评分分档', '']
+    if v['cuts']:
+        lines += ['沿用上表训练界限，仅取当日原榜首或原前三。前三胜率按 20 个交易日分块抽样，少于 30 个有效日不估区间。同分不拆档。','',
+                  '| 分期 | 档 | 榜首日数 | 榜首胜率 | 榜首中位数 | 前三日数 | 前三笔数 | 前三胜率 | 前三分块 95% | 前三中位数 | 前三下十分位 |',
+                  '|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|']
+        for p,period in PERIODS.items():
+            results = front_grades(rows,v['cuts'],*summary['periods'][p],calendar)
+            t = v['periods'][p]['reliability']
+            for j,group in enumerate(('first','three')):
+                if sum(b[j]['n'] for b in results) != t[group]['n']:
+                    raise ValueError(f'分档数与原始排名不符 {k} {tag} {p} {group}')
+            for i,(a,b,interval) in enumerate(results,1):
+                lines.append(f"| {period} | {i} | {a['days']} | {num(a.get('win'))} | {num(a.get('median'))} | "
+                             f"{b['days']} | {b['n']} | {num(b.get('win'))} | {ci(interval)} | {num(b.get('median'))} | {num(b.get('tail'))} |")
+    else:
+        lines.append('缺训练样本，保留原排名。未使用验证或复查数据反推分档。')
+    lines += ['', '## 前三分期限', '', '| 分期 | 入场后交易日 | 样本 | 胜率 | 中位数 | 下十分位 | 平均净收益 |','|---|---:|---:|---:|---:|---:|---:|']
     for p,period in PERIODS.items():
         for n,z in v['periods'][p]['top'].items():
             lines.append(f"| {period} | {n} | {z['n']} | "+' | '.join(num(z.get(k)) for k in ('win','median','tail','mean'))+' |')
@@ -92,22 +124,29 @@ def render(k,title,summary,v,directory,calendar):
     (out/(tag+'.md')).write_text('\n'.join(lines))
 
 
-def build():
+def build(archives=False):
     calendars = {}
     for k in [*STRATEGY_REGISTRY,*SOURCES]:
         group,title,run = location(k)
         directory = DOC/group/k
         directory.mkdir(exist_ok=True,parents=True)
-        info = json.loads((DATA/run/k/'summary.json').read_text())
-        if run not in calendars:
-            with sqlite3.connect(f'file:{DATA}/{run}.sqlite3?mode=ro',uri=True) as db:
-                calendars[run] = json.loads(zlib.decompress(db.execute("SELECT body FROM prices WHERE code='index'").fetchone()[0]))[0]
-        for v in info['versions']:
-            if run.startswith('rank-p5-') and not v['tag'].startswith('P'):
-                continue
-            render(k,title,info,v,directory,calendars[run])
-        print(k,run,len(info['versions']),flush=True)
+        runs = sorted((directory/'results').glob('*/')) if archives else [directory/'results'/run]
+        for folder in runs:
+            run = folder.name
+            info = json.loads((DATA/run/k/'summary.json').read_text())
+            if run not in calendars:
+                with sqlite3.connect(f'file:{DATA}/{run}.sqlite3?mode=ro',uri=True) as db:
+                    calendars[run] = json.loads(zlib.decompress(db.execute("SELECT body FROM prices WHERE code='index'").fetchone()[0]))[0]
+            for v in info['versions']:
+                if archives and not (folder/(v['tag']+'.md')).exists():
+                    continue
+                if run.startswith('rank-p5-') and not v['tag'].startswith('P'):
+                    continue
+                render(k,title,info,v,directory,calendars[run])
+            print(k,run,flush=True)
 
 
 if __name__=='__main__':
-    build()
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--archives', action='store_true', help='从各自原批次重建已存档的报告')
+    build(ap.parse_args().archives)

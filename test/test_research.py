@@ -146,6 +146,19 @@ class ResearchTests(unittest.TestCase):
             self.assertNotIn('ref_ma_volume',data)
             self.assertNotIn('offensive_intraday',data)
 
+    def test_front_scores_keep_original_rank_and_cutoff(self):
+        from scripts.strategy_results import front_grades
+        rows = [dict(score=2,rank=i,day='01') for i in range(1,5)]
+        rows[1]['5'] = ['06',1.,0.,2.,0.]
+        rows[2]['5'] = ['07',2.,0.,2.,0.]
+        rows[3]['5'] = ['06',3.,0.,2.,0.]
+        results = front_grades(rows,[1,2,2,3],'01','07',['01'])
+        self.assertEqual(sum(v[1]['n'] for v in results),1)
+        self.assertEqual(results[1][0]['n'],0)
+        self.assertEqual(results[1][1]['median'],1)
+        self.assertIsNone(results[1][2])
+        self.assertEqual(front_grades(rows,[],'01','07',['01']),[])
+
     def test_daily_argv_and_deploy_block(self):
         import run_daily_update as daily
         with patch('sys.argv',['daily','--skip-history','--skip-snapshot','--skip-market','--deploy']), \
