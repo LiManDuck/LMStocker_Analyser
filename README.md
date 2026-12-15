@@ -1,11 +1,8 @@
 # A股主板量化选股系统
 
-基于 MA60 趋势择时的量化选股系统，已扩展为多策略可插拔的分析框架：
-牛市进攻、熊市防守，叠加动量/突破/涨停/火车轨/大盘阶段/弱转强/进攻型分时等多种独立策略。
+本仓研究沪深主板股票在出现量价信号后的走势。所有策略的选股、排名、历史回测和后续跟踪仅覆盖沪市 60xxxx、深市 00xxxx 的主板股票。行情采集可覆盖其他市场，沪深 300 作为默认基准。
 
-> **股票池默认为主板**（沪市 60xxxx + 深市 00xxxx，10% 涨跌停），
-> 排除创业板(30x)/科创板(68x)/北交所——这些 20% 涨跌停板块大部分市场参与者无权限购买。
-> 沪深300 仅作为大盘趋势基准指数使用，并非股票池。
+当前研究涵盖八个主策略、52 个版本，另有 19 个参考策略。先看 [研究报告与失效案例](docs/spec/factor_study.md)、[数据来源与可选权限](docs/spec/data_sources.md)、[运行手册](docs/spec/scripts.md) 和 [前端复盘方法](docs/spec/frontend.md)。本轮已经查看过 2026 年走势，复查结果仅代表历史观察。
 
 ## 策略总览
 
@@ -15,17 +12,19 @@
 | momentum_12_1 | 12-1 月动量 | 过去12个月(刨除最近1个月)经典动量，沪深300 基线调整（仅后端，前端已隐藏） |
 | momentum_12_1_weekly | 12-1 周动量 | 同上，周尺度（仅后端，前端已隐藏） |
 | fifty_two_week_high | 52周新高距离 | George-Hwang 经典变体（仅后端，前端已隐藏） |
-| tiger_capture | 底部两次涨停 | 底部两次涨停(间隔10~90日)+防二波+二次放量+横盘，盘中跌-8%卖出 |
+| conditional_strength | 三态条件强度 | 用三种市场状态下的条件成功率筛选，按过热程度重新排序，汇总行业与概念 |
+| tiger_strategy | 泰格二次突破 | 底部双阳放量、回踩后再突破 |
+| tiger_capture | 底部两次涨停 | 底部两次涨停(间隔10~90日)+防二波+二次放量+横盘，分析后续路径 |
 | railroad_strategy | 量化火车轨 | 陶博士 SXHCG 公式：RPS120+RPS250 + 均线多头 + 小回撤 + 右侧趋势 |
 | market_regime_strategy | 大盘阶段分析 | 按5/10/15/30日划分大盘(下跌/震荡/上升)，选出抗跌/进攻/共振的强势票 |
-| weak_to_strong | 弱转强(竞价) | 近期涨停票昨日收绿线，今日竞价高开≥1点且放量 → 超短线(1日) |
-| offensive_intraday | 进攻型分时 | 1分钟脉冲(3分钟急拉≥1.5%且放量)+5维强弱分，3日窗口，统计1/2日收益+涨停率 |
-| bottom_volume_board | 底部爆量首板 | 底部爆量涨停首板+量能不萎缩+不破首板开盘+震荡未加速，埋伏后续连板(不做常规回测) |
+| weak_to_strong | 弱转强(竞价) | 昨日阴线、近期涨停和今日高开，日线研究与早盘竞价快照单列 |
+| offensive_intraday | 进攻型分时 | 1分钟脉冲(3分钟急拉≥1.5%且放量)+5维强弱分，3日窗口，分时样本仍在积累 |
+| bottom_volume_board | 底部爆量首板 | 底部爆量涨停首板+量能不萎缩+不破首板开盘+震荡未加速，观察量能维持与低点抬升 |
 
 > 参考仓策略：已将 Sequoia-X 的 6 个技术策略 + KHunter 的 13 个策略按本仓接口实现并注册（只做选股，不含交易/分仓），
 > 另含 Sequoia-X 定增公告脚本。清单见 [docs/spec/strategies.md](docs/spec/strategies.md) 与 [docs/ref_proj/README.md](docs/ref_proj/README.md)。
 
-## 核心策略逻辑（MA60 趋势择时）
+## 早期 MA60 趋势实验（历史记录，口径与当前主板研究不同）
 
 ~~~
 沪深300 > MA60 => 牛市 => 进攻模式（高动量 + 高成长）
@@ -53,20 +52,13 @@
 - 大盘震荡时进攻（股票自身仍上涨）
 - 大盘上升时主动共振（股票涨幅不低于大盘）
 
-### tiger_capture 策略（底部两次涨停 v2）
+### 主板版本研究
 
-底部存在两次涨停：
-- A、B 各为一次涨停（主板约10%、创业板/科创板约20%）
-- 两次涨停间隔 10~90 个交易日
-- A 到 B 洗盘期任一日最低价不低于 A 开盘价 x (1-5%)，允许最多 5 个点破位
-- 防二波：A 到 B 中间最高点不高于 A 最高价超过 9.9 个点
-- 量要求：B 成交量 >= A 成交量 x 1.5
-- 横盘前提：A 前 20 日波动不超过 12%
-- 回测卖出：B+1 开盘买入（T+1），当天盘中跌破昨收 -8% 即卖出
+日更和回测通过 `src/analysis/research_signals.py` 共用版本，`config/research.json` 指定当前使用的信号与报告批次。虎捕 v4 与新增 R3 的差别、三态条件概率公式和全策略版本变化见 [策略说明](docs/spec/strategies.md)。
 
 ## 股票池与数据
 
-股票池默认 `main_board`（主板），也支持 `a_share/csi300/csi500/csi1000/star50/etf`，见 `config/stock_universe.py`。
+`main_board` 为默认范围。传入其他范围时，策略入口只使用其中的沪深主板股票。数据采集范围由 `config/stock_universe.py` 和各采集脚本单独控制。
 
 日度选股需历史行情（近三年 OHLCV，`cache/history_deep/`）+ 股票主数据与快照：
 
@@ -100,7 +92,7 @@ plist 位于 `~/Library/LaunchAgents/com.lmstocker.weakauction.plist` / `com.lms
 
 - 主表：`cache/stock_master.json`（code/名称/板块/行业/股本/上市日期）
 - 快照：`cache/snapshot/<YYYY-MM-DD>.json`（现价/涨跌幅/换手率/成交额/总市值/流通市值）
-- 数据用 JSON 存储，不引入数据库（非实时、仅量化选股）。
+- 日线使用文件缓存，板块、分钟、首笔量与研究快照使用 SQLite，前端按需读取压缩数据。
 
 ## 快速开始
 
@@ -141,7 +133,15 @@ python run_strategy_backtest.py --strategies tiger_capture --limit 50
 python run_strategy_backtest.py --forward-days 10
 ~~~
 
-### 专项回测复盘
+### 主板走势研究
+
+```bash
+# 需先准备本地行情。指定未使用过的研究编号
+python run_factor_study.py --run my-study-01
+python -m front.study my-study-01 --out ../LMStocker_front
+```
+
+### 旧版专项回测复盘
 
 ~~~
 # 刷新全A股深历史缓存（首次或缓存过期后）
@@ -149,7 +149,7 @@ python refresh_history.py
 
 # tiger_capture 底部两次涨停（单日跌超8点卖出 + 逐股K线图）
 python run_tiger_capture_recall.py --universe csi300
-python run_tiger_capture_recall.py --universe a_share --history-count 800
+python run_tiger_capture_recall.py --universe main_board --history-count 800
 
 # 量化火车轨回测复盘
 python run_railroad_recall.py --preset default --universe csi300
@@ -157,15 +157,15 @@ python run_railroad_recall.py --preset default --universe csi300
 # 大盘阶段分析(市场时机相对强度)回测复盘
 python run_market_regime_recall.py --universe csi300 --threshold 25 --exit-mode fixed_hold --max-hold-days 20 --version v2
 
-# 弱转强(竞价爆量高开)回测复盘
-python run_weak_to_strong_recall.py --universe a_share --history-count 800
+# 弱转强独立日线实验
+python run_weak_to_strong_recall.py --universe main_board --history-count 800
 
 # 进攻型分时实验(阈值×前N 扫描 1/2日收益+涨停率)：先下分钟数据
 python download_minute_data.py --universe main_board --limit 300 --sleep 1.2
 python run_offensive_experiment.py --universe main_board --price-max 50
 ~~~
 
-## 参数优化验证（MA60 策略）
+## 早期参数优化记录（MA60，未在本轮重新验证）
 
 通过逐日模拟对比不同参数组合（2024-2026，576个交易日）：
 
@@ -199,26 +199,17 @@ python run_offensive_experiment.py --universe main_board --price-max 50
 
 ```bash
 # 全部策略 → 生成到前端仓
-python -m front.build_site --strategies all --universe a_share --out /Users/a1-6/code/LMStocker_front
+python -m front.build_site --strategies all --universe main_board --out /Users/a1-6/code/LMStocker_front
 
 # 只刷新单个策略（其余策略数据保留）
-python -m front.build_site --strategies tiger_capture --universe a_share
+python -m front.build_site --strategies tiger_capture --universe main_board
 ```
 
-- 左侧栏=「大盘」+ 策略列表（前端展示 6 个主策略）；每个策略 4 个 tab：当日选股 / 历史选股 / 选股变化 / 历史回测
-- **K 线内联**：每只股票可直接展开 K 线，顶部「一键展开全部」；K 线附带策略标注：
-  虎捕 A/B 涨停板及量能、火车轨 MA10/20/250 轨线、大盘阶段的沪深300叠加、弱转强昨收/信号、底部首板+止损线
-- **回测 K 线**：按交易日期窗口截取，标注买/卖/信号与收益；行标题显示买入/卖出/收益
-- **回测多版本**：下拉切换版本，并显示版本语义；可展开全部版本语义
-- **历史选股**：近10个交易日下拉；历史文件按数据日期保存，**不自动删除**
-- **选股变化**：ECharts 热力图（日期 × 股票命中方块）+ 命中天数条形图
-- **大盘视图**：沪深300 日K+成交额；多日涨跌停家数/比例、连板比、赚钱效应指数；多日热门板块；同花顺多周期概念排行；资金流
-- 图表均为前端 **ECharts 交互式**（日K/分时），不再用静态图片
-- 生成器说明见 [front/README.md](front/README.md)；前端仓自带部署说明
+侧栏提供大盘、策略对照和 27 项策略。每项可查当日选股、历史选股、选股变化、后续走势和回测。主策略可对照参数版本、观察期、强度分层、月度表现和逐笔 K 线。普通跟踪采用信号收盘价，研究采用参考开盘价。详见 [生成器说明](front/README.md)。
 
 ## 技术栈
 
-- 数据源: 腾讯财经K线API + akshare 财报数据
+- 行情和存储包括腾讯日线、东财板块、新浪分钟、AKShare、SQLite 和压缩静态分片
 - 分析: pandas, numpy
 - 异步: aiohttp（并发获取股票数据）
 - 通知: SMTP 邮件（QQ邮箱）

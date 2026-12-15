@@ -1,40 +1,15 @@
-# front/ —— 量化策略前端静态站点生成器
+# 静态站生成器
 
-把各策略的「选股结果」与「历史回测」生成为可直接部署的静态站点（Cloudflare Pages）。
-
-## 结构
-
-```
-front/
-  build_site.py          # CLI 入口
-  charts.py              # 日K线 / 1分钟分时图渲染
-  strategies/
-    base.py              # 通用生成器（选股=策略compute，回测读recall/test产物）
-    __init__.py          # GENERATORS 注册表（顺序=侧边栏顺序）
-    momentum_12_1.py ... # 每个策略一个生成器模块
-    offensive_intraday.py# 分钟数据选股 + 每日分时图（自定义）
-  templates/
-    index.html / app.js / style.css   # 复制到输出目录
-```
-
-## 用法
+分析仓维护模板，生成到相邻 LMStocker_front。在仓库根目录运行。完整流程见 [脚本手册](../docs/spec/scripts.md)。
 
 ```bash
-python -m front.build_site --strategies all --universe csi300 --out /tmp/site
-python -m front.build_site --strategies tiger_capture --universe a_share
+python -m front.build_site --offline --history-display 35 --out ../LMStocker_front
+python -m http.server 8197 --bind 127.0.0.1 --directory ../LMStocker_front
 ```
 
-## 数据来源
+- build_site.py 加载主板股票池、行情、市场宽度及截面排名，刷新所选策略，合并其余策略元信息，最后复制模板。
+- desk.py 构建八个主策略的选股、主题聚合、历史档案、变化和跟踪。study.py 单独导出冻结研究，并可复用同一日线指纹的已有行情分片。
+- strategies/ 注册页面顺序与 19 个参考策略的通用生成器。charts.py 负责行情与分时数据转换，market.py 汇总市场页。
+- templates/ 中 app.js 和 desk.js 处理路由、表格、图表及按需加载。ECharts 本地文件连同许可放在 vendor 目录。
 
-| 内容 | 来源 |
-|---|---|
-| 选股 | 各策略 compute()（深历史 cache/history_deep） |
-| 回测 | test/backtest_<name>_*.{csv,json} 或 <strategy>/recall_answer/<dir>/ |
-| K线/分时 | plot_candlestick，输出到 assets/ |
-
-## 新增一个策略页
-
-1. 在 `front/strategies/` 新建 `xxx.py`，继承 `BaseGenerator`，声明 `name/display/backtest_candidates`；
-2. 在 `front/strategies/__init__.py` 的 `GENERATOR_CLASSES` 里加入（顺序=侧边栏顺序）。
-
-多数策略无需写额外代码；只有需要特殊选股逻辑（如分钟级数据）时才覆盖 `compute_selection`。
+空目录首次构建需先导入研究分片或在完成新研究后执行 `python -m front.study <run>` 并更新研究配置。单独构建页面不会生成此前的回测和历史快照。调试用 `--limit` 请配合独立的 `--out`。见 [页面与数据契约](../docs/spec/frontend.md)。

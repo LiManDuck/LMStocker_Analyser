@@ -1,12 +1,12 @@
 # AGENT.md —— 本代码仓开发必读
 
-> 长期记忆（需求原文、每轮记录）在 \`ai-work/\`；设计细节在 \`docs/spec/\`。
-> 每次开发前先读本文件与当前需求文档（如 \`ai-work/开发需求-2026-12-14.md\`）。
+> 长期记忆（需求原文、每轮记录）在 `ai-work/`；设计细节在 `docs/spec/`。
+> 每次开发前先读本文件与当前需求文档（如 `ai-work/开发需求_astra_2026-12-15.md`）。
 
 ## 核心约束
 
 - 禁止「用 read 工具读图片」，本助手不做多模态。
-- 不要向已删除的 fork（\`JYSstock_analyzer\`）推送；只推当前 \`origin\`。
+- 不要向已删除的 fork（`JYSstock_analyzer`）推送；只推当前 `origin`。
 - 当前所有策略仅用沪深主板股票（六位 60xxxx / 00xxxx）。选股、截面排名、调参、回测、跟踪均遵守。数据采集、指数基准及单独标注的市场概览可以覆盖全市场。
 - 按功能分批提交。策略调整记录版本、样本期、比较基线、未达标结果与数据局限。需要账号或权限的补充数据源写入 docs/spec/data_sources.md。
 - GitHub 网络不稳定：推送要循环重试；失败不阻塞后续工作。
@@ -17,59 +17,73 @@
 
 | 主题 | 文档 |
 |---|---|
-| 架构与数据流 | \`docs/spec/architecture.md\` |
-| 数据来源与调用限制 | \`docs/spec/data_sources.md\` |
-| 前端展示规范 | \`docs/spec/frontend.md\` |
-| 策略说明与版本语义 | \`docs/spec/strategies.md\` |
-| 脚本与定时任务 | \`docs/spec/scripts.md\` |
-| 参考项目 | \`docs/ref_proj/README.md\` |
-| 后续开发任务/能力进化 | \`docs/todo/README.md\` |
-| 脚本分类（旧版索引） | \`docs/脚本索引.md\` |
-| 历史 AGENT 笔记（旧内容） | \`docs/spec/legacy_agent_notes.md\` |
+| 架构与数据流 | `docs/spec/architecture.md` |
+| 数据来源与调用限制 | `docs/spec/data_sources.md` |
+| 前端展示规范 | `docs/spec/frontend.md` |
+| 主板回测、失效样本、选版理由 | `docs/spec/factor_study.md` |
+| 策略说明与版本语义 | `docs/spec/strategies.md` |
+| 脚本与定时任务 | `docs/spec/scripts.md` |
+| 参考项目 | `docs/ref_proj/README.md` |
+| 后续开发任务/能力进化 | `docs/todo/README.md` |
+| 脚本分类（旧版索引） | `docs/脚本索引.md` |
+| 历史 AGENT 笔记（旧内容） | `docs/spec/legacy_agent_notes.md` |
+
+## 当前研究基线
+
+- 先看 `docs/spec/factor_study.md` 与 `config/research.json`。当前参与展示的八个主策略共有 52 个版本，另有 19 个参考策略。虎捕 R3 是已知案例的追加研究，未替换 v4。
+- 数据获取可保留全市场名录，新增策略入口统一调用 `get_strategy_stocks`。主板截面排名必须先过滤股票池。独立脚本、参考策略、强制重算和邮件输出同样适用。
+- 日更、历史研究、通用回测复用 `src/analysis/research_signals.py`。新规则需登记新版本并保留原参数和研究批次，不按未来走势回写旧信号。2026 年走势已经看过，后续不能当作从未使用的盲测期。
+- 当日信号、回放和早盘竞价要区分来源。空结果不补旧票。不用当日收盘信息反推开盘决策，题材映射不能早于其采集日生效。观察期起点、可用日期、样本覆盖和成交假设需在页面及报告说明。
+- 复盘侧重排名与后续路径。研究参照开盘、跟踪参照收盘。亏损样本、负超额和短历史必须如实展示。
 
 ## 常用命令
 
-\`\`\`bash
-# 一键日更（数据 + 重算 + 前端 + 可选部署 + QQ邮件）
-python run_daily_update.py --deploy --email
+```bash
+# 日更默认不部署、不发送。发布与邮件按需使用 --deploy / --email
+python run_daily_update.py
+
+# 已有快照重算报告，新增研究另取新 ID
+python run_factor_study.py --run main-r2-20261215 --report-only
+python -m front.build_site --offline --out ../LMStocker_front
 
 # 重算某策略、指定起始日期（可多个）
 python run_recompute.py --strategies tiger_capture,railroad_strategy \
   --start-dates 2026-12-01,2026-12-05 --force
 
 # 9:25 弱转强竞价
-python run_weak_auction.py --deploy
+python run_weak_auction.py --dry-run
 
 # 单策略重建（旧写法仍有效）
 python -m front.build_site --strategies tiger_capture --universe main_board \
   --out /Users/a1-6/code/LMStocker_front
-\`\`\`
+```
 
 ## 数据/前端要点（速记）
 
-- 日K缓存：\`cache/history_deep/\`（腾讯 fqkline，800 根/只）；缓存校验「最后一根K线落后>2天」→ 自动重取；日更 \`--force-history\` 全量重拉。
-- 历史选股：\`data/<策略>/history/<数据日>.json\`（不删除）；\`changes.json\` 近 N 日命中矩阵。
-- 前端 SPA：\`front/templates/{index.html,app.js,style.css}\`，ECharts CDN，内联 K 线。
-- 策略插件：\`src/analysis/strategies/registry.py\`；前端生成器：\`front/strategies/__init__.py\`。
-- 前端仓：\`/Users/a1-6/code/LMStocker_front\`，部署 \`npx wrangler deploy\`（worker \`tocker-front\`，URL \`https://tocker-front.limanduck.workers.dev\`）。
-- 本机定时：LaunchAgents（\`~/Library/LaunchAgents/com.lmstocker.weakauction.plist\` 9:25；\`com.lmstocker.daily.plist\` 16:00）。crontab 在本机写入会挂起，勿用。
+- 日K缓存：`cache/history_deep/`（腾讯 fqkline，800 根/只）；缓存校验「最后一根K线落后>2天」→ 自动重取；日更 `--force-history` 全量重拉。
+- 历史选股：`data/<策略>/history/<数据日>.json`（不删除）；`changes.json` 近 N 日命中矩阵。
+- 前端 SPA 位于 `front/templates/{index.html,app.js,desk.js,style.css}`，ECharts 在 vendor。前端修改先改模板再构建相邻仓，勿只改生成文件。
+- `cache/observations.sqlite3` 保存分钟、板块、首笔量。研究快照在 `cache/studies/`，静态分片在前端 `data/studies/`。日更不会自动重跑研究。
+- 策略插件：`src/analysis/strategies/registry.py`；前端生成器：`front/strategies/__init__.py`。
+- 前端仓：`/Users/a1-6/code/LMStocker_front`，部署 `npx wrangler deploy`（worker `tocker-front`，URL `https://tocker-front.limanduck.workers.dev`）。
+- 本机定时：LaunchAgents（`~/Library/LaunchAgents/com.lmstocker.weakauction.plist` 9:25；`com.lmstocker.daily.plist` 16:00）。crontab 在本机写入会挂起，勿用。
 
 ## 数据源坑（速记）
 
 - 东财 push2 会临时限流（5 分钟~更久）：先重试/回退，别在失败时密集重试。
-- 同花顺 \`stock_fund_flow_concept_ths\` 支持 即时/3日排行/5日排行/10日排行/20日排行。
+- 同花顺 `stock_fund_flow_concept_ths` 支持 即时/3日排行/5日排行/10日排行/20日排行。
 - 深交所名录 SSL 易断：重试 4 次 + 合并旧数据（绝不能覆盖成残缺列表）。
-- 1 分钟数据只给 offensive_intraday 用，下载极慢（~50s/只），**不纳入日更**。
-- \`.env\` 未配置 QQ SMTP 时日报会跳过发送，需设置 \`EMAIL_ADDRESS\` / \`EMAIL_PASSWORD\` / \`TO_EMAIL\`（模板见 \`.env.example\`）。
-- 弱转强竞价已改走腾讯 \`qt.gtimg.cn\`（实时行情）+ \`day/query\`（09:30 竞价量），不再依赖东财盘前快照（易限流）。
+- 分时默认不纳入日更。按需运行 `sync_observations.py bars`、`boards`、`auction`。详见运行手册。
+- `.env` 未配置 QQ SMTP 时日报会跳过发送，需设置 `EMAIL_ADDRESS` / `EMAIL_PASSWORD` / `TO_EMAIL`（模板见 `.env.example`）。
+- 弱转强竞价已改走腾讯 `qt.gtimg.cn`（实时行情）+ `day/query`（09:30 首笔量代理，不等于已验证的 09:25 竞价量），不再依赖东财盘前快照（易限流）。
 
 ## 开发流程
 
-1. 读 \`ai-work/\` 最新需求；拆子需求并记录 todo。
+1. 读 `ai-work/` 最新需求；拆子需求并记录 todo。
 2. 先改数据层（数据源/缓存/增量），再改生成器/前端，最后脚本与文档。
-3. 每次改完跑：\`python -c "import ast..."\` + 小样本 \`front.build_site --limit\` + \`node --check front/templates/app.js\`。
-4. 更新 \`docs/spec/*\`（实现妥协、限制、用法），写 \`ai-work/开发记录_<date>.md\`。
-5. commit + 重试 push 到 \`origin\`。
+3. 每次改完跑：`python -c "import ast..."` + 小样本 `python -m front.build_site --offline --limit 28 --out 临时目录` + 分别对 app.js 与 desk.js 执行 `node --check`。不要覆盖完整数据。
+4. 更新 `docs/spec/*`（实现妥协、限制、用法），写 `ai-work/开发记录_<date>.md`。
+5. commit + 重试 push 到 `origin`。
 
 ## Review 记录
 
