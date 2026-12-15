@@ -22,6 +22,8 @@ EXPERIMENTS = {
     'P1':'保留候选，按形态、波动与涨幅重排',
     'P2':'P1 限制过高波动与短期加速',
     'P3':'P1 加指数趋势确认和缩量偏好',
+    'P4':'保留候选，原分六成与 P1 四成混合',
+    'P5':'P4 排除放大振幅的弱收盘，加入下行波动',
 }
 
 
@@ -82,6 +84,20 @@ def rerank(key,tag,signal,h,benchmark):
             return None
         vol = v['vol_ratio'] if breakout else ratio
         score = .8*score+20*unit(1-abs(vol-(1.5 if breakout else .8))/2)
+    if tag in ('P4','P5'):
+        raw = signal.score
+        if key=='tiger_capture':
+            raw = 100*unit((raw-9)/2)
+        if key=='tiger_strategy':
+            raw = 100*unit(raw/3)
+        score = 60*unit(raw/100)+.4*score
+        if tag=='P5':
+            span = h.highs[i]-h.lows[i]
+            ranges = (h.highs[i-20:i]-h.lows[i-20:i])/h.closes[i-20:i]
+            if span>0 and span/c[-1]>1.5*np.median(ranges) and (c[-1]-h.lows[i])/span<.25:
+                return None
+            downside = np.sqrt(np.mean(np.minimum(c[1:]/c[:-1]-1,0)**2))
+            score = .7*score+30*unit(1-downside/.035)
     fields = dict(v, 原始分=signal.score, 形态分=round(quality*35,3),
                   波动率=round(sigma,3), 五日涨幅=round(r5,3), 二十日涨幅=round(r20,3))
     return replace(signal,score=round(score,4),values=fields)
