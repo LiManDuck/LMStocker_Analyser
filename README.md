@@ -2,7 +2,7 @@
 
 本仓研究沪深主板股票在出现量价信号后的走势。所有策略的选股、排名、历史回测和后续跟踪仅覆盖沪市 60xxxx、深市 00xxxx 的主板股票。行情采集可覆盖其他市场，沪深 300 作为默认基准。
 
-当前研究涵盖八个主策略、52 个版本，另有 19 个参考策略。先看 [研究报告与失效案例](docs/spec/factor_study.md)、[数据来源与可选权限](docs/spec/data_sources.md)、[运行手册](docs/spec/scripts.md) 和 [前端复盘方法](docs/spec/frontend.md)。本轮已经查看过 2026 年走势，复查结果仅代表历史观察。
+[策略总表](docs/strategies/README.md) 收录 37 项说明和 135 份逐版报告。八项主策略共 92 版，19 项移植和 5 项 Astra 在正式站按来源折叠。日更默认跳过分时与参考。先看 [文档导航](docs/README.md)、[前排与分档复核](docs/research/rank-p5-20261216/README.md)、[研究报告与失效案例](docs/spec/factor_study.md)、[数据来源与可选权限](docs/spec/data_sources.md)、[运行手册](docs/spec/scripts.md) 和 [前端复盘方法](docs/spec/frontend.md)。本轮已经查看过 2026 年走势，复查结果仅代表历史观察。
 
 ## 策略总览
 
@@ -198,8 +198,8 @@ python run_offensive_experiment.py --universe main_board --price-max 50
 <https://tocker-front.limanduck.workers.dev>
 
 ```bash
-# 全部策略 → 生成到前端仓
-python -m front.build_site --strategies all --universe main_board --out /Users/a1-6/code/LMStocker_front
+# 主策略生成到前端仓，含移植参考的人工全量刷新需显式选 all
+python -m front.build_site --strategies daily --universe main_board --out /Users/a1-6/code/LMStocker_front
 
 # 只刷新单个策略（其余策略数据保留）
 python -m front.build_site --strategies tiger_capture --universe main_board
@@ -260,7 +260,7 @@ python -m front.build_site --strategies tiger_capture --universe main_board
 ├── front/                     # 静态站点生成器（数据 + app.js/style.css 模板）
 ├── cache/                     # JSON 缓存（history_deep / market / snapshot）
 ├── reports/                   # 生成的分析报告
-├── docs/                      # 开发文档（spec/ref_proj/todo）
+├── docs/                      # 开发文档（strategies/research/spec/ref_proj/todo）
 └── plot_daily_curve.py        # 回测净值曲线可视化
 ~~~
 

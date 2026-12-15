@@ -4,10 +4,10 @@
 
 ## 边界
 
-- 采集侧可用 `config.stock_universe.get_universe_stocks` 取全市场。研究、选股、回测入口用 `get_strategy_stocks` 或 `is_main_board_code`，策略池取 60、00 开头的沪深主板股票。指数只作基准。
+- 采集侧可用 `config.stock_universe.get_universe_stocks` 取全市场。研究、选股、回测入口用 `get_strategy_stocks` 或 `is_main_board_code`，策略池取 60、00 开头的沪深主板股票。指数只作基准与市场状态。
 - `src/data/history_fetcher.py` 负责日线缓存，`benchmark_series` 统一基准日期与收盘价。停牌缺测不能通过数组尾部对齐。补充数据由 `src/data/observations.py` 以 SQLite 存储，详见 [来源](data_sources.md)。
 - `src/analysis/strategies/registry.py` 注册策略。`research_signals.py` 组合检测函数、版本配置、去重、过滤与排序，日更和研究都调用 `events`。主策略切换看 `config/research.json`。直接调用某个原始检测函数会绕过版本排序。
-- `front/strategies/__init__.py` 决定页面清单与排序。19 个参考策略使用通用生成器，8 个主策略的选股和跟踪由 `front/desk.py` 生成。行情宽度、板块和涨停晋级由 `front/market.py` 生成。
+- `front/strategies/__init__.py` 决定页面清单与排序。19 个移植参考策略按需使用通用生成器。另有 5 项 Astra 截面研究只挂接冻结结果，8 个主策略的选股和跟踪由 `front/desk.py` 生成。行情宽度、板块和涨停晋级由 `front/market.py` 生成。
 
 ## 一次研究
 

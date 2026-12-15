@@ -2,6 +2,21 @@
 
 主题外 120 条去重结果，保留噪声便于复核。下面是阅读分流，重点结论见[精读](readings.md)。按 README 关键词自动提取线索，词频不代表实现能力。
 
+## 取舍与可复核的问题
+
+以下按项目说明抽取待验证思路，仅对[重点项目](readings.md)做实现级判断。外部结果不并入本仓样本。先用现有研究回答可回答的部分，把缺数据的部分列为独立实验。
+
+| 方向 | 来源与可用线索 | 在本仓怎么检验 |
+|---|---|---|
+| 首板候选与触发 | [limit-up-sniper](https://github.com/guoyaohua/limit-up-sniper) 分开候选股性和实时确认，[QuantLimit](https://github.com/123quant/QMT-QuantLimit) 还讨论情绪资料，[daban](https://github.com/freevolunteer/daban) 需自行定义候选 | [题材 A1–A4](../../strategies/astra/astra_theme/README.md)只回答日终共振。以后按当时已知的封板次数、首封时间比较同日榜首，缺失时保留原信号，不能把收盘封住当作盘中可买 |
+| 短线叙事与复盘 | [gator-method](https://github.com/201901060324/gator-method) 从复盘材料整理经验，[market-daily-review](https://github.com/quantskills/skill-market-daily-review) 分列宽度与热点 | 复盘文字需保存首次发表时间。先冻结昨板名单，次日按开盘溢价、收盘溢价分解。若只有当日复盘文字，最早从下一日观察，避免倒推题材 |
+| 右侧形态 | [碗口反弹](https://github.com/Dzy-HW-XD/a-share-quant-selector)、[CZSC](https://github.com/zengbin93/czsc) 的多周期形态 | 与[火车轨 P2](../../strategies/core/railroad_strategy/README.md)比较低点抬升。拐点用三根线确认时，把第三根收盘日记为识别日，对照不加确认的同日原始排名 |
+| 因子与分数 | [yueshu0317](https://github.com/yueshu0317/a-share-quant-research) 分解趋势、动量、风险与流动性，[zer0factor](https://github.com/zer0quant/zer0factor) 分离预处理与评价，[alphasift](https://github.com/ZhuLinsen/alphasift) 逐期追踪 | [P1–P5](../../research/rank-p5-20261216/README.md)已测试波动限制、混合打分和下行风险。后续冻结 P2，按原榜首及前三分别留存各档样本，保留未到期和缺报价数 |
+| 指标校验 | [MyTT](https://github.com/mpquant/MyTT)、[QuantsPlaybook](https://github.com/hugo2046/QuantsPlaybook)、[Dao Quant](https://github.com/laozdao/dao-quant-research) | 优先核对均量是否含当日、回归窗口有无未来信息、停牌处理和标准化预热。[指数对照](../../research/astra-20261216/index_common.json)已统一预热。复现时先比逐日信号再比收益 |
+| 行情一致性 | [hqdata](https://github.com/HonestQuantTech/hqdata)、[adata](https://github.com/1nchaos/adata)、[AKShare](https://github.com/akfamily/akshare)、[zer0share](https://github.com/zer0quant/zer0share) | 复权和成交量只在逐日交集校对。优先从双虎状态差异名单抽取原价和因子。接口切换不改旧缓存，记录原始来源与单位 |
+| 事件与高频 | [a-stock-data](https://github.com/simonlin1212/a-stock-data)、[stock-scanner](https://github.com/DR-lin-eng/stock-scanner)、[a_stock_level2_data](https://github.com/zzhahn/a_stock_level2_data) | 补公告时间与盘口资料前先确认历史可见性、授权、成本和限频。逐笔成交、竞价成交、首分钟成交量分开。不能按标题相似合并。见[可选数据](../../spec/data_sources.md) |
+| 回测工具边界 | [CTBZStock](https://github.com/thisiszhou/CTBZStock)、[RQAlpha](https://github.com/ricequant/rqalpha)、[QuantStats](https://github.com/ranaroussi/quantstats) | 取离线数据版本、交易日历和回撤检查思路。本站统计重叠的单股信号，直接当作组合净值使用会重复计算同日收益，不接入执行模块 |
+
 ## 行情、事件与源校验
 
 | 仓库 | 阅读线索 |

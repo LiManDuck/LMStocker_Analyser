@@ -1,6 +1,6 @@
 # 主板策略与版本
 
-现行版本由 [research.json](../../config/research.json) 指定。主批次为 `main-r2-20261215`，虎捕追加批次为 `tiger-r3-20261215`，后者复用前者的日线分片。跨版本比较应按名称、研究编号和样本段一起查。旧版同名标签可能采用不同的入场、卖点和股票池。详见 [研究报告](factor_study.md)、[参数展开](../research/main-r2-20261215/parameters.json) 和 [版本定义](../../src/analysis/research_signals.py)。
+现行版本由 [research.json](../../config/research.json) 指定。新主批次为 `rank-p5-20261216`，各策略前排、分档与变更理由见[策略总表](../strategies/README.md)。以下保留首轮记录。原主批次为 `main-r2-20261215`，虎捕追加批次为 `tiger-r3-20261215`，后者复用前者的日线分片。跨版本比较应按名称、研究编号和样本段一起查。旧版同名标签可能采用不同的入场、卖点和股票池。详见 [研究报告](factor_study.md)、[参数展开](../research/main-r2-20261215/parameters.json) 和 [版本定义](../../src/analysis/research_signals.py)。
 
 | 主策略 | 研究基线 → 日更 | 变化与保留条件 |
 |---|---|---|
