@@ -1,14 +1,14 @@
 {
   "strategy": "ref_ma_volume",
-  "total_signals": 545,
-  "valid_signals": 530,
-  "win_count": 224,
-  "loss_count": 306,
-  "win_rate": 0.4226,
-  "avg_return_pct": -0.74,
-  "median_return_pct": -0.8,
-  "max_return_pct": 43.58,
-  "min_return_pct": -22.31,
-  "sharpe": -0.119,
-  "trade_count": 545
+  "total_signals": 21377,
+  "valid_signals": 21089,
+  "win_count": 9498,
+  "loss_count": 11591,
+  "win_rate": 0.4504,
+  "avg_return_pct": 0.34,
+  "median_return_pct": -0.65,
+  "max_return_pct": 71.02,
+  "min_return_pct": -41.19,
+  "sharpe": 0.037,
+  "trade_count": 21377
 }

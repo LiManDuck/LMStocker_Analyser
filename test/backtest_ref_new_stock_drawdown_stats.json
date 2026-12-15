@@ -1,14 +1,14 @@
 {
   "strategy": "ref_new_stock_drawdown",
-  "total_signals": 0,
-  "valid_signals": 0,
-  "win_count": 0,
-  "loss_count": 0,
-  "win_rate": 0.0,
-  "avg_return_pct": 0.0,
-  "median_return_pct": 0.0,
-  "max_return_pct": 0.0,
-  "min_return_pct": 0.0,
-  "sharpe": 0.0,
-  "trade_count": 0
+  "total_signals": 6691,
+  "valid_signals": 6666,
+  "win_count": 4300,
+  "loss_count": 2366,
+  "win_rate": 0.6451,
+  "avg_return_pct": 6.63,
+  "median_return_pct": 3.56,
+  "max_return_pct": 63.56,
+  "min_return_pct": -41.04,
+  "sharpe": 0.48,
+  "trade_count": 6691
 }

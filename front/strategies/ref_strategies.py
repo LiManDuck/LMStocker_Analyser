@@ -16,6 +16,11 @@ def _make_ref_generator(name: str, display: str, ma_periods: tuple = None) -> Ty
         strategy_name = name
         backtest_candidates = ['test:' + name]
 
+        def build_selection(self, allow_fallback: bool = True) -> dict:
+            # 参考策略的「当日选股」严格基于最后一天数据（= 昨天的数据），
+            # 无信号时诚实显示「当日无信号」，不回退到历史回测的旧信号。
+            return super().build_selection(allow_fallback=False)
+
     RefGenerator.__name__ = 'Ref' + ''.join(p.capitalize() for p in name.split('_'))
     RefGenerator.name = name
     RefGenerator.display = display

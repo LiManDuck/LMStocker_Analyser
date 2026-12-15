@@ -1,14 +1,14 @@
 {
   "strategy": "ref_oversold_rebound",
-  "total_signals": 26,
-  "valid_signals": 26,
-  "win_count": 14,
-  "loss_count": 12,
-  "win_rate": 0.5385,
-  "avg_return_pct": 0.18,
-  "median_return_pct": 0.45,
-  "max_return_pct": 16.99,
-  "min_return_pct": -11.72,
-  "sharpe": 0.029,
-  "trade_count": 26
+  "total_signals": 707,
+  "valid_signals": 697,
+  "win_count": 369,
+  "loss_count": 328,
+  "win_rate": 0.5294,
+  "avg_return_pct": 1.99,
+  "median_return_pct": 0.58,
+  "max_return_pct": 61.72,
+  "min_return_pct": -25.88,
+  "sharpe": 0.183,
+  "trade_count": 707
 }

@@ -1,14 +1,14 @@
 {
   "strategy": "ref_multi_golden_cross",
-  "total_signals": 159,
-  "valid_signals": 157,
-  "win_count": 62,
-  "loss_count": 95,
-  "win_rate": 0.3949,
-  "avg_return_pct": -0.93,
-  "median_return_pct": -1.03,
-  "max_return_pct": 19.43,
-  "min_return_pct": -19.98,
-  "sharpe": -0.165,
-  "trade_count": 159
+  "total_signals": 6449,
+  "valid_signals": 6425,
+  "win_count": 2786,
+  "loss_count": 3639,
+  "win_rate": 0.4336,
+  "avg_return_pct": -0.03,
+  "median_return_pct": -0.79,
+  "max_return_pct": 62.05,
+  "min_return_pct": -33.4,
+  "sharpe": -0.003,
+  "trade_count": 6449
 }

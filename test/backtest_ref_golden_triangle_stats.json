@@ -1,14 +1,14 @@
 {
   "strategy": "ref_golden_triangle",
-  "total_signals": 41,
-  "valid_signals": 39,
-  "win_count": 24,
-  "loss_count": 15,
-  "win_rate": 0.6154,
-  "avg_return_pct": 2.75,
-  "median_return_pct": 0.52,
-  "max_return_pct": 48.8,
-  "min_return_pct": -6.23,
-  "sharpe": 0.304,
-  "trade_count": 41
+  "total_signals": 2256,
+  "valid_signals": 2248,
+  "win_count": 888,
+  "loss_count": 1360,
+  "win_rate": 0.395,
+  "avg_return_pct": -0.36,
+  "median_return_pct": -1.53,
+  "max_return_pct": 62.0,
+  "min_return_pct": -38.89,
+  "sharpe": -0.034,
+  "trade_count": 2256
 }

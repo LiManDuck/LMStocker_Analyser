@@ -1,14 +1,14 @@
 {
   "strategy": "ref_resistance_breakout",
-  "total_signals": 43,
-  "valid_signals": 40,
-  "win_count": 14,
-  "loss_count": 26,
-  "win_rate": 0.35,
-  "avg_return_pct": -0.96,
-  "median_return_pct": -1.52,
-  "max_return_pct": 11.68,
-  "min_return_pct": -12.88,
-  "sharpe": -0.189,
-  "trade_count": 43
+  "total_signals": 1879,
+  "valid_signals": 1870,
+  "win_count": 732,
+  "loss_count": 1138,
+  "win_rate": 0.3914,
+  "avg_return_pct": 0.38,
+  "median_return_pct": -1.82,
+  "max_return_pct": 63.94,
+  "min_return_pct": -28.42,
+  "sharpe": 0.035,
+  "trade_count": 1879
 }

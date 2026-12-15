@@ -1,14 +1,14 @@
 {
   "strategy": "ref_rps_breakout",
-  "total_signals": 2394,
-  "valid_signals": 2278,
-  "win_count": 1089,
-  "loss_count": 1189,
-  "win_rate": 0.4781,
-  "avg_return_pct": 0.27,
-  "median_return_pct": -0.34,
-  "max_return_pct": 47.79,
-  "min_return_pct": -29.46,
-  "sharpe": 0.03,
-  "trade_count": 2394
+  "total_signals": 82722,
+  "valid_signals": 81771,
+  "win_count": 37078,
+  "loss_count": 44693,
+  "win_rate": 0.4534,
+  "avg_return_pct": 0.23,
+  "median_return_pct": -0.79,
+  "max_return_pct": 68.24,
+  "min_return_pct": -41.66,
+  "sharpe": 0.021,
+  "trade_count": 82722
 }

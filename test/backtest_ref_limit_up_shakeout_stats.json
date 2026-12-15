@@ -1,14 +1,14 @@
 {
   "strategy": "ref_limit_up_shakeout",
-  "total_signals": 9,
-  "valid_signals": 9,
-  "win_count": 3,
-  "loss_count": 6,
-  "win_rate": 0.3333,
-  "avg_return_pct": -2.64,
-  "median_return_pct": -4.56,
-  "max_return_pct": 12.23,
-  "min_return_pct": -14.31,
-  "sharpe": -0.282,
-  "trade_count": 9
+  "total_signals": 1385,
+  "valid_signals": 1376,
+  "win_count": 493,
+  "loss_count": 883,
+  "win_rate": 0.3583,
+  "avg_return_pct": -1.74,
+  "median_return_pct": -2.89,
+  "max_return_pct": 61.36,
+  "min_return_pct": -38.16,
+  "sharpe": -0.147,
+  "trade_count": 1385
 }

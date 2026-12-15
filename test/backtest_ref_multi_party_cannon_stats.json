@@ -1,14 +1,14 @@
 {
   "strategy": "ref_multi_party_cannon",
-  "total_signals": 54,
-  "valid_signals": 53,
-  "win_count": 17,
-  "loss_count": 36,
-  "win_rate": 0.3208,
-  "avg_return_pct": -2.32,
-  "median_return_pct": -2.65,
-  "max_return_pct": 16.85,
-  "min_return_pct": -16.56,
-  "sharpe": -0.32,
-  "trade_count": 54
+  "total_signals": 1274,
+  "valid_signals": 1266,
+  "win_count": 492,
+  "loss_count": 774,
+  "win_rate": 0.3886,
+  "avg_return_pct": -0.53,
+  "median_return_pct": -1.76,
+  "max_return_pct": 61.3,
+  "min_return_pct": -30.21,
+  "sharpe": -0.059,
+  "trade_count": 1274
 }

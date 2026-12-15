@@ -1,14 +1,14 @@
 {
   "strategy": "ref_immortal_guidance",
-  "total_signals": 21,
-  "valid_signals": 20,
-  "win_count": 7,
-  "loss_count": 13,
-  "win_rate": 0.35,
-  "avg_return_pct": -2.46,
-  "median_return_pct": -2.9,
-  "max_return_pct": 15.06,
-  "min_return_pct": -22.01,
-  "sharpe": -0.26,
-  "trade_count": 21
+  "total_signals": 1732,
+  "valid_signals": 1726,
+  "win_count": 622,
+  "loss_count": 1104,
+  "win_rate": 0.3604,
+  "avg_return_pct": -1.67,
+  "median_return_pct": -3.9,
+  "max_return_pct": 61.33,
+  "min_return_pct": -32.23,
+  "sharpe": -0.117,
+  "trade_count": 1732
 }
