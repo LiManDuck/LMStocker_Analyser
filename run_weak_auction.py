@@ -2,16 +2,18 @@
 # -*- coding: utf-8 -*-
 """弱转强(竞价) 实时选股 —— 9:25 集合竞价结束后执行。
 
-数据依赖（本策略专用）：
-  1) 日K历史（腾讯 fqkline 缓存 cache/history_deep/）——用于「前期涨停次数」「昨日绿线」；
-  2) 9:25 实时快照（东财 stock_zh_a_spot_em）——「今开」「昨收」「量比」。
+数据依赖（本策略专用，全部走腾讯，避开东财盘前 push2 限流）：
+  1) 日K历史（腾讯 fqkline 缓存 cache/history_deep/）——「前期涨停次数」「昨日绿线」；
+  2) 9:25 实时行情（腾讯 qt.gtimg.cn 批量接口）——「今开」「昨收」（开盘/昨收即 9:25 竞价结果价）；
+  3) 竞价量（腾讯 day/query 的 09:30 那一根 = 集合竞价成交量）——「量比 = 今日竞价量 / 前 N 日竞价均量」。
 
 用法：
-  python run_weak_auction.py               # 选股并刷新前端数据
-  python run_weak_auction.py --deploy      # 另外部署到 Cloudflare
+  python run_weak_auction.py               # 选股并写前端 data（不部署）
+  python run_weak_auction.py --deploy      # 写数据后另外部署到 Cloudflare
   python run_weak_auction.py --dry-run     # 只打印，不写文件
 
-说明：日K无 9:25 竞价明细，实盘「爆量」用东财实时快照的 量比 近似（回测用全天量代理，两者口径不同，见 docs/spec）。
+耗时（本机实测 ≈ 20s）：主力是日K缓存加载 ~4s + 腾讯批量行情 ~8s + 竞价量并发 ~5s，9:25 启动可在 9:30 前完成。
+说明：实盘「爆量」用「当日 09:30 竞价量 / 前 N 日竞价均量」；回测无竞价量字段，用全天量做近似代理（口径不同，见 docs/spec）。
 """
 import os
 import sys
@@ -43,19 +45,147 @@ def setup_logging():
                         handlers=[logging.StreamHandler(sys.stdout)])
 
 
-def _spot_snapshot():
-    """9:25 全市场快照：调用一次东财 stock_zh_a_spot_em（有频率限制，失败重试 3 次）。"""
-    import akshare as ak
-    import time
-    for i in range(3):
+import re
+from concurrent.futures import ThreadPoolExecutor
+
+
+def _http_get(url, timeout=8.0):
+    """带硬超时的 GET（用 daemon 线程，避免 requests/DNS 在盘前卡住错过 9:30）。"""
+    import threading
+    import requests
+    box = {}
+
+    def _run():
         try:
-            df = ak.stock_zh_a_spot_em()
-            if df is not None and not df.empty:
-                return df
+            box['r'] = requests.get(url, headers={
+                'User-Agent': 'Mozilla/5.0', 'Referer': 'https://gu.qq.com/'
+            }, timeout=float(timeout))
         except Exception as e:
-            log.warning('快照第 %d 次失败: %s', i + 1, str(e)[:120])
-            time.sleep(5)
-    return None
+            box['e'] = e
+
+    t = threading.Thread(target=_run, daemon=True)
+    t.start()
+    t.join(float(timeout) + 2.0)
+    if t.is_alive():
+        log.warning('请求超时 %.0fs: %s', timeout + 2.0, url[:80])
+        return None
+    return box.get('r')
+
+
+def _tencent_quotes(codes):
+    """腾讯批量实时行情：返回 {code: {...}}。字段：现价/昨收/今开/成交量(手)/时间。"""
+    import requests
+    out = {}
+    if not codes:
+        return out
+    syms = [(('sh' if c.startswith('6') else 'sz') + c) for c in codes]
+    headers = {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://gu.qq.com/'}
+    for i in range(0, len(syms), 60):
+        batch = syms[i:i + 60]
+        url = 'https://qt.gtimg.cn/q=' + ','.join(batch)
+        r = _http_get(url, timeout=8)
+        if r is None:
+            log.warning('腾讯批次行情失败/超时: %s', ','.join(batch[:3]) + '...')
+            continue
+        text = r.content.decode('gbk', errors='replace')
+        for m in re.finditer(r'v_(\w+)="([^"]*)"', text):
+            parts = m.group(2).split('~')
+            if len(parts) < 31:
+                continue
+            code = m.group(1)[2:]
+            def f(idx):
+                try:
+                    v = parts[idx]
+                    return None if v in ('', None) else float(v)
+                except Exception:
+                    return None
+            out[code] = {
+                'name': parts[1], 'price': f(3), 'prev_close': f(4), 'open': f(5),
+                'volume': f(6), 'time': parts[30],
+            }
+    return out
+
+
+def _auction_volumes(code, today_yyyymmdd):
+    """腾讯 day/query：返回 {'today': 今日 09:30 竞价量, 'prev': [(日期, 09:30 竞价量), ...]}。
+
+    腾讯 day/query 固定返回最近 5 个交易日（今天 + 前 4 日）；09:30 那一根就是集合竞价成交量（手）。
+    """
+    import requests
+    sym = ('sh' if code.startswith('6') else 'sz') + code
+    url = 'https://web.ifzq.gtimg.cn/appstock/app/day/query?code=' + sym
+    out = {'today': None, 'prev': []}
+    try:
+        r = _http_get(url, timeout=8)
+        if r is None:
+            return out
+        j = r.json()
+        days = (((j.get('data') or {}).get(sym) or {}).get('data') or [])
+    except Exception:
+        return out
+    for d in days:
+        ds = str(d.get('date') or '')
+        rows = d.get('data') or []
+        first = None
+        for line in rows:
+            sp = str(line).split()
+            if len(sp) >= 3 and sp[0] == '0930':
+                first = sp
+                break
+        if first is None:
+            continue
+        try:
+            vol = float(first[2])
+        except Exception:
+            continue
+        if ds == str(today_yyyymmdd):
+            out['today'] = vol
+        else:
+            out['prev'].append((ds, vol))
+    out['prev'].sort(key=lambda x: x[0])
+    return out
+
+
+def _auction_ratio_map(candidates, cfg):
+    """对 candidates [(code, quote, ...)] 并发取历史竞价量，返回 {code: vr}。"""
+    def one(code):
+        return code, _auction_volumes(code, _today_bj())
+    res = {}
+    if not candidates:
+        return res
+    workers = min(16, max(1, len(candidates)))
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for code, vols in ex.map(one, [c for c in candidates]):
+            res[code] = vols
+    return res
+
+
+
+def _npx_cmd():
+    """返回可用的 npx 绝对路径（LaunchAgent 的 PATH 很窄，需显式解析）。"""
+    import shutil
+    for cand in ('npx',):
+        if shutil.which(cand):
+            return 'npx'
+    import os
+    nvm = os.path.expanduser('~/.nvm/versions/node')
+    if os.path.isdir(nvm):
+        try:
+            vers = sorted(os.listdir(nvm), reverse=True)
+        except Exception:
+            vers = []
+        for v in vers:
+            p = os.path.join(nvm, v, 'bin', 'npx')
+            if os.path.isfile(p):
+                return p
+    for p in ('/opt/homebrew/bin/npx', '/usr/local/bin/npx'):
+        if os.path.isfile(p):
+            return p
+    return 'npx'
+
+def _today_bj():
+    from datetime import datetime as _dt, timedelta, timezone
+    return (_dt.now(timezone.utc) + timedelta(hours=8)).strftime('%Y%m%d')
 
 
 def main():
@@ -73,7 +203,6 @@ def main():
     from src.analysis.strategies.weak_to_strong.config import WeakToStrongConfig
     from src.analysis.strategies.weak_to_strong.signal import (
         _limit_up_flags, _count_limit_up, limit_up_pct_for_code)
-    from src.analysis.strategies.weak_to_strong.strategy import WeakToStrongStrategy
 
     cfg = WeakToStrongConfig()
     recs = load_universe(args.universe)
@@ -107,49 +236,51 @@ def main():
         log.info('无候选')
         return 0
 
-    # 2) 9:25 实时快照
-    df = _spot_snapshot()
-    if df is None:
-        log.error('实时快照获取失败（东财限流？）；本次不写前端')
+    # 2) 9:25 实时行情（腾讯批量接口，避免东财盘前快照限流）
+    quotes = _tencent_quotes([c for c, _, _ in pre])
+    if not quotes:
+        log.error('腾讯实时行情获取失败；本次不写前端')
         return 1
-    spot = {}
-    for _, r in df.iterrows():
-        code = str(r.get('代码', '')).zfill(6)
-        if not code:
-            continue
-        def g(k):
-            try:
-                v = r.get(k)
-                return None if v is None or v == '' else float(v)
-            except Exception:
-                return None
-        spot[code] = {'name': str(r.get('名称', '')), 'price': g('最新价'),
-                      'open': g('今开'), 'prev_close': g('昨收'),
-                      'vol_ratio': g('量比'), 'volume': g('成交量')}
-
-    picks = []
+    pending = []
     for c, c5, c10 in pre:
-        s = spot.get(c)
-        if not s or s['open'] is None or not s['prev_close']:
+        q = quotes.get(c)
+        if not q or q['open'] is None or not q['prev_close']:
             continue
-        open_up = (s['open'] / s['prev_close'] - 1.0) * 100.0
+        open_up = (q['open'] / q['prev_close'] - 1.0) * 100.0
         if open_up < cfg.open_up_pct:
             continue
         if cfg.exclude_yiziban and open_up >= limit_up_pct_for_code(c):
             continue
-        vr = s.get('vol_ratio')
-        if vr is None:
+        pending.append((c, c5, c10, q, open_up))
+    log.info('高开候选: %d 只，取历史竞价量 ...', len(pending))
+
+    # 2b) 竞价量比 = 今日 09:30 竞价量 / 前 N 日 09:30 竞价均量（腾讯 day/query）
+    av_map = _auction_ratio_map([p[0] for p in pending], cfg)
+    picks = []
+    for c, c5, c10, q, open_up in pending:
+        info = av_map.get(c) or {}
+        prev_vols = [v for _, v in (info.get('prev') or []) if v and v > 0][-int(cfg.vol_avg_days):]
+        # 优先用 day/query 的今日 09:30 竞价量；9:25 当时该行未生成时用实时行情成交量
+        today_vol = info.get('today') or q.get('volume')
+        if today_vol is None or today_vol <= 0 or len(prev_vols) < 2:
             continue
+        avg_vol = sum(prev_vols) / len(prev_vols)
+        if avg_vol <= 0:
+            continue
+        vr = today_vol / avg_vol
         if vr < cfg.vol_ratio:
             continue
         picks.append({
-            'code': c, 'name': s['name'] or code2name.get(c, ''),
-            'open': s['open'], 'prev_close': s['prev_close'],
+            'code': c, 'name': q['name'] or code2name.get(c, ''),
+            'open': q['open'], 'prev_close': q['prev_close'],
             'open_up_pct': round(open_up, 2), 'vol_ratio': round(vr, 2),
-            'c5': c5, 'c10': c10, 'price': s.get('price') or s['open'],
+            'auction_volume': round(today_vol, 2), 'prev_auction_avg': round(avg_vol, 2),
+            'prev_auction_days': len(prev_vols),
+            'c5': c5, 'c10': c10, 'price': q.get('price') or q['open'],
         })
     picks.sort(key=lambda x: (-x['c10'], -x['open_up_pct']))
-    log.info('竞价信号 %d 只', len(picks))
+    log.info('竞价信号 %d 只（竞价量比≥%.1f，前N日竞价均量样本 %s）', len(picks), cfg.vol_ratio,
+             ','.join(str(p['prev_auction_days']) for p in picks[:5]))
 
     today = datetime.now().strftime('%Y-%m-%d')
     # 3) 构造 selection payload
@@ -174,6 +305,9 @@ def main():
             'values': {
                 'limit_up_5d': float(p['c5']), 'limit_up_10d': float(p['c10']),
                 'open_up_pct': p['open_up_pct'], 'vol_ratio': p['vol_ratio'],
+                'auction_volume': p.get('auction_volume'),
+                'prev_auction_avg': p.get('prev_auction_avg'),
+                'prev_auction_days': p.get('prev_auction_days'),
                 'y_close': float(p['prev_close']),
             },
             'kline': kp, 'intraday': [],
@@ -192,7 +326,7 @@ def main():
         'strategy': 'weak_to_strong', 'display': '弱转强(竞价)',
         'scan_date': today, 'count': len(stocks), 'stocks': stocks,
         'kind': 'selection', 'benchmark': bench,
-        'note': '9:25 集合竞价实时选股（量比来自东财实时快照；回测口径为当日全天量近似）',
+        'note': '9:25 集合竞价实时选股（竞价量比=今日竞价量/前N日竞价均量，腾讯行情；回测为全天量近似）',
         'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
     }
     if args.dry_run:
@@ -242,7 +376,7 @@ def main():
 
     if args.deploy:
         import subprocess
-        r = subprocess.run(['npx', 'wrangler', 'deploy'], cwd=args.out,
+        r = subprocess.run([_npx_cmd(), 'wrangler', 'deploy'], cwd=args.out,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         log.info('部署: %s', (r.stdout or '').strip().splitlines()[-1] if r.stdout else '')
     return 0

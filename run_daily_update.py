@@ -130,11 +130,34 @@ def _send_email(dry_run: bool = False):
         return False
 
 
+
+def _npx_cmd():
+    """返回可用的 npx 绝对路径（LaunchAgent 的 PATH 很窄，需显式解析）。"""
+    import shutil
+    for cand in ('npx',):
+        if shutil.which(cand):
+            return 'npx'
+    import os
+    nvm = os.path.expanduser('~/.nvm/versions/node')
+    if os.path.isdir(nvm):
+        try:
+            vers = sorted(os.listdir(nvm), reverse=True)
+        except Exception:
+            vers = []
+        for v in vers:
+            p = os.path.join(nvm, v, 'bin', 'npx')
+            if os.path.isfile(p):
+                return p
+    for p in ('/opt/homebrew/bin/npx', '/usr/local/bin/npx'):
+        if os.path.isfile(p):
+            return p
+    return 'npx'
+
 def _deploy():
     log.info('▶ 部署前端(npx wrangler deploy)')
     t = time.time()
     try:
-        p = subprocess.run(['npx', 'wrangler', 'deploy'], cwd=FRONT_DIR, timeout=600,
+        p = subprocess.run([_npx_cmd(), 'wrangler', 'deploy'], cwd=FRONT_DIR, timeout=600,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         out = (p.stdout or '').strip().splitlines()
         for line in out[-8:]:

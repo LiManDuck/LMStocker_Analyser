@@ -49,6 +49,11 @@ macOS 的 \`crontab\` 写入 /var/at/tabs 需要更高权限（本机写入会�
 | \`com.lmstocker.weakauction\` | 工作日 09:25 | \`run_weak_auction.py --deploy\` |
 | \`com.lmstocker.daily\` | 工作日 16:00 | \`run_daily_update.py --deploy --email\` |
 
+> 9:25 弱转强：脚本自身计算约 3s（日K缓存加载 ~2s + 腾讯批量行情 ~1s + 竞价量并发 ~1s），9:25 启动可在 9:30 前写完数据。
+> plist 已显式设置 \`EnvironmentVariables.PATH/HOME\`，保证 LaunchAgent 下能找到 \`npx\`；脚本用 \`_npx_cmd()\` 兜底解析 nvm/node。
+> **「刷新线上页面」取决于 \`npx wrangler deploy\`**：需要 Cloudflare 登录有效（OAuth 或 \`CLOUDFLARE_API_TOKEN\`）。
+> 登录失效时 \`--deploy\` 静默失败，但本地 \`data/weak_to_strong/*.json\` 仍会正常写入（16:00 日更部署时一并上线）。
+
 安装 / 卸载：
 
 \`\`\`bash

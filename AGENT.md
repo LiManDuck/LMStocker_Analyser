@@ -59,7 +59,8 @@ python -m front.build_site --strategies tiger_capture --universe main_board \
 - 同花顺 \`stock_fund_flow_concept_ths\` 支持 即时/3日排行/5日排行/10日排行/20日排行。
 - 深交所名录 SSL 易断：重试 4 次 + 合并旧数据（绝不能覆盖成残缺列表）。
 - 1 分钟数据只给 offensive_intraday 用，下载极慢（~50s/只），**不纳入日更**。
-- \`.env\` 未配置 QQ SMTP 时日报会跳过发送，需设置 \`EMAIL_ADDRESS\` / \`EMAIL_PASSWORD\` / \`TO_EMAIL\`。
+- \`.env\` 未配置 QQ SMTP 时日报会跳过发送，需设置 \`EMAIL_ADDRESS\` / \`EMAIL_PASSWORD\` / \`TO_EMAIL\`（模板见 \`.env.example\`）。
+- 弱转强竞价已改走腾讯 \`qt.gtimg.cn\`（实时行情）+ \`day/query\`（09:30 竞价量），不再依赖东财盘前快照（易限流）。
 
 ## 开发流程
 
