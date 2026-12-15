@@ -43,6 +43,11 @@ def metrics(a):
 
 def render(k,title,summary,v,directory,calendar):
     tag = v['tag']
+    note = v['note']
+    if k=='weak_to_strong':
+        note = note.replace('当日量比','昨日量比')
+    if k.startswith('tiger'):
+        note = note.replace('当日量比','B/A 量比')
     run = summary['run']
     out = directory/'results'/run
     out.mkdir(exist_ok=True,parents=True)
@@ -59,7 +64,7 @@ def render(k,title,summary,v,directory,calendar):
     lines = [f'# {title} · {tag}', '', '[策略详情](../../README.md) · [统一口径](../../../../README.md) · '
              f'[批次原始摘要]({prefix}/summary.json)', '',
              f"批次 `{run}`，日线 {summary['start']} 至 {summary['end']}，行情 SHA256 `{summary['digest']}`。",
-             '', v['note'], '',
+             '', note, '',
              '入场为'+('信号日开盘，仅作参考' if k=='weak_to_strong' else '下个交易日开盘')+
              f"，往返扣 {summary['cost']} 个百分点。先排再判可观察性，缺失不补位。以下为入场后第 5 个交易日收盘结果，收益与胜率单位为 %。", '',
              '训练期原始分数的四个分界为 '+('、'.join(f'{x:.6g}' for x in v['cuts'])+'。等于边界归入较低档。' if v['cuts'] else '空，无法校准。'),
@@ -98,6 +103,8 @@ def build():
             with sqlite3.connect(f'file:{DATA}/{run}.sqlite3?mode=ro',uri=True) as db:
                 calendars[run] = json.loads(zlib.decompress(db.execute("SELECT body FROM prices WHERE code='index'").fetchone()[0]))[0]
         for v in info['versions']:
+            if run.startswith('rank-p5-') and not v['tag'].startswith('P'):
+                continue
             render(k,title,info,v,directory,calendars[run])
         print(k,run,len(info['versions']),flush=True)
 

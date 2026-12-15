@@ -339,7 +339,9 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     const prefix='data/studies/'+meta.study+'/'+meta.name+'/';
     const data=await fetchJson(prefix+'summary.json');
     const controls=make('div','toolbar');
-    const version=select('参数版本',data.versions.map(v=>[v.tag,v.tag+(v.tag===data.selected?(meta.reference?' · 研究':' · 日更'):'')]),data.selected);
+    const current=meta.research?.tag;
+    const title=v=>v.tag+(v.tag===current?' · 主版本':v.tag===data.selected?' · 研究选择':'');
+    const version=select('参数版本',data.versions.map(v=>[v.tag,title(v)]),current||data.selected);
     const period=select('样本期',Object.entries(years).filter(([k])=>k!=='early'||data.extended),'test');
     const horizon=select('观察期',[1,3,5,10,20].map(n=>[n,n+' 日']),'5');
     controls.append(version,period,horizon);
@@ -370,9 +372,11 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         '<div class="panel"><div class="chart-title">参数版本对比</div>'+
         table(['版本','信号','有效','前三信号日','前三胜率','前三中位数','前三下十分位','前三上冲','前三下探','前三日均超额'],compare)+
         '<p class="caption"><b>'+esc(v.tag)+'</b>　'+note(v)+'</p></div>'+
+        (current && data.selected!==current ? '<p class="note">研究候选 '+esc(data.selected)+' 尚未替换 '+esc(current)+'。同日对照、高低档覆盖与跨期稳定性仍需核验。</p>':'')+
         reliabilityPanel(v,sample)+
-        '<details class="versions"><summary>'+(meta.reference?'研究对照 · ':'日更采用 ')+esc(data.selected)+' · '+esc(data.reason)+'</summary>'+
+        '<details class="versions"><summary>'+(meta.reference?'':('主版本 '+esc(current)+' · '))+'研究选择 '+esc(data.selected)+' · '+esc(data.reason)+'</summary>'+
         '<p>按信号日取前三只，开盘近涨停、停牌、缺口及跨样本期的结果不补位。期末均值按信号计算，前三日均超额按日等权。上冲和下探相对开盘，包含开盘当天，不能视作卖出收益。</p>'+
+        (data.rank_first && !meta.reference ? '<p>P1 按形态、波动率和涨幅重排。P2 加波动与加速上限，P3 增加指数确认。P4 混合主版本评分，P5 加下行波动与收盘位置。以榜首、前三胜率和中位数优先，验证和训练均须通过。</p>':'')+
         (data.versions.some(t=>t.tag==='R3e')?'<p>R3 因检查九阳股份的漏选而设计。可选择 R3c，搜索 002242 查看该例。开发时已知它的后续走势，不能作为独立验证。</p>':'')+
         '<p>开发中已查看过 2026 年走势。分数不等于未来概率，各版本分值仅适合内部排名。</p>'+
         (data.versions.some(t=>t.tag==='R2a')?'<p>R2 按原始形态、20 日与 5 日涨幅、量比及波动打分。双虎使用 B/A 量比，弱转强所有收盘量价指标截至昨日，R2b 进一步限制短期涨幅与放量。</p>':'')+

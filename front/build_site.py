@@ -257,10 +257,10 @@ def main():
                 meta.update(study=run if summary else None, has_backtest=bool(summary))
                 meta.pop("backtest_stats", None)
                 if summary:
-                    v = next(v for v in summary["versions"] if v["tag"] == summary["selected"])
+                    v = next(v for v in summary["versions"] if v["tag"] == active["versions"][name])
                     meta["cuts"] = v.get("cuts",[])
                     meta["research"] = dict(first=v["periods"]["test"].get("reliability",{}).get("first",{}),
-                                            tag=v["tag"], reason=summary["reason"],
+                                            tag=v["tag"], candidate=summary["selected"], reason=summary["reason"],
                                             top=v["periods"]["test"]["top"]["5"],
                                             base=summary["versions"][0]["periods"]["test"]["top"]["5"])
             else:
