@@ -26,7 +26,7 @@ for _k in ('HTTP_PROXY','HTTPS_PROXY','http_proxy','https_proxy','ALL_PROXY','al
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from config.config import LOG_CONFIG
-from config.stock_universe import get_universe_stocks, ETF_CURATED
+from config.stock_universe import get_strategy_stocks, ETF_CURATED
 from src.data.history_fetcher import fetch_deep_history_sync
 from src.analysis.strategies.trailroad_strategy.config import RailroadConfig
 from src.analysis.strategies.trailroad_strategy.signal import find_signals
@@ -115,7 +115,7 @@ def main():
 
     results = {}
     # 股票
-    recs = get_universe_stocks([args.universe], as_dataframe=False)
+    recs = get_strategy_stocks([args.universe], as_dataframe=False)
     codes = [r['code'] for r in recs]
     code2name = {r['code']: r['name'] for r in recs}
     if args.limit:

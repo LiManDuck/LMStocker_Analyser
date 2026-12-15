@@ -11,7 +11,7 @@
     - star50   : 科创50成分股
     - etf      : 精选主流ETF清单
 
-入口处通过 get_universe_stocks(ranges) 取池；默认 DEFAULT_UNIVERSE = ['a_share', 'etf']，
+策略通过 get_strategy_stocks(ranges) 取主板交集，采集通过 get_universe_stocks 取池，
 即"上证+深圳+科创 + 精选ETF"，与开发任务1要求一致。
 
 同时提供统一的 symbol_for_code()，把 6 位股票/ETF 代码映射成腾讯行情接口需要的
@@ -111,7 +111,7 @@ def is_main_board_code(code) -> bool:
     code = str(code).strip().zfill(6)
     if is_bj_code(code):
         return False
-    return code.startswith('60') or code.startswith('00')
+    return len(code) == 6 and code.isdigit() and code.startswith(('60', '00'))
 
 
 def _load_csi300_local() -> List[Dict[str, str]]:
@@ -327,3 +327,12 @@ def get_universe_codes(ranges: Optional[List[str]] = None,
     """便捷方法：只返回股票代码列表。"""
     records = get_universe_stocks(ranges, include_bj, as_dataframe=False)
     return [r['code'] for r in records]
+
+def get_strategy_stocks(ranges=None, include_bj=False, as_dataframe=True):
+    """策略仅取所选范围与沪深主板的交集，采集仍调用 get_universe_stocks。"""
+    records = get_universe_stocks(ranges, include_bj=False, as_dataframe=False)
+    stocks = [r for r in records if r['type'] == 'stock' and is_main_board_code(r['code'])]
+    if not as_dataframe:
+        return stocks
+    import pandas as pd
+    return pd.DataFrame(stocks, columns=['code', 'name', 'market', 'type'])

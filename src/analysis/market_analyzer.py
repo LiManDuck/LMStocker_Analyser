@@ -112,13 +112,9 @@ class MarketAnalyzer:
         logger.info("开始执行盘后分析...")
 
         try:
-            # 1. 获取股票池（默认沪深300；传入 universe 则按范围构建）
-            if universe:
-                from config.stock_universe import get_universe_stocks
-                a_share_list = get_universe_stocks(universe)
-                logger.info(f"按范围 {universe} 构建股票池，共 {len(a_share_list)} 只")
-            else:
-                a_share_list = self._load_csi300_stocks()
+            # 1. 获取股票池（默认沪深主板，传入 universe 则取主板交集）
+            from config.stock_universe import get_strategy_stocks
+            a_share_list = get_strategy_stocks(universe or ['main_board'])
             if a_share_list is None or a_share_list.empty:
                 logger.error("无法获取股票池")
                 return {}

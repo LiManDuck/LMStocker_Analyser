@@ -187,6 +187,10 @@ class StrategyBacktester:
         Returns:
             {strategy_name: BacktestStats}
         """
+        from config.stock_universe import is_main_board_code
+        codes = [c for c in codes if is_main_board_code(c)]
+        if history_map is not None:
+            history_map = {c: history_map[c] for c in codes if c in history_map}
         strategies: List[Strategy] = []
         for sn in strategy_names:
             s = get_strategy(sn)

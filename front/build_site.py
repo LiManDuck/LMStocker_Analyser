@@ -48,9 +48,9 @@ def setup_logging():
 
 
 def load_universe(universe, limit=None):
-    from config.stock_universe import get_universe_stocks
+    from config.stock_universe import get_strategy_stocks
     ranges = [r.strip() for r in universe.split(',') if r.strip()]
-    recs = get_universe_stocks(ranges, include_bj=False, as_dataframe=False)
+    recs = get_strategy_stocks(ranges, include_bj=False, as_dataframe=False)
     if limit:
         recs = recs[:limit]
     return recs
@@ -108,7 +108,7 @@ def main():
     setup_logging()
     ap = argparse.ArgumentParser(description='构建量化策略前端静态站点')
     ap.add_argument('--strategies', default='all', help="逗号分隔策略名，或 all")
-    ap.add_argument('--universe', default='csi300', help='股票池: csi300 / a_share / a_share,etf')
+    ap.add_argument('--universe', default='main_board', help='股票池: csi300 / a_share / a_share,etf')
     ap.add_argument('--limit', type=int, default=None, help='限制股票数(调试)')
     ap.add_argument('--out', default='/Users/a1-6/code/LMStocker_front', help='输出目录')
     ap.add_argument('--top', type=int, default=60, help='每策略选股展示+出图数量')
@@ -171,7 +171,7 @@ def main():
             _c = str(_r.get('code', '')).zfill(6)
             if _c and _c not in history_map:
                 extra.add(_c)
-    if extra:
+    if extra and not args.skip_backtest:
         logger.info('补充回测代码历史: %d 只', len(extra))
         history_map.update(load_history(sorted(extra), count=args.history_count))
         logger.info('深历史(含补充): %d 只', len(history_map))
@@ -191,6 +191,7 @@ def main():
         minute_map = load_minute_map(list(history_map.keys()))
         logger.info('分钟数据: %d 只', len(minute_map))
 
+    ranking_pool = {c: history_map[c] for c in codes if c in history_map}
     # 火车轨 / 参考 RpsBreakout 需 RPS 注入
     from src.analysis.strategies.registry import get_strategy
     rps_targets = [n for n in names if n in ('railroad_strategy', 'ref_rps_breakout')]
@@ -199,7 +200,7 @@ def main():
         s = get_strategy('railroad_strategy')
         if s is not None:
             periods = (s.config.rps_120_days, s.config.rps_250_days)
-            ad, di, ci, rm = compute_rps_matrix(history_map, periods)
+            ad, di, ci, rm = compute_rps_matrix(ranking_pool, periods)
             for n in rps_targets:
                 st = get_strategy(n)
                 if st is None:
@@ -213,7 +214,7 @@ def main():
         from src.analysis.strategies.ref_khunter.strategies import make_momentum_lookup
         st = get_strategy('ref_low_stabilize')
         if st is not None:
-            st._momentum_lookup = make_momentum_lookup(history_map, window=20, limit=200)
+            st._momentum_lookup = make_momentum_lookup(ranking_pool, window=20, limit=200)
             logger.info('低位企稳: 全市场动量排名查找器已注入')
 
     ctx = BuildContext(out_dir=out_dir, history_map=history_map, bench_closes=bench_closes,
@@ -302,7 +303,7 @@ def main():
     # 大盘视图
     try:
         from front.market import build_market_payload
-        mk = build_market_payload(out_dir, days=30, history_map=history_map)
+        mk = build_market_payload(out_dir, days=30, history_map=ranking_pool)
         if mk:
             logger.info('大盘视图: 指数K线 %d 日, 涨跌停统计 %d 日, 热门行业 %d 日, 热门概念 %d 日',
                         len(mk.get('index') or []), len(mk.get('limit_stats') or []),

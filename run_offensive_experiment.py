@@ -23,7 +23,7 @@ for _k in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'ALL_PROXY'
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from config.config import LOG_CONFIG
-from config.stock_universe import get_universe_stocks
+from config.stock_universe import get_strategy_stocks
 from src.data.minute_fetcher import load_minute_days
 from src.data.history_fetcher import fetch_deep_history_sync
 from src.analysis.strategies.offensive_intraday.config import OffensiveIntradayConfig
@@ -43,7 +43,7 @@ def main():
     args = ap.parse_args()
 
     cached = [os.path.basename(p)[:-5] for p in glob.glob(os.path.join('cache', 'minute_%smin' % args.period, '*.json'))]
-    recs = get_universe_stocks([args.universe], as_dataframe=False)
+    recs = get_strategy_stocks([args.universe], as_dataframe=False)
     code2name = {r['code']: r['name'] for r in recs}
     codes = [c for c in cached if c in code2name]
     logger.info('分钟数据: %d 只', len(codes))

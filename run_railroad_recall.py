@@ -35,7 +35,7 @@ for _k in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'ALL_PROXY'
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from config.config import LOG_CONFIG
-from config.stock_universe import get_universe_stocks, UNIVERSE_RANGES
+from config.stock_universe import get_strategy_stocks, UNIVERSE_RANGES
 from src.data.history_fetcher import DeepHistoryFetcher
 from src.analysis.strategies.trailroad_strategy.config import RailroadConfig, ReturnConfig
 from src.analysis.strategies.trailroad_strategy.recall import config_tag, generate_recall
@@ -126,7 +126,7 @@ def main():
     logger.info("=== 量化火车轨回测复盘脚本启动 ===")
 
     parser = argparse.ArgumentParser(description='量化火车轨策略回测复盘')
-    parser.add_argument('--universe', default='csi300',
+    parser.add_argument('--universe', default='main_board',
                         help=f'股票范围(逗号分隔)，可选: {",".join(UNIVERSE_RANGES)}；默认 csi300')
     parser.add_argument('--preset', default='default', choices=list(PRESETS.keys()),
                         help='参数预设；默认 default(陶博士2.0)')
@@ -166,7 +166,7 @@ def main():
     # 2. 股票池
     ranges = [r.strip() for r in args.universe.split(',') if r.strip()]
     logger.info(f"股票范围: {ranges}")
-    records = get_universe_stocks(ranges, include_bj=args.include_bj, as_dataframe=False)
+    records = get_strategy_stocks(ranges, include_bj=args.include_bj, as_dataframe=False)
     if not records:
         logger.error("股票池为空，退出")
         print("错误: 股票池为空")

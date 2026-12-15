@@ -41,7 +41,7 @@ for _k in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'ALL_PROXY'
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from config.config import LOG_CONFIG
-from config.stock_universe import get_universe_stocks, UNIVERSE_RANGES
+from config.stock_universe import get_strategy_stocks, UNIVERSE_RANGES
 from src.data.history_fetcher import DeepHistoryFetcher
 from src.analysis.strategies.tiger_strategy.config import TigerConfig, ReturnConfig
 from src.analysis.strategies.tiger_strategy.recall import config_tag, generate_recall
@@ -99,7 +99,7 @@ def main():
     logger.info("=== tiger 阶段2 回测复盘脚本启动 ===")
 
     parser = argparse.ArgumentParser(description='tiger 策略阶段2 回测复盘(逐股K线图+MD+汇总)')
-    parser.add_argument('--universe', default='csi300',
+    parser.add_argument('--universe', default='main_board',
                         help=f'股票范围(逗号分隔)，可选: {",".join(UNIVERSE_RANGES)}；默认 csi300(本地缓存)')
     parser.add_argument('--preset', default='spec', choices=list(PRESETS.keys()),
                         help='参数预设: spec(阶段2默认) / calibrated(阶段1标定最优)；默认 spec')
@@ -136,7 +136,7 @@ def main():
     # 2. 股票池
     ranges = [r.strip() for r in args.universe.split(',') if r.strip()]
     logger.info(f"股票范围: {ranges}")
-    records = get_universe_stocks(ranges, include_bj=args.include_bj, as_dataframe=False)
+    records = get_strategy_stocks(ranges, include_bj=args.include_bj, as_dataframe=False)
     if not records:
         logger.error("股票池为空，退出")
         print("错误: 股票池为空")

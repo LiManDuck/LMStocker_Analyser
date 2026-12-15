@@ -29,7 +29,7 @@ for _k in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'ALL_PROXY'
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from config.config import LOG_CONFIG
-from config.stock_universe import get_universe_stocks, UNIVERSE_RANGES
+from config.stock_universe import get_strategy_stocks, UNIVERSE_RANGES
 from src.data.history_fetcher import DeepHistoryFetcher
 from src.analysis.strategies.weak_to_strong.config import WeakToStrongConfig
 from src.analysis.strategies.weak_to_strong.recall import generate_report
@@ -51,7 +51,7 @@ def main():
     logger.info("=== weak_to_strong 回测脚本启动 ===")
 
     parser = argparse.ArgumentParser(description="弱转强策略回测")
-    parser.add_argument("--universe", default="a_share",
+    parser.add_argument("--universe", default='main_board',
                         help="股票范围(逗号分隔)，可选: " + ",".join(UNIVERSE_RANGES) + "；默认 a_share")
     parser.add_argument("--limit", type=int, default=None, help="仅取前 N 只做回测(测试用)")
     parser.add_argument("--history-count", type=int, default=800, help="深历史日K根数，默认 800(约三年)")
@@ -75,7 +75,7 @@ def main():
     logger.info("输出目录=%s", out_dir)
 
     ranges = [r.strip() for r in args.universe.split(",") if r.strip()]
-    records = get_universe_stocks(ranges, include_bj=False, as_dataframe=False)
+    records = get_strategy_stocks(ranges, include_bj=False, as_dataframe=False)
     if not records:
         logger.error("股票池为空，退出")
         print("错误: 股票池为空")

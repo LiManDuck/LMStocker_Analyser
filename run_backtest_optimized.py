@@ -451,7 +451,8 @@ def run_backtest():
     import json
     with open('./data/csi300_stocks.json', 'r', encoding='utf-8') as f:
         csi300 = json.load(f)
-    stock_codes = [s['code'] for s in csi300['stocks']]
+    from config.stock_universe import is_main_board_code
+    stock_codes = [s['code'] for s in csi300['stocks'] if is_main_board_code(s['code'])]
     logger.info(f"股票池: {len(stock_codes)}只")
 
     # 2. 获取数据（带缓存）

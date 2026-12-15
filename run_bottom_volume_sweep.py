@@ -9,7 +9,7 @@ for _k in ('HTTP_PROXY','HTTPS_PROXY','http_proxy','https_proxy','ALL_PROXY','al
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from config.config import LOG_CONFIG
-from config.stock_universe import get_universe_stocks
+from config.stock_universe import get_strategy_stocks
 from src.data.history_fetcher import fetch_deep_history_sync
 from src.analysis.strategies.bottom_volume_board.config import BottomVolumeConfig
 from src.analysis.strategies.bottom_volume_board.analyze import analyze_code, summarize
@@ -17,7 +17,7 @@ from src.analysis.strategies.bottom_volume_board.analyze import analyze_code, su
 
 def main():
     logging.basicConfig(level=logging.WARNING)
-    recs = get_universe_stocks(['main_board'], as_dataframe=False)
+    recs = get_strategy_stocks(['main_board'], as_dataframe=False)
     codes = [r['code'] for r in recs]
     code2name = {r['code']: r['name'] for r in recs}
     hm = fetch_deep_history_sync(codes, max_concurrent=20, count=800)

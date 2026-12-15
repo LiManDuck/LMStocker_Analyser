@@ -8,7 +8,7 @@ for _k in ('HTTP_PROXY','HTTPS_PROXY','http_proxy','https_proxy','ALL_PROXY','al
     os.environ.pop(_k, None)
 sys.stdout.reconfigure(encoding='utf-8')
 import numpy as np
-from config.stock_universe import get_universe_stocks
+from config.stock_universe import get_strategy_stocks
 from src.data.history_fetcher import fetch_deep_history_sync
 from src.analysis.strategies.tiger_strategy.strategy import TigerStrategy
 from src.analysis.strategies.tiger_strategy.signal import find_signals
@@ -18,7 +18,7 @@ print(f"live 配置: pc={cfg.first_change_pct} va={cfg.volume_avg_days} vm={cfg.
       f"min_avg_turnover={cfg.min_avg_turnover/1e8:g}亿 recent_days={cfg.recent_days} "
       f"washout={cfg.washout_mode}({cfg.washout_min_drawdown_pct}%) bottom_q={cfg.bottom_quantile}")
 
-records = get_universe_stocks(['a_share'], include_bj=False, as_dataframe=False)
+records = get_strategy_stocks(['a_share'], include_bj=False, as_dataframe=False)
 records = [r for r in records if not str(r['code']).startswith('688')]
 name_map = {r['code']: r['name'] for r in records}
 codes = [r['code'] for r in records]

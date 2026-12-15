@@ -38,7 +38,7 @@ for _k in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy'):
 sys.path.append(os.path.join(os.path.dirname(__file__), 'src'))
 
 from config.config import EMAIL_CONFIG, LOG_CONFIG
-from config.stock_universe import get_universe_stocks, DEFAULT_UNIVERSE, UNIVERSE_RANGES
+from config.stock_universe import get_strategy_stocks, DEFAULT_UNIVERSE, UNIVERSE_RANGES
 from config.strategy_config import DEFAULT_TO_EMAIL
 from src.analysis.strategies import run_momentum_scan, list_strategies, STRATEGY_REGISTRY
 from src.notification.email_sender import EmailSender
@@ -279,7 +279,7 @@ def generate_report(universe, strategies, top, benchmark, limit, no_send, includ
     else:
         ranges = list(universe) if universe else list(DEFAULT_UNIVERSE)
     logger.info(f"股票范围: {ranges}")
-    universe_df = get_universe_stocks(ranges, include_bj=include_bj, as_dataframe=True)
+    universe_df = get_strategy_stocks(ranges, include_bj=include_bj, as_dataframe=True)
     if universe_df is None or len(universe_df) == 0:
         logger.error("股票池为空，退出")
         print("错误: 股票池为空，请检查 --universe 参数或网络/数据源")

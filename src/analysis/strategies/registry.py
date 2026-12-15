@@ -16,6 +16,7 @@ import logging
 from datetime import datetime
 from typing import List, Dict, Optional
 
+from config.stock_universe import is_main_board_code
 from .base import Strategy
 from .momentum_12_1 import Momentum12_1
 from .momentum_12_1_weekly import Momentum12_1Weekly
@@ -127,7 +128,7 @@ def run_momentum_scan(
         fetch_deep_history_sync, benchmark_series, align_benchmark
     )
 
-    records = _normalize_universe(universe)
+    records = [r for r in _normalize_universe(universe) if is_main_board_code(r['code']) and r['type'] == 'stock']
     if not records:
         logger.warning("股票池为空")
         return {'top_stocks': [], 'per_strategy_top': {}, 'strategies': []}
@@ -158,6 +159,8 @@ def run_momentum_scan(
     # 1. 取深历史 + 基准（history_map 为 StockHistory 字典）
     if history_map is None:
         history_map = fetch_deep_history_sync(codes, max_concurrent=max_concurrent)
+    else:
+        history_map = {c: history_map[c] for c in codes if c in history_map}
     bench_sym = _resolve_benchmark(benchmark)
     bench_closes = benchmark_series(bench_sym)
     logger.info(f"深历史: {len(history_map)}/{len(codes)} 只; 基准 {bench_sym}: "
@@ -279,7 +282,7 @@ def run_backtest(universe, strategy_names: Optional[List[str]] = None,
     """
     from .backtest import StrategyBacktester
 
-    records = _normalize_universe(universe)
+    records = [r for r in _normalize_universe(universe) if is_main_board_code(r['code']) and r['type'] == 'stock']
     if limit:
         records = records[:limit]
     codes = [r['code'] for r in records]

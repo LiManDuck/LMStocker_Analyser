@@ -49,7 +49,7 @@ import numpy as np
 import asyncio
 
 from config.strategy_config import STRATEGY_PARAMS
-from config.stock_universe import get_universe_stocks
+from config.stock_universe import get_strategy_stocks
 from src.data.history_fetcher import DeepHistoryFetcher, fetch_benchmark_history_sync
 from src.analysis.strategies.tiger_strategy import TigerStrategy
 
@@ -194,7 +194,7 @@ GRID_ASHARE = {
 
 
 def load_history(universe):
-    records = get_universe_stocks(universe, as_dataframe=False)
+    records = get_strategy_stocks(universe, as_dataframe=False)
     codes = [r['code'] for r in records]
     print(f"[历史] 股票池 {universe}: {len(codes)} 只", flush=True)
     fetcher = DeepHistoryFetcher(max_concurrent=MAX_CONCURRENT, count=HISTORY_COUNT)
@@ -633,7 +633,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--grid', default='stage1',
                     choices=['probe', 'full', 'enhanced', 'ashare', 'stage1', 'diag', 'bottom', 'relaxed_bottom', 'washout', 'entry_confirm'])
-    ap.add_argument('--universe', default='csi300',
+    ap.add_argument('--universe', default='main_board',
                     help='股票池，逗号分隔，如 csi300 / a_share,etf / a_share')
     ap.add_argument('--tag', default=None,
                     help='输出子目录名；设置后产物落到 strategy_recall/tiger_strategy/<tag>/，不覆盖主目录')

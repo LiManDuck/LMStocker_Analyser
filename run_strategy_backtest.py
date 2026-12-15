@@ -37,7 +37,7 @@ for _k in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy'):
 sys.path.append(os.path.join(os.path.dirname(__file__), 'src'))
 
 from config.config import LOG_CONFIG
-from config.stock_universe import get_universe_stocks, UNIVERSE_RANGES
+from config.stock_universe import get_strategy_stocks, UNIVERSE_RANGES
 from config.strategy_config import BACKTEST_PARAMS
 from src.analysis.strategies import STRATEGY_REGISTRY, StrategyBacktester
 from src.analysis.strategies.backtest import BacktestStats, FORWARD_DAYS, HISTORY_COUNT, BENCHMARK, MAX_CONCURRENT, COST_BPS
@@ -133,7 +133,7 @@ def main():
     logger.info("=== 策略回测执行脚本启动 ===")
 
     parser = argparse.ArgumentParser(description='策略回测执行脚本（信号→买入→持有N日→统计→落盘test/）')
-    parser.add_argument('--universe', default='csi300',
+    parser.add_argument('--universe', default='main_board',
                         help=f'股票范围(逗号分隔)，可选: {",".join(UNIVERSE_RANGES)}；默认 csi300(本地缓存,无需akshare)')
     parser.add_argument('--strategies', default='',
                         help='策略名(逗号分隔)，默认全部；可选: ' + ','.join(STRATEGY_REGISTRY.keys()))
@@ -150,7 +150,7 @@ def main():
     # 1. 股票池（as_dataframe=False 避免 pandas 依赖；csi300 走本地缓存避免 akshare）
     ranges = [r.strip() for r in args.universe.split(',') if r.strip()]
     logger.info(f"股票范围: {ranges}")
-    universe_records = get_universe_stocks(ranges, include_bj=args.include_bj, as_dataframe=False)
+    universe_records = get_strategy_stocks(ranges, include_bj=args.include_bj, as_dataframe=False)
     if not universe_records:
         logger.error("股票池为空，退出")
         print("错误: 股票池为空")
