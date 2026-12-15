@@ -43,7 +43,7 @@ def compare(base,trial):
 
 def paired(root,out):
     with out.open('w',encoding='utf-8-sig',newline='') as f:
-        w=csv.DictWriter(f,fieldnames=['key','base','trial','period','top','days','changed','base_win',
+        w=csv.DictWriter(f,lineterminator='\n',fieldnames=['key','base','trial','period','top','days','changed','base_win',
                                       'trial_win','delta_win','median_delta'])
         w.writeheader()
         for key,tag in BASE.items():
