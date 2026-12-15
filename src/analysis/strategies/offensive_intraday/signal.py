@@ -19,13 +19,16 @@ def concat_window(minute_days, win_dates):
         day = minute_days.get(d)
         if not day:
             return None, None, None, None
-        c = [float(x) for x in (day.get('close') or []) if x and float(x) > 0]
-        if len(c) < 2:
+        times = day.get("times", [])
+        if (len(times) < 230 or times[-1] != "1500" or times != sorted(set(times))
+                or any(len(day.get(k, [])) != len(times) for k in ("close", "volume", "high", "low"))):
             return None, None, None, None
-        closes += c
-        vols += [float(x) for x in (day.get('volume') or [])][:len(c)]
-        highs += [float(x) for x in (day.get('high') or [])][:len(c)]
-        lows += [float(x) for x in (day.get('low') or [])][:len(c)]
+        if min(day["close"]) <= 0 or min(day["low"]) <= 0:
+            return None, None, None, None
+        closes.extend(day["close"])
+        vols.extend(day["volume"])
+        highs.extend(day["high"])
+        lows.extend(day["low"])
     return closes, vols, highs, lows
 
 
@@ -45,7 +48,10 @@ def find_signals(code: str, minute_days: Dict, config: OffensiveIntradayConfig,
         closes, vols, highs, lows = concat_window(minute_days, win_dates)
         if closes is None:
             continue
-        w = window_score(closes, vols, highs, lows, config)
+        times = [t for d in win_dates for t in minute_days[d]["times"]]
+        boundaries = [i for i in range(1, len(times))
+                      if times[i] < times[i-1] or times[i-1] < "1200" <= times[i]]
+        w = window_score(closes, vols, highs, lows, config, boundaries)
         if not w.get('offensive'):
             continue
         w['window_dates'] = ','.join(win_dates)

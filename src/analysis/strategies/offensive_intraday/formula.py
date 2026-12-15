@@ -27,42 +27,25 @@ def rolling_mean(a, window):
     if n == 0 or window <= 0:
         return out
     c = np.cumsum(np.r_[0.0, a])
-    for i in range(n):
-        s = max(0, i - window + 1)
-        out[i] = (c[i + 1] - c[s]) / float(i + 1 - s)
+    ends = np.arange(1, n + 1)
+    starts = np.maximum(ends - window, 0)
+    return (c[ends] - c[starts]) / (ends - starts)
+
+
+def _pct3(closes, lb):
+    out = np.full(len(closes), np.nan)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        out[lb:] = (closes[lb:] / closes[:-lb] - 1.) * 100.
     return out
 
 
 def pulse_flags(closes, volumes, cfg):
-    """返回每分钟是否为「进攻脉冲」的布尔数组。"""
-    closes = np.asarray(closes, dtype=float)
-    volumes = np.asarray(volumes, dtype=float)
-    n = len(closes)
-    flags = np.zeros(n, dtype=bool)
-    if n < cfg.pulse_lookback + 1:
-        return flags
-    vol_ma = rolling_mean(volumes, 20)
-    lb = int(cfg.pulse_lookback)
-    for i in range(lb, n):
-        ref = closes[i - lb]
-        if ref <= 0:
-            continue
-        chg = (closes[i] - ref) / ref * 100.0
-        if chg > cfg.pulse_min_pct and not np.isnan(vol_ma[i]) and volumes[i] > vol_ma[i] * cfg.pulse_vol_mult:
-            flags[i] = True
-    return flags
+    closes, volumes = np.asarray(closes, float), np.asarray(volumes, float)
+    return ((_pct3(closes, cfg.pulse_lookback) > cfg.pulse_min_pct)
+            & (volumes > rolling_mean(volumes, 20) * cfg.pulse_vol_mult))
 
 
-def _pct3(closes, lb):
-    n = len(closes)
-    out = np.full(n, np.nan)
-    for i in range(lb, n):
-        if closes[i - lb] > 0:
-            out[i] = (closes[i] - closes[i - lb]) / closes[i - lb] * 100.0
-    return out
-
-
-def window_score(closes, volumes, highs, lows, cfg) -> dict:
+def window_score(closes, volumes, highs, lows, cfg, boundaries=()) -> dict:
     """对一段（拼接的）分钟序列计算进攻型分时强弱分。"""
     closes = np.asarray(closes, dtype=float)
     volumes = np.asarray(volumes, dtype=float)
@@ -74,11 +57,23 @@ def window_score(closes, volumes, highs, lows, cfg) -> dict:
     if n < 5:
         return empty
 
-    flags = pulse_flags(closes, volumes, cfg)
+    # 涨幅和均量在每个连续竞价时段重置，避免把午间和隔夜跳空当成脉冲。
+    flags = np.zeros(n, dtype=bool)
+    zf3 = np.full(n, np.nan)
+    vol_ratio = np.zeros(n)
+    for block in np.split(np.arange(n), boundaries):
+        if not len(block):
+            continue
+        avg = rolling_mean(volumes[block], 20)
+        vol_ratio[block] = np.divide(volumes[block], avg, out=np.zeros_like(avg), where=avg > 0)
+        zf3[block] = _pct3(closes[block], cfg.pulse_lookback)
+        pulses = block[(zf3[block] > cfg.pulse_min_pct) & (vol_ratio[block] > cfg.pulse_vol_mult)]
+        last = -cfg.pulse_lookback
+        for idx in pulses:
+            if idx - last >= cfg.pulse_lookback:
+                flags[idx] = True
+                last = idx
     cnt = int(flags.sum())
-    zf3 = _pct3(closes, cfg.pulse_lookback)
-    vol_ma = rolling_mean(volumes, 20)
-    vol_ratio = np.where(np.isnan(vol_ma) | (vol_ma == 0), 0.0, volumes / vol_ma)
 
     max_zf = 0.0
     avg_vol = 0.0

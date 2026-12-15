@@ -58,44 +58,26 @@ def find_signals(code: str, history, config: TigerConfig,
     prev_close = np.r_[np.nan, closes[:-1]]
     with np.errstate(divide='ignore', invalid='ignore'):
         chg_pct = (closes - prev_close) / np.where(prev_close == 0, np.nan, prev_close) * 100.0
-    avg_vol = np.full(n, np.nan)
-    for i in range(need, n):
-        avg_vol[i] = float(np.mean(volumes[i - config.volume_avg_days:i]))
-    # 过去 N 日平均收盘（breakout_above_avg 用）
-    avg_close = np.full(n, np.nan)
+    def prior_mean(values):
+        width = config.volume_avg_days
+        total = np.r_[0., values.cumsum()]
+        return np.r_[np.full(width, np.nan), (total[width:n] - total[:n-width]) / width]
+
+    avg_vol = prior_mean(volumes)
+    volume_ok = (avg_vol > 0) & (volumes >= config.volume_mult * avg_vol)
+    a_mask = (chg_pct > config.first_change_pct) & volume_ok
     if config.breakout_above_avg:
-        for i in range(need, n):
-            avg_close[i] = float(np.mean(closes[i - config.volume_avg_days:i]))
-
+        a_mask &= closes > prior_mean(closes)
     second_pct = config.second_change_pct if config.second_change_pct is not None else config.first_change_pct
-
-    # A 候选：涨幅达标 + 量达标 + (突破近期均值)
-    a_cand = [
-        i for i in range(need, n)
-        if (not np.isnan(chg_pct[i]) and chg_pct[i] > config.first_change_pct
-            and not np.isnan(avg_vol[i]) and avg_vol[i] > 0
-            and volumes[i] >= config.volume_mult * avg_vol[i]
-            and (not config.breakout_above_avg
-                 or (not np.isnan(avg_close[i]) and closes[i] > avg_close[i])))
-    ]
-    if not a_cand:
-        return []
-
-    # B 候选：涨幅达标（大涨）；若 b_volume_breakout(默认True，对齐 spec"新的放量大涨"+旧 taiger)，
-    # 则 B 须自身也是放量大涨日(量≥volume_mult×过去N日均量)，否则只校验 B量≥retest×A量(过宽，致信号翻倍)。
+    b_mask = chg_pct > second_pct
     if config.b_volume_breakout:
-        b_cand = [i for i in range(need, n)
-                  if not np.isnan(chg_pct[i]) and chg_pct[i] > second_pct
-                  and not np.isnan(avg_vol[i]) and avg_vol[i] > 0
-                  and volumes[i] >= config.volume_mult * avg_vol[i]]
-    else:
-        b_cand = [i for i in range(need, n)
-                  if not np.isnan(chg_pct[i]) and chg_pct[i] > second_pct]
+        b_mask &= volume_ok
+    a_cand = (np.flatnonzero(a_mask[need:]) + need).tolist()
+    b_cand = (np.flatnonzero(b_mask[need:]) + need).tolist()
     if not b_cand:
         return []
 
     signals: List[StrategySignal] = []
-    a_set_idx = {i: k for k, i in enumerate(a_cand)}
     for b in b_cand:
         close_b = closes[b]
         vol_b = volumes[b]

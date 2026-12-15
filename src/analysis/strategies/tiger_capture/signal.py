@@ -90,9 +90,13 @@ def find_signals(code, history, config, restrict_recent=False):
 
     for bi in range(1, len(lim)):
         b = lim[bi]
+        if b + 1 < config.min_history_days:
+            continue
         chosen_a = -1
         for ai in range(bi - 1, -1, -1):
             a = lim[ai]
+            if a < config.sideways_lookback:
+                continue
             interval = b - a
             if interval > config.max_interval_days:
                 break  # 更早的 a 只会更远，无需继续

@@ -65,7 +65,7 @@ def find_signals(code, history, config, restrict_recent=False):
     for sb in range(1, n):
         if not (lu[sb] and not lu[sb - 1]):
             continue
-        if sb < config.vol_avg_days + 1:
+        if sb < max(config.vol_avg_days, config.bottom_lookback):
             continue
         base_from = max(0, sb - config.vol_avg_days)
         base_vol = float(np.mean(vols[base_from:sb]))
@@ -100,7 +100,7 @@ def find_signals(code, history, config, restrict_recent=False):
             run_max_close = max(run_max_close, float(closes[i]))
             run_vol += float(vols[i])
             days = i - sb
-            if days < config.min_days_after:
+            if days < config.min_days_after or i + 1 < config.min_history_days:
                 continue
             sustain = (run_vol / days) / base_vol
             if sustain < config.vol_sustain:
@@ -134,8 +134,8 @@ def evaluate_day(code, i, p, cfg):
     """兼容旧接口：用 find_signals 的结果筛出第 i 日（供 compute 使用）。"""
     if p is None:
         return None
-    for s in find_signals(code, {'closes': p['closes'], 'opens': p['opens'], 'highs': p['highs'],
-                                 'lows': p['lows'], 'volumes': p['volumes'], 'dates': p['dates']}, cfg):
+    from types import SimpleNamespace
+    for s in find_signals(code, SimpleNamespace(**p), cfg):
         if s.signal_index == i:
             return s.values
     return None
