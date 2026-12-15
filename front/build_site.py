@@ -287,7 +287,7 @@ def main():
     from src.analysis.astra import SOURCES
     sources = {**REFERENCE_SOURCES, **dict.fromkeys(SOURCES, "Astra")}
     for name, origin in sources.items():
-        run = active.get("reference_runs",{}).get(origin)
+        run = active.get("reference_overrides",{}).get(name,active.get("reference_runs",{}).get(origin))
         if not run:
             continue
         summary = desk.read(data_root/"studies"/run/name/"summary.json")

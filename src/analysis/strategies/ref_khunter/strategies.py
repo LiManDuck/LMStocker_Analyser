@@ -181,6 +181,14 @@ class RefNewStockDrawdown(_BaseRef):
     description = '上市以来K线≤120根 + 自上市最高价回撤≥50% + K线≥20根 + 股价1~500'
     lookback_days = 20
 
+    def _listed_from_start(self, code, history):
+        if not getattr(history, 'dates', None):
+            return False
+        if not hasattr(self,'_listing'):
+            from src.data.stock_master import load_master
+            self._listing = {c:r.get('list_date') for c,r in load_master().items()}
+        return self._listing.get(code) == history.dates[0]
+
     def _cond(self, hist, i, cmax=None):
         c, o, h, l, v, d = self.hist(hist)
         n = i + 1  # 截至信号日的 K 线根数
@@ -197,7 +205,7 @@ class RefNewStockDrawdown(_BaseRef):
         return {'bars': n, 'drawdown_pct': round(dd * 100, 2), 'high_max': round(high_max, 3)}
 
     def compute(self, code, history, benchmark_closes=None):
-        if history is None or len(history.closes) < self.lookback_days:
+        if not self._listed_from_start(code,history) or len(history.closes) < self.lookback_days:
             return None
         v = self._cond(history, len(history.closes) - 1)
         if v is None:
@@ -207,10 +215,12 @@ class RefNewStockDrawdown(_BaseRef):
                                     v['bars'], v['drawdown_pct'], v['high_max']))
 
     def generate_signals(self, code, history, benchmark_closes=None):
+        if not self._listed_from_start(code,history):
+            return []
         out = []
         n = len(history.closes)
         _cmax = np.maximum.accumulate(np.asarray(history.highs, dtype=float))
-        for i in range(20, n):
+        for i in range(19, min(n, 120)):
             v = self._cond(history, i, _cmax)
             if v is None:
                 continue

@@ -28,7 +28,7 @@ def from_snapshot(source, path):
     return db
 
 
-def replay(source, path):
+def replay(source, path, listing_only=False):
     db = from_snapshot(source, path)
     stocks = {}
     for code, body in db.execute('SELECT * FROM prices'):
@@ -41,9 +41,12 @@ def replay(source, path):
         o,h,l,c,v = map(np.asarray, a)
         stocks[code] = StockHistory(code,c,v,h,l,o,dates)
     pool = {k:v for k,v in STRATEGY_REGISTRY.items() if k not in VARIANTS}
-    pool['ref_rps_breakout']._rps_lookup = make_rps_lookup(
-        *compute_rps_matrix(stocks, (120,)), (120,))
-    pool['ref_low_stabilize']._momentum_lookup = make_momentum_lookup(stocks,20,200)
+    if listing_only:
+        pool = {'ref_new_stock_drawdown':pool['ref_new_stock_drawdown']}
+    else:
+        pool['ref_rps_breakout']._rps_lookup = make_rps_lookup(
+            *compute_rps_matrix(stocks, (120,)), (120,))
+        pool['ref_low_stabilize']._momentum_lookup = make_momentum_lookup(stocks,20,200)
     top = defaultdict(list)
     for i,(code,h) in enumerate(stocks.items()):
         if i % 200 == 0:
@@ -60,11 +63,19 @@ def replay(source, path):
                 elif row[:2] > group[0][:2]:
                     heapq.heapreplace(group,row)
     for (key,day), group in top.items():
+        tag = 'S2' if key=='ref_new_stock_drawdown' else 'S1'
         db.executemany("INSERT INTO signals VALUES (?,?,?,?,?,?)",[
-            (key,'S1',day,c,score,json.dumps(v,default=float,ensure_ascii=False,allow_nan=False))
+            (key,tag,day,c,score,json.dumps(v,default=float,ensure_ascii=False,allow_nan=False))
             for score,_,c,v in group])
     specs = {k:[dict(tag='S1',note='按本仓原始形态分排序，每日留前十；仅手动复核',
                     style='raw',cooldown=0,config=dict(lookback=v.lookback_days))] for k,v in pool.items()}
+    specs['ref_new_stock_drawdown'][0].update(tag='S2',note='要求首根日线与上市日期一致，取第 20–120 根，缺失不推断')
+    if listing_only:
+        from src.data.stock_master import load_master
+        import hashlib
+        listing = {c:r.get('list_date') for c,r in load_master().items()}
+        info = json.dumps(listing, sort_keys=True).encode()
+        specs['ref_new_stock_drawdown'][0]['config']['上市日指纹'] = hashlib.sha256(info).hexdigest()
     db.execute("INSERT INTO meta VALUES ('versions',?)",(json.dumps(specs),))
     db.commit()
     db.close()
@@ -72,8 +83,9 @@ def replay(source, path):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--listing-only",action="store_true")
     ap.add_argument("--base",default="main-r2-20261215")
     ap.add_argument("--run",required=True)
     args = ap.parse_args()
-    replay(STUDIES/(args.base+".sqlite3"), STUDIES/(args.run+".sqlite3"))
+    replay(STUDIES/(args.base+".sqlite3"), STUDIES/(args.run+".sqlite3"), args.listing_only)
     print("执行 python run_factor_study.py --report-only --run", args.run)

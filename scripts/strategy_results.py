@@ -26,7 +26,7 @@ def location(k):
         return 'core',GENERATORS[k].display,CONFIG['overrides'].get(k,CONFIG['run'])
     origin = REFERENCE_SOURCES.get(k)
     label = STRATEGY_REGISTRY[k].display_name.removeprefix('参考·')
-    return (origin or 'legacy').lower(), label,CONFIG['reference_runs'].get(origin,'ref-s1-20261216')
+    return (origin or 'legacy').lower(), label,CONFIG.get('reference_overrides',{}).get(k,CONFIG['reference_runs'].get(origin,'ref-s1-20261216'))
 
 
 def num(x):

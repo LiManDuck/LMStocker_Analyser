@@ -15,5 +15,8 @@
     "Astra": "astra-a4-20261216",
     "KHunter": "ref-s1-20261216",
     "Sequoia-X": "ref-s1-20261216"
+  },
+  "reference_overrides": {
+    "ref_new_stock_drawdown": "ref-s2-20261216"
   }
 }
