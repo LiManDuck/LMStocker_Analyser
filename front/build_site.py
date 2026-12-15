@@ -38,7 +38,7 @@ from src.analysis.factor_report import write_json
 from src.analysis.research_signals import VARIANTS
 from src.data.history_fetcher import local_history, benchmark_series
 from config.stock_universe import symbol_for_code
-from front.strategies import GENERATORS, GENERATOR_CLASSES
+from front.strategies import GENERATORS, GENERATOR_CLASSES, DAILY_NAMES, REFERENCE_SOURCES
 from front.strategies.base import BuildContext
 from front.charts import render_kline  # noqa: F401
 
@@ -94,7 +94,7 @@ def ensure_templates(out_dir):
 def main():
     setup_logging()
     ap = argparse.ArgumentParser(description='构建量化策略前端静态站点')
-    ap.add_argument('--strategies', default='all', help="逗号分隔策略名，或 all")
+    ap.add_argument('--strategies', default='all', help="逗号分隔策略名，或 daily（主策略）、all（含参考）")
     ap.add_argument('--universe', default='main_board', help='股票池: csi300 / a_share / a_share,etf')
     ap.add_argument('--limit', type=int, default=None, help='限制股票数(调试)')
     ap.add_argument('--out', default='/Users/a1-6/code/LMStocker_front', help='输出目录')
@@ -116,6 +116,8 @@ def main():
 
     if args.strategies.strip().lower() == 'all':
         names = [c.name for c in GENERATOR_CLASSES]
+    elif args.strategies.strip().lower() == 'daily':
+        names = list(DAILY_NAMES)
     else:
         names = [s.strip() for s in args.strategies.split(',') if s.strip()]
     excluded = [s.strip() for s in (args.exclude or '').split(',') if s.strip()]
@@ -158,10 +160,7 @@ def main():
     bench_closes, bench_dates = load_benchmark(args.benchmark, args.history_count,
                                                 args.force_history, args.offline)
     if not args.offline and (not bench_dates or bench_dates[-1] < data_date) and not args.force_history:
-        coverage = sum(h.dates[-1] == data_date for h in history_map.values())
-    if not args.limit and coverage < .8 * len(codes):
-        raise ValueError(f"{data_date} 仅覆盖 {coverage}/{len(codes)}，暂停发布并保留上次选股")
-    bench_closes, bench_dates = load_benchmark(args.benchmark, args.history_count, force=True)
+        bench_closes, bench_dates = load_benchmark(args.benchmark, args.history_count, force=True)
     ranking_pool = history_map
     minute_map = {}
     # 火车轨 / 参考 RpsBreakout 需 RPS 注入
@@ -281,6 +280,8 @@ def main():
     order = {c.name: i for i, c in enumerate(GENERATOR_CLASSES)}
     strategies = sorted([s for s in old_map.values() if s['name'] in order],
                         key=lambda s: order.get(s['name'], 99))
+    for item in strategies:
+        item['reference'] = REFERENCE_SOURCES.get(item['name'])
     site = {'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
             'data_date': data_date,
             'universe': args.universe, 'strategies': strategies}

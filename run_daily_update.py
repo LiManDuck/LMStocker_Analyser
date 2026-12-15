@@ -101,10 +101,12 @@ def main():
     # 重建前端（选股 + 回测 + 大盘视图）
     # 分钟级策略（进攻型分时）依赖 1 分钟数据下载，易被数据源限流；默认排除，单独触发。
     exclude = '' if args.include_minute else MINUTE_STRATEGIES
-    cmd = [PY, '-m', 'front.build_site', '--strategies', 'all', '--universe', args.universe,
+    cmd = [PY, '-m', 'front.build_site', '--strategies', 'daily', '--universe', args.universe,
            '--top', str(args.top), '--backtest-top', str(args.backtest_top), '--out', FRONT_DIR]
     if not args.skip_history:
         cmd.append('--force-history')
+    else:
+        cmd.append('--offline')
     if exclude:
         cmd += ['--exclude', exclude]
         log.info('本次排除分钟级策略: %s（用 --include-minute 可包含）', exclude)

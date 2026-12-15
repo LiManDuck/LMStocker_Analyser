@@ -67,7 +67,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     const root = make('section','overview');
     root.innerHTML = '<div class="page-head"><div><h1>策略对照</h1><div class="sub">沪深主板 · ' +
       esc(site.data_date) + ' · 2026 年复查段</div></div></div>';
-    const list = site.strategies.filter(s => s.research);
+    const list = site.strategies.filter(s => s.research && !s.reference);
     root.append(make('p','caption','每个信号日先取评分前三，再对各日等权。超额相对沪深 300，观察至参考开盘后第 5 个交易日收盘。'));
     root.append(make('div','panel',table(['策略','当日','研究版本','有效日','基线超额','当前超额','平均下探','复查结论','复盘'],
       list.map(s => {

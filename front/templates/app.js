@@ -91,27 +91,51 @@
     lab.textContent='策略对照';
     lab.onclick=()=>location.hash='#/lab';
     nav.appendChild(lab);
-    let group='';
     const find=document.createElement('input');
-    find.className='nav-filter';find.placeholder='筛选策略';find.setAttribute('aria-label','筛选策略');
-    find.oninput=()=>nav.querySelectorAll('[data-strategy]').forEach(b=>{
-      b.hidden=!b.dataset.strategy.toLowerCase().includes(find.value.trim().toLowerCase());
-    });
+    find.className='nav-filter';
+    find.placeholder='筛选策略或来源';
+    find.setAttribute('aria-label','筛选策略');
     nav.appendChild(find);
-    (site.strategies || []).forEach(function (s) {
-      var b = document.createElement('button');
-      const label=s.name.startsWith('ref_')?'参考策略':'主板策略';
-      if(label!==group) {
-        const title=document.createElement('div');title.className='group-title';
-        title.textContent=label;nav.appendChild(title);group=label;
+    const title=document.createElement('div');
+    title.className='group-title';
+    title.textContent='主板策略';
+    nav.appendChild(title);
+    function folder(label) {
+      const el=document.createElement('details'), head=document.createElement('summary');
+      el.className='nav-folder';
+      head.textContent=label;
+      el.appendChild(head);
+      return el;
+    }
+    const refs=folder('参考策略'), groups=new Map();
+    (site.strategies || []).forEach(s=>{
+      let parent=nav;
+      if (s.reference) {
+        if (!groups.has(s.reference)) {
+          const group=folder(s.reference);
+          groups.set(s.reference,group);
+          refs.appendChild(group);
+        }
+        parent=groups.get(s.reference);
+        if (s.name===cur) refs.open=parent.open=true;
       }
-      b.dataset.strategy=s.display+' '+s.name;
-      b.className = 'nav-item' + (s.name === cur ? ' active' : '');
-      var cnt = (s.selection_count === null || s.selection_count === undefined) ? '' : s.selection_count;
-      b.innerHTML = '<span>' + esc((s.display || s.name).replace(/^参考·/,'').replace(/[(](Sequoia-X|KHunter)[)]$/,'')) + '</span><span class="cnt">' + esc(cnt) + '</span>';
-      b.onclick = function () { location.hash = '#/' + s.name; };
-      nav.appendChild(b);
+      const b=document.createElement('button');
+      b.dataset.strategy=[s.display,s.name,s.reference].join(' ').toLowerCase();
+      b.className='nav-item'+(s.name===cur?' active':'');
+      const label=(s.display||s.name).replace(/^参考·/,'').replace(/[(](Sequoia-X|KHunter)[)]$/,'').replace('KHunter·','');
+      b.innerHTML='<span>'+esc(label)+'</span>'+(s.reference?'':'<span class="cnt">'+esc(s.selection_count??'')+'</span>');
+      b.onclick=()=>{location.hash='#/'+s.name+(s.research_only?'/study':'');};
+      parent.appendChild(b);
     });
+    if (groups.size) nav.appendChild(refs);
+    find.oninput=()=>{
+      const q=find.value.trim().toLowerCase();
+      nav.querySelectorAll('[data-strategy]').forEach(b=>{b.hidden=!b.dataset.strategy.includes(q);});
+      for (const el of [...groups.values(),refs]) {
+        el.hidden=!el.querySelector('[data-strategy]:not([hidden])');
+        el.open=q ? !el.hidden : !!el.querySelector('.active');
+      }
+    };
     $('foot').textContent = '数据日 ' + (site.data_date || '?') + ' · 生成 ' + (site.generated_at || '') + ' · 池 ' + (site.universe || '');
   }
 
@@ -247,7 +271,7 @@
     var head = document.createElement('div');
     head.className = 'page-head';
     head.innerHTML = '<div><h1>' + esc(meta.display || meta.name) + '</h1>' +
-      '<div class="sub">' + esc(meta.version || '主板') +
+      '<div class="sub">' + (meta.reference ? '参考策略 / '+esc(meta.reference)+' · 不参与日更 · ' : '') + esc(meta.version || '主板') +
       (meta.data_date ? ' · 数据日 ' + esc(meta.data_date) : '') +
       (meta.selection_date && meta.selection_date !== meta.data_date ? ' · 选股更新至 ' + esc(meta.selection_date) : '') +
       (meta.history_total ? ' · 历史 ' + meta.history_total + ' 天' : '') + '</div></div>';
@@ -839,7 +863,7 @@
       main.innerHTML = '<div class="empty">请选择左侧策略</div>';
       return;
     }
-    meta.data_date = meta.data_date || (site && site.data_date);
+    meta.data_date = meta.reference ? (meta.selection_date || '') : meta.data_date || (site && site.data_date);
     var rtab = parseRoute().tab;
     if (rtab==='tracking' || ((rtab==='study'||rtab==='backtest') && meta.study)) {
       (rtab==='tracking'?desk.tracking(meta):desk.study(meta)).catch(e=>{

@@ -24,6 +24,7 @@ def _make_ref_generator(name: str, display: str, ma_periods: tuple = None) -> Ty
     RefGenerator.__name__ = 'Ref' + ''.join(p.capitalize() for p in name.split('_'))
     RefGenerator.name = name
     RefGenerator.display = display
+    RefGenerator.origin = "Sequoia-X" if "(Sequoia-X)" in display else "KHunter"
     if ma_periods:
         RefGenerator.ma_periods = ma_periods
     return RefGenerator

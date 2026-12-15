@@ -24,7 +24,7 @@ class TigerGenerator(BaseGenerator):
 
 
 # 顺序 = 侧边栏顺序
-GENERATOR_CLASSES = [
+CORE_CLASSES = [
     ConditionalGenerator,
     TigerCaptureGenerator,
     TigerGenerator,
@@ -33,7 +33,11 @@ GENERATOR_CLASSES = [
     WeakToStrongGenerator,
     OffensiveIntradayGenerator,
     BottomVolumeBoardGenerator,
-] + build_ref_generators()
+]
+DAILY_NAMES = tuple(cls.name for cls in CORE_CLASSES)
+REFERENCE_CLASSES = build_ref_generators()
+REFERENCE_SOURCES = {cls.name: cls.origin for cls in REFERENCE_CLASSES}
+GENERATOR_CLASSES = CORE_CLASSES + REFERENCE_CLASSES
 
 GENERATORS = {cls.name: cls for cls in GENERATOR_CLASSES}
 
