@@ -10,8 +10,8 @@
 运行:
   # 沪深300 快速验证
   conda run -n stock --no-capture-output python run_railroad_recall.py --preset default --universe csi300
-  # 全市场(全A+ETF)回测——对齐"无股票池限制"要求，耗时主要在拉取深历史(首次慢,缓存7天)
-  conda run -n stock --no-capture-output python run_railroad_recall.py --preset default --universe a_share,etf --history-count 520
+  # 沪深主板回测，耗时主要在拉取深历史(首次慢,缓存7天)
+  conda run -n stock --no-capture-output python run_railroad_recall.py --preset default --universe main_board --history-count 520
   conda run -n stock --no-capture-output python run_railroad_recall.py --preset default --universe csi300 --limit 50
 """
 

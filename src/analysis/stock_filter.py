@@ -3,6 +3,7 @@ import numpy as np
 import logging
 from typing import List, Dict, Tuple
 from datetime import datetime, timedelta
+from config.stock_universe import is_main_board_code
 from config.config import STOCK_FILTER_CONFIG
 
 logger = logging.getLogger(__name__)
@@ -263,7 +264,7 @@ class StockFilter:
             unique_stocks = {}
             for stock in stocks_data:
                 code = stock.get('code')
-                if code and code not in unique_stocks:
+                if is_main_board_code(code) and code not in unique_stocks:
                     unique_stocks[code] = stock
 
             stocks_data = list(unique_stocks.values())
@@ -373,7 +374,7 @@ class StockFilter:
         unique_stocks = {}
         for stock in stocks_data:
             code = stock.get('code')
-            if code and code not in unique_stocks:
+            if is_main_board_code(code) and code not in unique_stocks:
                 unique_stocks[code] = stock
         stocks_data = list(unique_stocks.values())
 
@@ -399,7 +400,7 @@ class StockFilter:
         unique_stocks = {}
         for stock in stocks_data:
             code = stock.get('code')
-            if code and code not in unique_stocks:
+            if is_main_board_code(code) and code not in unique_stocks:
                 unique_stocks[code] = stock
         stocks_data = list(unique_stocks.values())
 

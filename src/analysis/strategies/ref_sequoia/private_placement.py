@@ -9,6 +9,7 @@
 用法：python -m src.analysis.strategies.ref_sequoia.private_placement --days 7
 """
 import argparse
+from config.stock_universe import is_main_board_code
 from datetime import date, timedelta
 from typing import List
 
@@ -28,14 +29,14 @@ def recent_private_placement_codes(days: int = 7) -> List[str]:
         df['发行日期'] = __import__('pandas').to_datetime(df['发行日期'], errors='coerce')
         df = df.dropna(subset=['发行日期'])
         cutoff = date.today() - timedelta(days=int(days))
-        df = df[df['发行日期'].dt.date >= cutoff]
+        df = df[df['发行日期'].dt.date.between(cutoff, date.today())]
         if df.empty:
             return []
         df = df.sort_values('发行日期', ascending=False)
         codes = df['股票代码'].astype(str).str.extract(r'(\d{6})')[0].dropna().tolist()
         seen, out = set(), []
         for c in codes:
-            if c not in seen:
+            if is_main_board_code(c) and c not in seen:
                 seen.add(c)
                 out.append(c)
         return out

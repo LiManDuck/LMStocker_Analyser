@@ -28,6 +28,7 @@ from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(__file__))
 from config.backtest_config import BACKTEST_PARAMS
+from config.stock_universe import is_main_board_code
 from src.analysis.stock_filter import StockFilter
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -400,7 +401,7 @@ def select_stocks_optimized(all_stocks, max_stocks=6):
     seen = set()
     unique_stocks = []
     for s in all_stocks:
-        if s['code'] not in seen:
+        if is_main_board_code(s['code']) and s['code'] not in seen:
             seen.add(s['code'])
             unique_stocks.append(s)
 
@@ -451,7 +452,6 @@ def run_backtest():
     import json
     with open('./data/csi300_stocks.json', 'r', encoding='utf-8') as f:
         csi300 = json.load(f)
-    from config.stock_universe import is_main_board_code
     stock_codes = [s['code'] for s in csi300['stocks'] if is_main_board_code(s['code'])]
     logger.info(f"股票池: {len(stock_codes)}只")
 

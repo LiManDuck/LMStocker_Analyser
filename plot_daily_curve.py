@@ -25,7 +25,8 @@ plt.rcParams['axes.unicode_minus'] = False
 
 with open('./data/csi300_stocks.json', 'r', encoding='utf-8') as f:
     csi300 = json.load(f)
-stock_codes = [s['code'] for s in csi300['stocks']]
+from config.stock_universe import is_main_board_code
+stock_codes = [s['code'] for s in csi300['stocks'] if is_main_board_code(s['code'])]
 
 start = '2024-01-01'
 end = '2026-05-25'

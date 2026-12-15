@@ -8,6 +8,7 @@ import json
 
 from src.data.data_fetcher import StockDataFetcher
 from src.analysis.stock_filter import StockFilter
+from config.stock_universe import is_main_board_code
 
 logger = logging.getLogger(__name__)
 
@@ -19,9 +20,9 @@ class BacktestAnalyzer:
     def get_historical_data_for_date(self, stock_code: str, target_date: str) -> Dict:
         """获取特定日期的股票数据"""
         try:
-            # 获取目标日期前后的数据
-            end_date = (datetime.strptime(target_date, '%Y-%m-%d') + timedelta(days=5)).strftime('%Y%m%d')
-            start_date = (datetime.strptime(target_date, '%Y-%m-%d') - timedelta(days=30)).strftime('%Y%m%d')
+            # 只取截至目标日已知的历史
+            end_date = datetime.strptime(target_date, '%Y-%m-%d').strftime('%Y%m%d')
+            start_date = (datetime.strptime(target_date, '%Y-%m-%d') - timedelta(days=45)).strftime('%Y%m%d')
 
             hist_data = ak.stock_zh_a_hist(symbol=stock_code, period="daily",
                                          start_date=start_date, end_date=end_date)
@@ -89,6 +90,8 @@ class BacktestAnalyzer:
             # 获取所有股票的数据
             stock_data = []
             for code in stock_list:
+                if not is_main_board_code(code):
+                    continue
                 data = self.get_historical_data_for_date(code, analysis_date)
                 if data:
                     # 计算基本面数据（模拟）

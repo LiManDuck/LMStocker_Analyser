@@ -7,7 +7,7 @@
   - 可选：盘中跌破昨收 -stop_pct% 止损；
   - 最长持有 max_hold 交易日。
 
-股票与 ETF 分别测算排序。
+仅对沪深主板股票进行测算。
 
 用法：
   python run_railroad_weak_recall.py --universe main_board --exit-ma 20 --stop-pct 8 --max-hold 60
@@ -26,7 +26,7 @@ for _k in ('HTTP_PROXY','HTTPS_PROXY','http_proxy','https_proxy','ALL_PROXY','al
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from config.config import LOG_CONFIG
-from config.stock_universe import get_strategy_stocks, ETF_CURATED
+from config.stock_universe import get_strategy_stocks
 from src.data.history_fetcher import fetch_deep_history_sync
 from src.analysis.strategies.trailroad_strategy.config import RailroadConfig
 from src.analysis.strategies.trailroad_strategy.signal import find_signals
@@ -53,7 +53,7 @@ def weak_exit_backtest(history_map, code2name, cfg, rps_lookup, exit_ma=20, stop
             if bi >= n:
                 continue
             bp = float(opens[bi]) if opens[bi] > 0 else float(closes[bi])
-            if bp <= 0:
+            if bp <= 0 or bp >= closes[b]*1.095:
                 continue
             exit_idx = bi
             reason = 'weak'
@@ -63,19 +63,23 @@ def weak_exit_backtest(history_map, code2name, cfg, rps_lookup, exit_ma=20, stop
                     reason = 'stop'
                     break
                 if t >= exit_ma:
-                    ma = float(np.mean(closes[t - exit_ma:t]))
+                    ma = float(np.mean(closes[t-exit_ma+1:t+1]))
                     if closes[t] < ma:
                         exit_idx = t
                         reason = 'weak'
                         break
             else:
-                exit_idx = min(n - 1, bi + max_hold)
+                if bi + max_hold >= n:
+                    continue
+                exit_idx = bi + max_hold
                 reason = 'hold_end'
-            ret = (closes[exit_idx] / bp - 1.0) * 100.0
+            exit_price = (min(opens[exit_idx], closes[exit_idx-1]*(1-stop_pct/100))
+                          if reason == "stop" else closes[exit_idx])
+            ret = (exit_price / bp - 1.0) * 100.0
             rows.append({
                 'code': code, 'name': code2name.get(code, ''),
                 'signal_date': sig.signal_date, 'buy_date': dates[bi], 'buy_price': round(bp, 3),
-                'exit_date': dates[exit_idx], 'exit_reason': reason, 'holding_days': exit_idx - bi,
+                'exit_date': dates[exit_idx], 'exit_price': round(float(exit_price), 3), 'exit_reason': reason, 'holding_days': exit_idx - bi,
                 'ret_pct': round(ret, 2), 'score': round(sig.score, 2),
             })
     return rows
@@ -128,15 +132,6 @@ def main():
     stock_rows = weak_exit_backtest(hm, code2name, cfg, lookup, args.exit_ma, args.stop_pct, args.max_hold)
     results['stock'] = stat(stock_rows)
 
-    # ETF（单独测算）
-    etf_codes = [e['code'] for e in ETF_CURATED]
-    etf_names = {e['code']: e['name'] for e in ETF_CURATED}
-    etf_hm = fetch_deep_history_sync(etf_codes, max_concurrent=20, count=args.history_count)
-    ad2, di2, ci2, rm2 = compute_rps_matrix(etf_hm, (cfg.rps_120_days, cfg.rps_250_days))
-    lookup2 = make_rps_lookup(ad2, di2, ci2, rm2, (cfg.rps_120_days, cfg.rps_250_days))
-    etf_rows = weak_exit_backtest(etf_hm, etf_names, cfg, lookup2, args.exit_ma, args.stop_pct, args.max_hold)
-    results['etf'] = stat(etf_rows)
-
     print('\n' + '=' * 90)
     print('顺向火车轨 走弱卖出回测 (卖出: 收盘跌破MA%d / 止损-%.1f%% / 最长%d日)' % (args.exit_ma, args.stop_pct, args.max_hold))
     print('-' * 90)
@@ -152,8 +147,8 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     with open(os.path.join(args.out, 'weak_exit_%s_ma%d.json' % (args.universe, args.exit_ma)), 'w', encoding='utf-8') as f:
         json.dump({'config': {'exit_ma': args.exit_ma, 'stop_pct': args.stop_pct, 'max_hold': args.max_hold},
-                   'stock': results['stock'], 'etf': results['etf'],
-                   'stock_rows': stock_rows, 'etf_rows': etf_rows}, f, ensure_ascii=False, indent=1)
+                   'stock': results['stock'],
+                   'stock_rows': stock_rows}, f, ensure_ascii=False, indent=1)
     logger.info('结果已写 %s', args.out)
     return 0
 
