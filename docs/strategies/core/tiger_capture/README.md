@@ -6,6 +6,21 @@
 
 寻找相隔 10–90 日的 A、B 两板。B/A 成交量至少 1.5，检查整理期最低价、相对 A 的最高点和振幅。原分为 B 涨幅。样本极稀，九阳股份事件驱动的 R3 是事后检验，不能作为独立证据。
 
+## 早期原件
+
+最初在沪深300样本上查双板，v2 扩样，v3 检查近 20 日横盘与排除一字，v4 收紧破位容差至 2% 并切至主板。旧版含不同退出规则，优先参考后续同口径重跑。
+
+这些是当时的实跑文件，原股票池可能包含现已排除的品种。原件只说明版本来源，不参与主板排名或晋级。
+
+| 旧样本标记 | 实验报告 | 原股票数 | 参数与统计 |
+|---|---|---:|---|
+| csi300 | [v1](../../../../src/analysis/strategies/tiger_capture/recall_answer/csi300__tiger_capture_v1/底部两次涨停_v1_回测报告.md) | 278 | [原始统计](../../../../src/analysis/strategies/tiger_capture/recall_answer/csi300__tiger_capture_v1/stats.json) |
+| a_share | [v2](../../../../src/analysis/strategies/tiger_capture/recall_answer/a_share__tiger_capture_v2/v2_回测报告.md) | 4934 | [原始统计](../../../../src/analysis/strategies/tiger_capture/recall_answer/a_share__tiger_capture_v2/stats.json) |
+| csi300 | [v2](../../../../src/analysis/strategies/tiger_capture/recall_answer/csi300__tiger_capture_v2/v2_回测报告.md) | 278 | [原始统计](../../../../src/analysis/strategies/tiger_capture/recall_answer/csi300__tiger_capture_v2/stats.json) |
+| a_share | [v3](../../../../src/analysis/strategies/tiger_capture/recall_answer/a_share__tiger_capture_v3/v3_回测报告.md) | 5206 | [原始统计](../../../../src/analysis/strategies/tiger_capture/recall_answer/a_share__tiger_capture_v3/stats.json) |
+| csi300 | [v3](../../../../src/analysis/strategies/tiger_capture/recall_answer/csi300__tiger_capture_v3/v3_回测报告.md) | 278 | [原始统计](../../../../src/analysis/strategies/tiger_capture/recall_answer/csi300__tiger_capture_v3/stats.json) |
+| main_board | [v4](../../../../src/analysis/strategies/tiger_capture/recall_answer/main_board__tiger_capture_v4/v4_回测报告.md) | 3086 | [原始统计](../../../../src/analysis/strategies/tiger_capture/recall_answer/main_board__tiger_capture_v4/stats.json) |
+
 ## 变化历史
 
 本轮研究目的为检验严格双板是否因量比与整理约束漏掉支撑稳固的股票。表中验证和复查为前三 5 日胜率 / 收益中位数，单位 %。点版本看榜首、分档区间和其他期限。

@@ -6,6 +6,18 @@
 
 指数 5、10、15、30 日涨幅按正负 2% 分状态。下跌和上涨看超额，横盘看绝对表现。要求当期存在的状态通过相应条件，按均分首次越线触发，20 日去重。状态来自重叠窗口，不能视为四份独立证据。
 
+## 早期原件
+
+旧 v1 测试强度 8 和止损退出。v2 提高至 25，改为固定观察 20 日，同时检查扩大样本后的信号密度。旧参数与退出方式一起变化，不能把改善归于单一阈值。
+
+这些是当时的实跑文件，原股票池可能包含现已排除的品种。原件只说明版本来源，不参与主板排名或晋级。
+
+| 旧样本标记 | 实验报告 | 原股票数 | 参数与统计 |
+|---|---|---:|---|
+| csi300 | [v1](../../../../src/analysis/strategies/market_regime_strategy/recall_answer/csi300__market_regime_v1/v1_回测报告.md) | 280 | [原始统计](../../../../src/analysis/strategies/market_regime_strategy/recall_answer/csi300__market_regime_v1/stats.json) |
+| a_share | [v2](../../../../src/analysis/strategies/market_regime_strategy/recall_answer/a_share__market_regime_v2/v2_回测报告.md) | 5206 | [原始统计](../../../../src/analysis/strategies/market_regime_strategy/recall_answer/a_share__market_regime_v2/stats.json) |
+| csi300 | [v2](../../../../src/analysis/strategies/market_regime_strategy/recall_answer/csi300__market_regime_v2/v2_回测报告.md) | 280 | [原始统计](../../../../src/analysis/strategies/market_regime_strategy/recall_answer/csi300__market_regime_v2/stats.json) |
+
 ## 变化历史
 
 本轮研究目的为调低过于稀疏的触发线，再用涨幅与乖离过滤过热。表中验证和复查为前三 5 日胜率 / 收益中位数，单位 %。点版本看榜首、分档区间和其他期限。

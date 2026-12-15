@@ -6,6 +6,18 @@
 
 五日有一板或十日有两板，阴线后至少高开 1%，开盘近涨停剔除。R2a 控制高开上限 5% 和十日板数，所有收盘特征停在昨天。竞价 v3 单独按高开、板数与量比打分，盘前量或首笔代理不与日线混评。成交仅以开盘参照，确认后可能无法成交。
 
+## 早期原件
+
+初版以少量指数成分核对规则后扩大样本。旧 v1 持有上限 5 日，v2 缩至 1 日，检验短线溢价是否衰减。旧回放不能当作真实集合竞价量验证。
+
+这些是当时的实跑文件，原股票池可能包含现已排除的品种。原件只说明版本来源，不参与主板排名或晋级。
+
+| 旧样本标记 | 实验报告 | 原股票数 | 参数与统计 |
+|---|---|---:|---|
+| a_share | [v1](../../../../src/analysis/strategies/weak_to_strong/recall_answer/a_share__weak_to_strong_v1/v1_回测报告.md) | 5207 | [原始统计](../../../../src/analysis/strategies/weak_to_strong/recall_answer/a_share__weak_to_strong_v1/stats.json) |
+| csi300 | [v1](../../../../src/analysis/strategies/weak_to_strong/recall_answer/csi300__weak_to_strong_v1/v1_回测报告.md) | 50 | [原始统计](../../../../src/analysis/strategies/weak_to_strong/recall_answer/csi300__weak_to_strong_v1/stats.json) |
+| a_share | [v2](../../../../src/analysis/strategies/weak_to_strong/recall_answer/a_share__weak_to_strong_v2/v2_回测报告.md) | 5207 | [原始统计](../../../../src/analysis/strategies/weak_to_strong/recall_answer/a_share__weak_to_strong_v2/stats.json) |
+
 ## 变化历史
 
 本轮研究目的为拆开高开幅度、昨日放量和首笔代理，避免偷看当天成交量。表中验证和复查为前三 5 日胜率 / 收益中位数，单位 %。点版本看榜首、分档区间和其他期限。

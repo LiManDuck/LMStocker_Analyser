@@ -6,6 +6,12 @@
 
 60 日均量的三倍以上首板，v3a 要求相对位置不超过 60%，整理 5–30 日，维持量至少 1.2 倍。低点后半段高于前半段。按抬升 35、维持 30、低位 35 分，10 日去重。日内跌破支撑和题材退潮仍有风险。
 
+## 早期原件
+
+早期按首板后 30 日路径找底部特征，再扫描量比与位置门槛。原价量试验与固定五日不同。
+
+[路径分析](../../../../src/analysis/strategies/bottom_volume_board/recall_answer/analyze_main_board_h30.json) · [参数扫描](../../../../src/analysis/strategies/bottom_volume_board/recall_answer/sweep.json)
+
 ## 变化历史
 
 本轮研究目的为对照首板放量、整理长度、低点抬升及持续量。表中验证和复查为前三 5 日胜率 / 收益中位数，单位 %。点版本看榜首、分档区间和其他期限。

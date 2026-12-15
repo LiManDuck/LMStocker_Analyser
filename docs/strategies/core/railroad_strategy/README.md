@@ -6,6 +6,23 @@
 
 同日主板 RPS120 和 RPS250 相加，原门槛 185，结合均线多头和右侧趋势。近 20 日高点至后续低点的跌幅不等于完整路径最大回撤。v3a 限制回落 15% 和 MA20 上方乖离 15%，RPS、贴线、回撤分别占 40、35、25 分。
 
+## 早期原件
+
+源自[陶博士文章整理](../../../stratrge_source/railroad_strategy/readme.md)。早期版本分别调整相对强度、回落上限、离年高的距离和去重期，另对比开盘和收盘退出。保留[原汇总](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/TOTAL_ANALYSIS.md)和[跌破 MA20 的专项](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/weak_exit/weak_exit_main_board_ma20.json)。
+
+这些是当时的实跑文件，原股票池可能包含现已排除的品种。原件只说明版本来源，不参与主板排名或晋级。
+
+| 旧样本标记 | 实验报告 | 原股票数 | 参数与统计 |
+|---|---|---:|---|
+| a_share_etf | [RPS 185.0，回落 15%，高点比 0.8，去重 8 日，开盘退出](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/a_share_etf__railroad_rps185_dd0.15_h0.8_dedup8_tooff_buy-b1_open_sell-open/total_analysis.md) | 2491 | [原始统计](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/a_share_etf__railroad_rps185_dd0.15_h0.8_dedup8_tooff_buy-b1_open_sell-open/stats.json) |
+| csi300 | [RPS 185.0，回落 15%，高点比 0.8，去重 8 日，开盘退出](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/csi300__railroad_rps185_dd0.15_h0.8_dedup8_tooff_buy-b1_open_sell-open/total_analysis.md) | 278 | [原始统计](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/csi300__railroad_rps185_dd0.15_h0.8_dedup8_tooff_buy-b1_open_sell-open/stats.json) |
+| a_share_etf | [RPS 185.0，回落 25%，高点比 0.8，去重 8 日，开盘退出](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/a_share_etf__railroad_rps185_dd0.25_h0.8_dedup8_tooff_buy-b1_open_sell-open/total_analysis.md) | 2491 | [原始统计](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/a_share_etf__railroad_rps185_dd0.25_h0.8_dedup8_tooff_buy-b1_open_sell-open/stats.json) |
+| csi300 | [RPS 185.0，回落 25%，高点比 0.8，去重 8 日，开盘退出](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/csi300__railroad_rps185_dd0.25_h0.8_dedup8_tooff_buy-b1_open_sell-open/total_analysis.md) | 278 | [原始统计](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/csi300__railroad_rps185_dd0.25_h0.8_dedup8_tooff_buy-b1_open_sell-open/stats.json) |
+| a_share_etf | [RPS 185.0，回落 25%，高点比 0.8，去重 8 日，收盘退出](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/a_share_etf__railroad_rps185_dd0.25_h0.8_dedup8_tooff_buy-b1_open_sell-close/total_analysis.md) | 2491 | [原始统计](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/a_share_etf__railroad_rps185_dd0.25_h0.8_dedup8_tooff_buy-b1_open_sell-close/stats.json) |
+| a_share_etf | [RPS 185.0，回落 25%，高点比 0.9，去重 8 日，开盘退出](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/a_share_etf__railroad_rps185_dd0.25_h0.9_dedup8_tooff_buy-b1_open_sell-open/total_analysis.md) | 2491 | [原始统计](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/a_share_etf__railroad_rps185_dd0.25_h0.9_dedup8_tooff_buy-b1_open_sell-open/stats.json) |
+| csi300 | [RPS 185.0，回落 25%，高点比 0.9，去重 8 日，开盘退出](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/csi300__railroad_rps185_dd0.25_h0.9_dedup8_tooff_buy-b1_open_sell-open/total_analysis.md) | 278 | [原始统计](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/csi300__railroad_rps185_dd0.25_h0.9_dedup8_tooff_buy-b1_open_sell-open/stats.json) |
+| a_share_etf | [RPS 190.0，回落 20%，高点比 0.85，去重 10 日，开盘退出](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/a_share_etf__railroad_rps190_dd0.2_h0.85_dedup10_tooff_buy-b1_open_sell-open/total_analysis.md) | 2491 | [原始统计](../../../../src/analysis/strategies/trailroad_strategy/recall_answer/a_share_etf__railroad_rps190_dd0.2_h0.85_dedup10_tooff_buy-b1_open_sell-open/stats.json) |
+
 ## 变化历史
 
 本轮研究目的为区分强趋势延续与追高，检验回撤、乖离和排名窗口。表中验证和复查为前三 5 日胜率 / 收益中位数，单位 %。点版本看榜首、分档区间和其他期限。

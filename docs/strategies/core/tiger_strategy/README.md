@@ -6,6 +6,19 @@
 
 A 与 B 涨幅均超过 6%，相对前 40 日均量放大，关注低位、洗盘深度至少 3%、A 开盘支撑、B 站上 A 高点及 B 前 20 日均额约 3 亿。基线按 B/A 成交量排序。极端放量可能意味着分歧。
 
+## 早期原件
+
+[原策略笔记](../../../stratrge_source/tiger_strategy/%282026-04-10%29趋势的一种交易系统_泰格.md) 的强阳与整理要求先按 7% 和 60 日均量实现。旧实验比较严格与放宽的形态、开收盘退出，再在[超参实验](../../../../ai-work/tiger_超参实验_2026-07-09.md)加入成交额过滤，检验低流动性对胜率的影响。
+
+这些是当时的实跑文件，原股票池可能包含现已排除的品种。原件只说明版本来源，不参与主板排名或晋级。
+
+| 旧样本标记 | 实验报告 | 原股票数 | 参数与统计 |
+|---|---|---:|---|
+| 阶段二 | [6% / 5 日均量开盘退出](../../../../src/analysis/strategies/tiger_strategy/recall_answer/stage2_pc6_va5_vm1.2_lb20_rvm1_bavgoff_depth-3_boon_q0.6_buy-b1_open_sell-open/total_analysis.md) | 4580 | [原始统计](../../../../src/analysis/strategies/tiger_strategy/recall_answer/stage2_pc6_va5_vm1.2_lb20_rvm1_bavgoff_depth-3_boon_q0.6_buy-b1_open_sell-open/stats.json) |
+| 阶段二 | [6% / 5 日均量收盘退出](../../../../src/analysis/strategies/tiger_strategy/recall_answer/stage2_pc6_va5_vm1.2_lb20_rvm1_bavgoff_depth-3_boon_q0.6_buy-b1_open_sell-close/total_analysis.md) | 4580 | [原始统计](../../../../src/analysis/strategies/tiger_strategy/recall_answer/stage2_pc6_va5_vm1.2_lb20_rvm1_bavgoff_depth-3_boon_q0.6_buy-b1_open_sell-close/stats.json) |
+| 阶段二 | [7% / 60 日均量开盘退出](../../../../src/analysis/strategies/tiger_strategy/recall_answer/stage2_pc7_va60_vm2_lb50_rvm1.5_bavgon_a_open_booff_buy-b1_open_sell-open/total_analysis.md) | 4580 | [原始统计](../../../../src/analysis/strategies/tiger_strategy/recall_answer/stage2_pc7_va60_vm2_lb50_rvm1.5_bavgon_a_open_booff_buy-b1_open_sell-open/stats.json) |
+| 阶段二 | [7% / 60 日均量收盘退出](../../../../src/analysis/strategies/tiger_strategy/recall_answer/stage2_pc7_va60_vm2_lb50_rvm1.5_bavgon_a_open_booff_buy-b1_open_sell-close/total_analysis.md) | 4580 | [原始统计](../../../../src/analysis/strategies/tiger_strategy/recall_answer/stage2_pc7_va60_vm2_lb50_rvm1.5_bavgon_a_open_booff_buy-b1_open_sell-close/stats.json) |
+
 ## 变化历史
 
 本轮研究目的为调整均量窗口与流动性，检验极端放量对前排的影响。表中验证和复查为前三 5 日胜率 / 收益中位数，单位 %。点版本看榜首、分档区间和其他期限。

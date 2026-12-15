@@ -1,6 +1,6 @@
 # 从外部做法到本仓可检验的规则
 
-以下八个项目已浅克隆到忽略目录 reference_repo。链接锁定阅读时的提交。上轮的 [QFO、Alphalens、Qlib 与游资案例](../2026-12-15.md) 保留，新增的网页线索与实现判断如下。
+本轮十四个项目已浅克隆到忽略目录 reference_repo。链接锁定阅读时的提交。上轮的 [QFO、Alphalens、Qlib 与游资案例](../2026-12-15.md) 保留，新增的网页线索与实现判断如下。
 
 ## 行业与短线
 
@@ -22,3 +22,15 @@
 - [申万行业变更文件](https://www.swsresearch.com/swindex/pdf/SwClass2021/StockClassifyUse_stock.xls) 和 [历史快照来源说明](https://github.com/noblechang/a-share-data/blob/main/DATA_SOURCE_DECISION.md) 提供两种不同信息。前者是分类变更，后者可用原始前收盘、交易状态与 ST。拿当前名录回测会漏掉已退市股票，因此另用历史池从 2017 年复核。
 - [深交所关于首五日的说明](https://www.szse.cn/www/investor/knowledge/t20230509_600303.html) 提醒新股不能一律套 10% 上限。本批统一剔除可见起始五个交易日和全部 ST，其他主板股票以未复权前收推算上限，未取得逐日官方限价。真量量纲见 [Tushare 开盘竞价](https://tushare.pro/document/2?doc_id=353)。配置入口见[数据源手册](../../spec/data_sources.md)。
 - [QuantsPlaybook](https://github.com/hugo2046/QuantsPlaybook)、[研报复现集合](https://github.com/drlgistics/Quantitative-analysis)、[MyTT](https://github.com/mpquant/MyTT) 可作指标复核。RSRS 的窗口和标准化完全在本站固定，不引用外部业绩。[hqdata](https://github.com/HonestQuantTech/hqdata) 和 [astock-data-toolkit](https://github.com/tiantianlaolao/astock-data-toolkit) 可作复权、公告和增量同步交叉来源，尚未替换生产行情。
+
+## 评分的三种拆解
+
+- [行业与龙头打分](https://github.com/jessezhenyu-1973/leading-stock-strategy/blob/0ee32cc/run_leading_stock_hithink.py#L367-L401) 用技术、动量、行业、当日强度四部分，分别占 30%、30%、25%、15%。其 r5 的两端相隔四个收盘区间，5 日均量包含当日。若直接套参数，量能放大和涨幅都改变尺度。Astra 以 t−5 收盘为基准，量比分母取此前 20 日，同行指标剔除候选自己。
+- [四层漏斗](https://github.com/xiyanjun/hectorlee-daily-precision-picker/blob/8f978f2/scripts/precision_picker.py#L385-L414) 把候选行业占比按 30%、20%、10% 切成 15、12、8、3 分，再看量能、回调深度和低点抬升。上游筛选会影响行业占比。如果全板块 100 家只剩 2 家入选，恰好其余行业只入选 3 家，候选占比 40% 和板块参与度 2% 含义相差很大。Astra 宽度的分母取有效同行。
+- [StockTrader AI 的量纲转换](https://github.com/zhou343-de/stock-trader-ai/blob/bcc8b4e/scripts/factor_scorer.py#L248-L280) 将均线等指标按各自尺度归一，再用权重求和。相同总分可能来自不同因子。本仓保留原分、版本和分项，按训练分布切档，检验验证和复查段高低档的胜率差。分值本身无法说明命中概率。[火车轨 P2](../../strategies/core/railroad_strategy/results/rank-p5-20261216/P2.md) 是一个直接检验。
+
+## 题材与复盘的时间顺序
+
+- [游资分类](https://github.com/AIPMAndy/youzi-trading-skill/blob/767ab87/SKILL.md#L102-L134) 用空间高度和炸板情况区分高低位情绪。仅凭日线高点无法知道封板次数、持续时间和最后封单。先保留同行近板密度，待有带时钟的封板数据再验证盘中信号。
+- [龙行刺情绪周期](https://github.com/zhouqinglong520/trading-mastery/blob/3368b9a/交易体系/01_龙行刺情绪周期交易体系.md) 同时看指数企稳、昨日强势家数、最高连板与跟随股表现。可把昨日强股作为固定组，分别算次日溢价与晋级率，保留晋级失败的分母。本次[分歧修复](../../strategies/astra/astra_repair/README.md)使用收盘后已知表现。下一次分组要按当日有效主板数归一，避免照搬不同时期的家数阈值。
+- [daily_stock_analysis 复盘视图](https://github.com/ZhuLinsen/daily_stock_analysis/blob/c3baa06/src/core/market_review.py#L268-L321) 会从实时概览、缓存载荷或报告文本构造展示。复盘展示可复用快照，日更则需要核验日期和来源。本仓把历史研究批次、收盘信号、09:25 原始报价分开，防止旧日摘要误进日报。
