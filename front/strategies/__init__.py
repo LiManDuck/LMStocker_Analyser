@@ -7,6 +7,7 @@ from .market_regime_strategy import MarketRegimeGenerator
 from .weak_to_strong import WeakToStrongGenerator
 from .offensive_intraday import OffensiveIntradayGenerator
 from .bottom_volume_board import BottomVolumeBoardGenerator
+from .ref_strategies import build_ref_generators
 
 
 # 顺序 = 侧边栏顺序
@@ -17,7 +18,7 @@ GENERATOR_CLASSES = [
     WeakToStrongGenerator,
     OffensiveIntradayGenerator,
     BottomVolumeBoardGenerator,
-]
+] + build_ref_generators()
 
 GENERATORS = {cls.name: cls for cls in GENERATOR_CLASSES}
 

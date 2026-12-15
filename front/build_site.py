@@ -191,16 +191,30 @@ def main():
         minute_map = load_minute_map(list(history_map.keys()))
         logger.info('分钟数据: %d 只', len(minute_map))
 
-    # 火车轨需 RPS 注入
-    if 'railroad_strategy' in names:
-        from src.analysis.strategies.registry import get_strategy
+    # 火车轨 / 参考 RpsBreakout 需 RPS 注入
+    from src.analysis.strategies.registry import get_strategy
+    rps_targets = [n for n in names if n in ('railroad_strategy', 'ref_rps_breakout')]
+    if rps_targets:
         from src.analysis.strategies.trailroad_strategy.rps import compute_rps_matrix, make_rps_lookup
         s = get_strategy('railroad_strategy')
         if s is not None:
             periods = (s.config.rps_120_days, s.config.rps_250_days)
-            logger.info('火车轨: 计算 RPS 矩阵 ...')
             ad, di, ci, rm = compute_rps_matrix(history_map, periods)
-            s._rps_lookup = make_rps_lookup(ad, di, ci, rm, periods)
+            for n in rps_targets:
+                st = get_strategy(n)
+                if st is None:
+                    continue
+                p_ = periods if n == 'railroad_strategy' else tuple(getattr(st, 'rps_periods', (120,)))
+                st._rps_lookup = make_rps_lookup(ad, di, ci, rm, p_)
+            logger.info('RPS 矩阵已注入: %s', ','.join(rps_targets))
+
+    # 参考 低位企稳 需全市场动量排名
+    if 'ref_low_stabilize' in names:
+        from src.analysis.strategies.ref_khunter.strategies import make_momentum_lookup
+        st = get_strategy('ref_low_stabilize')
+        if st is not None:
+            st._momentum_lookup = make_momentum_lookup(history_map, window=20, limit=200)
+            logger.info('低位企稳: 全市场动量排名查找器已注入')
 
     ctx = BuildContext(out_dir=out_dir, history_map=history_map, bench_closes=bench_closes,
                        minute_map=minute_map, code2name=code2name,

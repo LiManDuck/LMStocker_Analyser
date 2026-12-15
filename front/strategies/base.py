@@ -150,6 +150,21 @@ def stock_marks(name: str, vals: Dict, hist, row: Optional[Dict] = None) -> Dict
         for d in str(v.get('window_dates', '')).split(','):
             if d:
                 add(d, '窗口')
+    elif name.startswith('ref_'):
+        # 参考策略：信号日 = 最后一根K线（数据日）；叠加策略自身的参考线
+        add(last, '信号')
+        _ref_lines = (
+            ('ma5', 'MA5'), ('ma10', 'MA10'), ('ma20', 'MA20'), ('ma25', 'MA25'),
+            ('ma60', 'MA60'), ('platform_high', '平台高点'), ('platform_low', '平台低点'),
+            ('roll_high', '120日高点'), ('half_price', '上影50%'), ('high_max', '上市最高'),
+            ('board_open', '首板开盘'), ('y_close', '昨收'), ('r_price', '阻力R'),
+        )
+        for _k, _lb in _ref_lines:
+            _x = v.get(_k)
+            if isinstance(_x, (int, float)) and not (isinstance(_x, float) and _x != _x):
+                lines.append({'label': _lb, 'value': round(float(_x), 3)})
+                if len(lines) >= 3:
+                    break
     return {'marks': marks, 'lines': lines}
 
 
@@ -195,6 +210,19 @@ def version_note(name: str, tag: str, raw: Dict) -> str:
         bits.append('量比≥%s' % cfg.get('vol_ratio', '?'))
         bits.append('持有=%s日' % cfg.get('max_hold_days', '?'))
         bits.append('退出=%s' % cfg.get('exit_mode', '?'))
+    elif name.startswith('ref_'):
+        from src.analysis.strategies.registry import get_strategy
+        st = get_strategy(name)
+        if st:
+            bits.append('参考策略: %s' % (st.description or st.display_name or name))
+        if raw.get('total_signals') is not None:
+            wr = raw.get('win_rate')
+            try:
+                wr = float(wr)
+                wr = wr * 100 if wr <= 1 else wr
+                bits.append('信号%d · 胜率%.1f%%' % (int(raw.get('total_signals', 0)), wr))
+            except Exception:
+                pass
     else:
         for k in ('signal_threshold', 'open_up_pct', 'max_hold_days', 'exit_mode', 'max_drawdown_20d'):
             if cfg.get(k) is not None:
