@@ -4,38 +4,18 @@ from collections import Counter, defaultdict
 
 
 from config.stock_universe import is_main_board_code
+from front.study import pack
 from front.charts import intraday_payload, kline_payload
 from front.strategies.base import jsonable, stock_marks
 from src.analysis.factor_report import HORIZONS, write_json
-from src.analysis.research_signals import (CAP, TIGER, RAIL, PROB, BOTTOM, PULSE, REGIME, WEAK,
-                                          VARIANTS, events)
+from src.analysis.research_signals import RAIL, PULSE, WEAK, active_versions, describe, events
 from src.analysis.strategies.registry import get_strategy
 from src.data.history_fetcher import align_benchmark
-from src.data.observations import ROOT, auctions, board_map, database, minute_series
+from src.data.observations import auctions, board_map, database, minute_series
 
 
 def read(path):
     return json.loads(path.read_text()) if path.exists() else {}
-
-
-def describe(key, v):
-    if key == PROB:
-        return " · ".join(f"{label} {v[k]:.1f}%（{v[k+'_n']} 日）"
-                          for k, label in (("resist","抗跌"),("attack","横盘进攻"),("follow","跟涨")))
-    if key in (TIGER, CAP):
-        return f"A 日 {v['a_date']} · B/A 量 {v['vol_ratio']:.2f} 倍 · B 涨幅 {v['b_change']:.2f}%"
-    if key == RAIL:
-        return f"RPS {v['rps120']} / {v['rps250']} · 20 日回撤 {v['max_drawdown_20d']}% · MA20 {v['ma20']:.2f}"
-    if key == BOTTOM:
-        return f"首板 {v['board_date']} · 爆量 {v['vol_ratio']} 倍 · 维持 {v['sustain_ratio']} 倍 · 整理 {v['days_after']} 日"
-    if key == REGIME:
-        return f"均超额 {v['avg_excess_pct']:+.2f}% · {v['detail']}"
-    if key == WEAK:
-        label = "首笔量" if v["volume_mode"] == "auction" else "昨量"
-        return f"高开 {v['open_up_pct']:.2f}% · {label} {v['vol_ratio']} 倍 · 10 日 {v['limit_up_10d']} 板"
-    if key == PULSE:
-        return f"{v['cnt']} 次脉冲 · 最大拉升 {v['max_zf']}% · 回落 {v['pullback']}% · 窗口 {v['zf_3d']:+.2f}%"
-    return ""
 
 
 def aggregate(stocks):
@@ -48,12 +28,9 @@ def aggregate(stocks):
     return [dict(kind=k, name=t, count=n) for (k,t),n in sorted(counts.items(), key=lambda p:(-p[1],p[0]))]
 
 
-def select(ctx, keys, day, replay_days=0):
+def select(ctx, keys, day, replay_days=0, history_only=False):
     """一次遍历完成日更和近期历史回放。仅使用交易日对应的信号。"""
-    active = read(ROOT / "config" / "research.json")
-    configured = active.get("versions", {})
-    versions = {k: next(v for v in VARIANTS[k] if v.tag == configured.get(k, VARIANTS[k][0].tag))
-                for k in keys}
+    versions = active_versions(keys)
     calendar = [d for d in ctx.bench_dates if d <= day]
     dates = set(calendar[-replay_days:]) if replay_days else set()
     dates.add(day)
@@ -91,7 +68,7 @@ def select(ctx, keys, day, replay_days=0):
                 stocks = sorted(result[key][d], key=lambda x: (-x["score"], x["code"]))
                 for rank, stock in enumerate(stocks, 1):
                     stock["rank"] = rank
-                    if d != day:
+                    if d != day or history_only:
                         continue
                     code = stock["code"]
                     h = ctx.history_map[code]
@@ -114,7 +91,7 @@ def select(ctx, keys, day, replay_days=0):
                         continue
                 result[key][d] = dict(strategy=key, version=version.tag, scan_date=d, count=len(stocks),
                                       stocks=stocks, themes=aggregate(stocks), kind="selection", note=note,
-                                      source="daily" if d == day else "replay")
+                                      source="daily" if d == day and not history_only else "replay")
     return result, themes
 
 
@@ -185,7 +162,6 @@ def write_quotes(out, codes, ctx):
     for code in sorted(codes):
         h = ctx.history_map.get(code)
         if h:
-            from front.study import pack
             pack(out/"quotes"/(code+".bin"), kline_payload(h, days=800, ma_periods=(10,20,250)))
     if ctx.bench_closes is not None:
         write_json(out/"quotes"/"index.json", dict(name="沪深300", dates=ctx.bench_dates, close=list(ctx.bench_closes)))

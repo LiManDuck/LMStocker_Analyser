@@ -8,7 +8,6 @@
 """
 import os
 import sys
-import glob
 import argparse
 import logging
 
@@ -42,25 +41,18 @@ def main():
     ap.add_argument('--history-count', type=int, default=800)
     args = ap.parse_args()
 
-    cached = [os.path.basename(p)[:-5] for p in glob.glob(os.path.join('cache', 'minute_%smin' % args.period, '*.json'))]
+    from src.data.observations import database, minute_series
     recs = get_strategy_stocks([args.universe], as_dataframe=False)
     code2name = {r['code']: r['name'] for r in recs}
-    codes = [c for c in cached if c in code2name]
-    logger.info('分钟数据: %d 只', len(codes))
-
-    minute_map = {}
-    for c in codes:
-        d = load_minute_days(c, args.period)
-        if d:
-            minute_map[c] = d
-    logger.info('加载分钟数据: %d 只', len(minute_map))
-
-    daily_map = fetch_deep_history_sync(list(minute_map.keys()), max_concurrent=20, count=args.history_count)
-    logger.info('日线数据: %d 只', len(daily_map))
-
+    daily_map = fetch_deep_history_sync(list(code2name), max_concurrent=20, count=args.history_count)
     base = OffensiveIntradayConfig(price_max=args.price_max, min_pulses=args.min_pulses,
                                    pulse_min_pct=args.pulse_min_pct)
-    records = build_records(minute_map, daily_map, base, code2name)
+    records = []
+    with database() as db:
+        for c in daily_map:
+            minutes = minute_series(db, c) if args.period == '1' else load_minute_days(c, args.period)
+            if minutes:
+                records.extend(build_records({c: minutes}, daily_map, base, code2name))
     logger.info('原始信号(含被过滤): %d 条; 窗口涨停被排除 %d, 价超限 %d',
                 len(records), sum(1 for r in records if r.excluded_limitup),
                 sum(1 for r in records if r.excluded_price))

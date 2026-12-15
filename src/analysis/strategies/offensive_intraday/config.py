@@ -51,6 +51,11 @@ class OffensiveIntradayConfig:
     score_threshold: float = 0.0    # 分数 >= 该值才视为买入
     top_n: int = 0                  # 只买前 N 名(0=全部)
 
+    # 仅旧版固定持有回测使用
+    max_hold_days: int = 2
+    exit_mode: str = 'fixed_hold'
+    drop_exit_pct: float = 8.
+
     # === 实时扫描 ===
     recent_days: int = 1
 

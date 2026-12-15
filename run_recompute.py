@@ -89,7 +89,9 @@ def main():
     from front.strategies import GENERATORS
     from front.strategies.base import BuildContext
     from front.build_site import load_universe, load_history, load_benchmark
-    from front.charts import kline_window_payload
+    from front import desk
+    from pathlib import Path
+    from src.analysis.research_signals import VARIANTS
     from src.analysis.strategies.registry import get_strategy
 
     # 默认不重算分钟级策略（依赖 1 分钟数据，近期才有）
@@ -114,7 +116,7 @@ def main():
     logger.info('基准日线: %d 天', len(bench_dates))
 
     # 火车轨需要全市场 RPS（按日期查询，不引入未来函数）
-    if 'railroad_strategy' in names:
+    if {'railroad_strategy', 'ref_rps_breakout'} & set(names):
         from src.analysis.strategies.trailroad_strategy.rps import compute_rps_matrix, make_rps_lookup
         s = get_strategy('railroad_strategy')
         if s is not None:
@@ -122,6 +124,11 @@ def main():
             logger.info('计算 RPS 矩阵 ...')
             ad, di, ci, rm = compute_rps_matrix(history_map, periods)
             s._rps_lookup = make_rps_lookup(ad, di, ci, rm, periods)
+            if 'ref_rps_breakout' in names:
+                get_strategy('ref_rps_breakout')._rps_lookup = make_rps_lookup(ad, di, ci, rm, (120,))
+    if 'ref_low_stabilize' in names:
+        from src.analysis.strategies.ref_khunter.strategies import make_momentum_lookup
+        get_strategy("ref_low_stabilize")._momentum_lookup = make_momentum_lookup(history_map, window=20, limit=200)
 
     # 目标交易日
     all_dates = trading_dates(history_map, limit=args.history_count)
@@ -137,6 +144,9 @@ def main():
         target = sorted(set(d for d in all_dates if any(d >= s for s in starts)))
     else:
         target = all_dates[-args.days:]
+    if not target:
+        logger.info("没有可重算的目标日期")
+        return 0
     logger.info('目标日期 %s ~ %s（%d 天）', target[0], target[-1], len(target))
 
     # 基准日期索引，用于切片
@@ -149,63 +159,47 @@ def main():
         return np.asarray(bench_closes[:bi], dtype=float), bench_dates[:bi]
 
     done, skipped = 0, 0
+    data = Path(args.out)/"data"
+    primary = [n for n in names if n in VARIANTS]
+    ctx = BuildContext(args.out, history_map, bench_closes, {}, code2name,
+                       chart_top=args.top, kline_days=args.kline_days, repo_root=ROOT,
+                       universe_codes=codes, bench_dates=bench_dates)
+    selected, _ = desk.select(ctx, primary, latest, len(target), history_only=True)
     for date in target:
-        sdir = os.path.join(args.out, 'data')
-        # 是否需要算（增量）
-        need = {n: (args.force or not os.path.exists(os.path.join(sdir, n, 'history', date + '.json')))
-                for n in names}
-        if not any(need.values()):
-            skipped += len(names)
-            logger.info('%s 已有全部策略历史，跳过', date)
-            continue
-        # 切片历史
-        sliced = {}
-        for c in codes:
-            h = history_map.get(c)
-            if h is None:
-                continue
-            sh = slice_history(h, date)
-            if sh is not None:
-                sliced[c] = sh
-        bcloses, bdates = bench_slice(date)
-        if not sliced:
-            logger.warning('%s 无足够历史，跳过', date)
-            continue
-        ctx = BuildContext(out_dir=args.out, history_map=sliced, bench_closes=bcloses,
-                           minute_map={}, code2name=code2name,
-                           chart_top=args.top, backtest_chart_top=0,
-                           kline_days=args.kline_days, repo_root=ROOT,
-                           universe_codes=codes, bench_dates=bdates)
-        for name in names:
-            if not need[name]:
-                skipped += 1
-                continue
-            try:
-                gen = GENERATORS[name](ctx)
-                sel = gen.build_selection(allow_fallback=False)
-                # 把 K 线换成「以该日期为中心」的窗口（前后都能看）
-                stocks = sel.get('stocks') or []
-                for st in stocks:
-                    full = history_map.get(st.get('code'))
-                    if full is not None:
-                        kp = kline_window_payload(full, date, date, pad_before=80, pad_after=30)
-                        if kp:
-                            st['kline'] = kp
-                # 基准序列覆盖该窗口
-                if bdates:
-                    sel['benchmark'] = {'name': '沪深300',
-                                        'dates': bdates[-args.kline_days:],
-                                        'close': [round(float(x), 3) for x in bcloses[-args.kline_days:]]}
-                sel['scan_date'] = date
-                sel['recomputed'] = True
-                sel['generated_at'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                os.makedirs(os.path.join(sdir, name, 'history'), exist_ok=True)
-                with open(os.path.join(sdir, name, 'history', date + '.json'), 'w', encoding='utf-8') as f:
-                    json.dump(sel, f, ensure_ascii=False)
-                logger.info('%s [%s] 选股 %d 只', date, name, sel.get('count', 0))
-                done += 1
-            except Exception as e:
-                logger.exception('%s [%s] 重算失败: %s', date, name, e)
+        need = [n for n in names if args.force or not (data/n/"history"/(date+".json")).exists()]
+        skipped += len(names) - len(need)
+        refs = [n for n in need if n not in primary]
+        if refs:
+            sliced = {c: sh for c, h in history_map.items() if (sh := slice_history(h, date)) is not None
+                      and sh.dates and sh.dates[-1] == date}
+            bcloses, bdates = bench_slice(date)
+            ref_ctx = BuildContext(args.out, sliced, bcloses, {}, code2name,
+                                   chart_top=0, kline_days=args.kline_days, repo_root=ROOT,
+                                   universe_codes=codes, bench_dates=bdates)
+        for name in need:
+            if name in primary:
+                if date not in selected[name]:
+                    continue
+                sel = selected[name][date]
+            else:
+                sel = GENERATORS[name](ref_ctx).build_selection(allow_fallback=False)
+                sel.update(source="replay", scan_date=date)
+            sel["recomputed"] = True
+            sel["generated_at"] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            desk.archive(data/name, sel, date, replace=args.force)
+            done += 1
+    from src.analysis.factor_report import write_json
+    site = desk.read(data/"site.json")
+    quotes = set()
+    for name in names:
+        kept, codes_used = desk.follow(data/name, ctx, bench_dates, 35, ctx.data_date)
+        quotes.update(codes_used)
+        for meta in site.get("strategies", []):
+            if meta["name"] == name:
+                meta.update(history_dates=kept, history_total=len(kept), tracking=True)
+    desk.write_quotes(data, quotes, ctx)
+    if site:
+        write_json(data/"site.json", site)
     logger.info('完成：写入 %d 个文件，跳过 %d', done, skipped)
     return 0
 

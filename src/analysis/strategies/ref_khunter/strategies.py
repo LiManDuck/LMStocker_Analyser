@@ -289,7 +289,7 @@ class RefMultiGoldenCross(_BaseRef):
         low9 = np.array([np.min(l[max(0, i - 8):i + 1]) for i in range(n)])
         high9 = np.array([np.max(h[max(0, i - 8):i + 1]) for i in range(n)])
         denom = high9 - low9
-        rsv = np.where(denom > 0, (c - low9) / denom * 100, 50.0)
+        rsv = np.divide((c - low9) * 100, denom, out=np.full_like(c, 50.), where=denom > 0)
         k = _ema(rsv, 3)  # alpha=1/3
         dd = _ema(k, 3)
         dig = 3 * k - 2 * dd

@@ -69,6 +69,8 @@ def build_records(minute_map: Dict, daily_map: Dict, cfg: OffensiveIntradayConfi
                 continue
             v = sig.values
             wd = str(v.get('window_dates', '')).split(',')
+            if wd != d_dates[ti-cfg.window_days+1:ti+1]:
+                continue
             rec = SignalRecord(
                 code=code, name=code2name.get(code, ''),
                 signal_date=sig.signal_date, window_dates=v.get('window_dates', ''),
@@ -95,7 +97,7 @@ def build_records(minute_map: Dict, daily_map: Dict, cfg: OffensiveIntradayConfi
             buy_price = float(d_open[buy_idx]) if d_open[buy_idx] > 0 else float(d_close[buy_idx])
             if buy_price <= 0:
                 continue
-            if cfg.price_max > 0 and buy_price >= cfg.price_max:
+            if cfg.price_max > 0 and d_close[ti] >= cfg.price_max:
                 rec.excluded_price = True
                 records.append(rec)
                 continue

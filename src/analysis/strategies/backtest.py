@@ -39,7 +39,7 @@ logger = logging.getLogger(__name__)
 
 # === 可配置常量（默认值；可在 config/strategy_config.py 的 BACKTEST_PARAMS 中同名键覆盖）===
 FORWARD_DAYS = 5            # 信号触发后持有的交易日数（后5个交易日收益）
-HISTORY_COUNT = 320         # 回测/扫描所需历史日K根数(约15个月)
+HISTORY_COUNT = 800         # 与主板研究窗口一致
 BENCHMARK = 'csi300'        # 基准指数
 MAX_CONCURRENT = 20         # 历史获取并发数
 COST_BPS = 5.0              # 交易成本(万分之N单边)，买入卖出各扣
@@ -114,7 +114,13 @@ class StrategyBacktester:
     def _backtest_one(self, strategy: Strategy, code: str,
                       history: StockHistory,
                       benchmark_closes=None) -> List[SignalTrade]:
-        signals = strategy.generate_signals(code, history, benchmark_closes=benchmark_closes)
+        from ..research_signals import WEAK, events
+        version = getattr(self, "versions", {}).get(strategy.name)
+        if version:
+            signals = events(strategy.name, version, code, history, benchmark_closes,
+                             getattr(strategy, "_rps_lookup", None))
+        else:
+            signals = strategy.generate_signals(code, history, benchmark_closes=benchmark_closes)
         trades: List[SignalTrade] = []
         if not signals:
             return trades
@@ -124,11 +130,11 @@ class StrategyBacktester:
             b = sig.signal_index
             if b < 0 or b >= n:
                 continue
-            entry = b + 1
+            entry = b if strategy.name == WEAK else b + 1
             if entry >= n:
                 continue
             buy_price = float(history.opens[entry])
-            if buy_price >= closes[b] * 1.095 or history.volumes[entry] <= 0:
+            if entry < 1 or buy_price >= closes[entry-1] * 1.095 or history.volumes[entry] <= 0:
                 continue
             if buy_price <= 0:
                 continue
@@ -194,6 +200,8 @@ class StrategyBacktester:
         Returns:
             {strategy_name: BacktestStats}
         """
+        from ..research_signals import active_versions
+        self.versions = active_versions(strategy_names)
         from config.stock_universe import is_main_board_code
         codes = [c for c in codes if is_main_board_code(c)]
         if history_map is not None:

@@ -1,4 +1,6 @@
 """主板研究和日更共同使用的可复现信号版本。"""
+import json
+from pathlib import Path
 from dataclasses import dataclass, field, replace
 from functools import partial
 
@@ -269,4 +271,31 @@ def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction
         last = i
         result.append(replace(s, score=round(float(score), 4)))
     return result
+
+
+def active_versions(keys):
+    config = Path(__file__).resolve().parents[2]/"config"/"research.json"
+    configured = json.loads(config.read_text())["versions"]
+    return {k: next(v for v in VARIANTS[k] if v.tag == configured[k]) for k in keys if k in VARIANTS}
+
+
+def describe(key, v):
+    if key == PROB:
+        return " · ".join(f"{label} {v[k]:.1f}%（{v[k+'_n']} 日）"
+                          for k, label in (("resist","抗跌"),("attack","横盘进攻"),("follow","跟涨")))
+    if key in (TIGER, CAP):
+        return f"A 日 {v['a_date']} · B/A 量 {v['vol_ratio']:.2f} 倍 · B 涨幅 {v['b_change']:.2f}%"
+    if key == RAIL:
+        return f"RPS {v['rps120']} / {v['rps250']} · 20 日回撤 {v['max_drawdown_20d']}% · MA20 {v['ma20']:.2f}"
+    if key == BOTTOM:
+        return f"首板 {v['board_date']} · 爆量 {v['vol_ratio']} 倍 · 维持 {v['sustain_ratio']} 倍 · 整理 {v['days_after']} 日"
+    if key == REGIME:
+        return f"均超额 {v['avg_excess_pct']:+.2f}% · {v['detail']}"
+    if key == WEAK:
+        label = "首笔量" if v["volume_mode"] == "auction" else "昨量"
+        return f"高开 {v['open_up_pct']:.2f}% · {label} {v['vol_ratio']} 倍 · 10 日 {v['limit_up_10d']} 板"
+    if key == PULSE:
+        return f"{v['cnt']} 次脉冲 · 最大拉升 {v['max_zf']}% · 回落 {v['pullback']}% · 窗口 {v['zf_3d']:+.2f}%"
+    return ""
+
 

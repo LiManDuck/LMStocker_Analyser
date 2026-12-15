@@ -162,7 +162,7 @@ def run_momentum_scan(
 
     # 1. 取深历史 + 基准（history_map 为 StockHistory 字典）
     if history_map is None:
-        history_map = fetch_deep_history_sync(codes, max_concurrent=max_concurrent)
+        history_map = fetch_deep_history_sync(codes, count=800, max_concurrent=max_concurrent)
     else:
         history_map = {c: history_map[c] for c in codes if c in history_map}
     bench_sym = _resolve_benchmark(benchmark)
@@ -199,11 +199,25 @@ def run_momentum_scan(
         logger.info('低位企稳: 全市场动量排名查找器就绪')
 
     # 2. 各策略算分（传入 StockHistory）
+    from ..research_signals import active_versions, describe, events
+    from .base import StrategyResult
+    versions = active_versions(strategy_names)
+    latest = max((h.dates[-1] for h in history_map.values() if h.dates), default=None)
     per_strategy: Dict[str, Dict] = {s.name: {} for s in strategies}
     for code, hist in history_map.items():
+        if not hist.dates or hist.dates[-1] != latest:
+            continue
         aligned = align_benchmark(hist, bench_closes)
         for s in strategies:
-            res = s.compute(code, hist, aligned)
+            if s.name in versions:
+                version = versions[s.name]
+                matches = events(s.name, version, code, hist, aligned, getattr(s, "_rps_lookup", None))
+                if not matches or matches[-1].signal_date != latest:
+                    continue
+                m = matches[-1]
+                res = StrategyResult(code, m.score, dict(m.values, version=version.tag), describe(s.name, m.values))
+            else:
+                res = s.compute(code, hist, aligned)
             if res is not None:
                 per_strategy[s.name][code] = res
 
@@ -211,7 +225,7 @@ def run_momentum_scan(
     per_strategy_ranked: Dict[str, List] = {}
     code_strategy_rank: Dict[str, Dict[str, int]] = {}
     for sname, res_map in per_strategy.items():
-        ranked = sorted(res_map.values(), key=lambda r: r.score, reverse=True)
+        ranked = sorted(res_map.values(), key=lambda r: (-r.score, r.code))
         per_strategy_ranked[sname] = ranked
         for i, r in enumerate(ranked):
             code_strategy_rank.setdefault(r.code, {})[sname] = i + 1

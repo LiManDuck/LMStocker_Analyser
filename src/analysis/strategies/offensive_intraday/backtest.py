@@ -92,7 +92,7 @@ class OffensiveIntradayBacktester:
         n = len(closes)
         if getattr(self.config, 'exit_mode', 'fixed_hold') == 'fixed_hold':
             exit_idx = min(buy_idx + max_hold, n - 1)
-            return exit_idx, float(closes[exit_idx]), ('max_hold' if exit_idx < n - 1 else 'still_holding')
+            return exit_idx, float(closes[exit_idx]), ('max_hold' if buy_idx + max_hold < n else 'still_holding')
         stop = self.config.drop_exit_pct / 100.0
         exit_idx = -1
         exit_price = 0.0
@@ -106,7 +106,7 @@ class OffensiveIntradayBacktester:
                         exit_price = float(opens[t + 1]) if opens[t + 1] > 0 else float(closes[t + 1])
                     elif t > buy_idx:
                         exit_idx = t
-                        exit_price = level
+                        exit_price = min(level, float(opens[t]))
                     else:
                         break
                     reason = 'stop'
@@ -114,7 +114,7 @@ class OffensiveIntradayBacktester:
         if exit_idx < 0:
             exit_idx = min(buy_idx + max_hold, n - 1)
             exit_price = float(closes[exit_idx])
-            reason = 'max_hold' if exit_idx < n - 1 else 'still_holding'
+            reason = 'max_hold' if buy_idx + max_hold < n else 'still_holding'
         return exit_idx, exit_price, reason
 
     def run(self, minute_map: Dict[str, Dict], daily_map: Dict[str, object], code2name=None):
@@ -133,7 +133,8 @@ class OffensiveIntradayBacktester:
             if dn < 3:
                 continue
             date2idx = {d: i for i, d in enumerate(d_dates)}
-            sigs = find_signals(code, minute_days, self.config, restrict_recent=False)
+            from ...research_signals import intraday_events
+            sigs = intraday_events(code, daily, minute_days, self.config)
             for sig in sigs:
                 si = date2idx.get(sig.signal_date)
                 if si is None:
@@ -150,10 +151,10 @@ class OffensiveIntradayBacktester:
                 t = OiTrade(
                     code=code, name=code2name.get(code, ''),
                     signal_date=sig.signal_date, score=round(float(sig.score), 2),
-                    n_pulses=int(v.get('n_pulses', 0)),
+                    n_pulses=int(v.get('cnt', 0)),
                     total_amp_pct=float(v.get('total_amp_pct', 0.0)),
                     raise_ratio=float(v.get('raise_ratio', 0.0)),
-                    window_ret_pct=float(v.get('window_ret_pct', 0.0)),
+                    window_ret_pct=float(v.get('zf_3d', 0.0)),
                     window_dates=str(v.get('window_dates', '')),
                     buy_date=d_dates[buy_idx], buy_idx=buy_idx, buy_price=round(buy_price, 4),
                     exit_date=d_dates[exit_idx], exit_idx=exit_idx, exit_price=round(float(exit_price), 4),
@@ -176,14 +177,15 @@ class OffensiveIntradayBacktester:
 
     def _stats(self, trades):
         entered = len(trades)
-        closed = sum(1 for t in trades if t.exit_reason == 'stop')
+        completed = [t for t in trades if t.exit_reason != 'still_holding']
+        closed = len(completed)
         still = sum(1 for t in trades if t.exit_reason == 'still_holding')
-        rets = [t.ret_pct for t in trades]
+        rets = [t.ret_pct for t in completed]
         realized = {}
         if rets:
             arr = np.array(rets, dtype=float)
             std = float(np.std(arr, ddof=1)) if len(arr) > 1 else 0.0
-            holdings = [t.holding_days for t in trades]
+            holdings = [t.holding_days for t in completed]
             realized = {
                 'valid': int(len(rets)),
                 'win_rate': round(float(np.mean(arr > 0)), 4),
