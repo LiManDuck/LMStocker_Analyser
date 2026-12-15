@@ -1,6 +1,8 @@
 # 参考项目
 
-两个参考仓已克隆到 \`reference_repo/\`（**不入 git**）：\`Sequoia-X\` 与 \`KHunter\`。
+[2026-12-15 扩展阅读](2026-12-15.md) 包括行情看板、游资复盘、QFO、Alphalens、Qlib 及其在本仓的取舍。另已克隆 QFO 与 Alphalens。
+
+本地最早克隆到 \`reference_repo/\`（**不入 git**）：\`Sequoia-X\` 与 \`KHunter\`。
 
 ## Sequoia-X（sngyai/Sequoia-X）
 
