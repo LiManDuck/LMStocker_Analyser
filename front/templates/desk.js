@@ -57,17 +57,23 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
   function menuLink(key, text, tab='') {
     return '<a href="#/' + esc(key) + (tab ? '/' + tab : '') + '">' + esc(text) + '</a>';
   }
+  function conclusion(q) {
+    if (!q || q.days<30) return "样本不足";
+    if (q.daily_excess<0) return "超额为负";
+    return "继续观察";
+  }
+
   function overview(site) {
     const root = make('section','overview');
     root.innerHTML = '<div class="page-head"><div><h1>策略对照</h1><div class="sub">沪深主板 · ' +
       esc(site.data_date) + ' · 2026 年复查段</div></div></div>';
     const list = site.strategies.filter(s => s.research);
     root.append(make('p','caption','每个信号日先取评分前三，再对各日等权。超额相对沪深 300，观察至参考开盘后第 5 个交易日收盘。'));
-    root.append(make('div','panel',table(['策略','当日','版本','有效日','基线超额','当前超额','平均下探','复盘'],
+    root.append(make('div','panel',table(['策略','当日','研究版本','有效日','基线超额','当前超额','平均下探','复查结论','复盘'],
       list.map(s => {
         const {top,base,tag} = s.research;
         return tr([menuLink(s.name,s.display), s.selection_date===site.data_date ? s.selection_count : '未更新',
-          esc(tag),top.days,pc(base.daily_excess),pc(top.daily_excess),pc(top.trough),menuLink(s.name,'版本明细','study')]);
+          esc(tag),top.days,pc(base.daily_excess),pc(top.daily_excess),pc(top.trough),conclusion(top),menuLink(s.name,'版本明细','study')]);
       }))));
     root.append(make('p','caption','2026 年走势已用于分析失败模式。复查只能说明历史差异。分时和竞价样本集中在少数交易日。'));
     $('main').replaceChildren(root);
@@ -221,7 +227,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     bar.append(searchBox,order,scope);
     host.replaceChildren(bar,body,pager);
     const value=r=>run ? r[horizon]?.[1] : r.latest;
-    const labels=run ? ['信号日','股票','当日排名','得分','参考开盘','期末','超额','上冲','下探','走势'] :
+    const labels=run ? ['信号日','股票','当日排名','得分','参考开盘','观察至','期末','超额','上冲','下探','走势'] :
       ['信号日','股票','来源','版本','得分','1 日','3 日','5 日','10 日','20 日','至今','走势'];
     let page=0;
     function draw() {
@@ -246,7 +252,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         const whole=[esc(r.day),'<b>'+esc(r.name)+'</b> <small>'+esc(r.code)+'</small>'];
         const item=r[horizon];
         const button='<button class="btn" data-row="'+i+'">K 线</button>';
-        return run ? tr([...whole,r.rank,fmt(r.score),r.start?fmt(r.price):esc(r.status),
+        return run ? tr([...whole,r.rank,fmt(r.score),r.start?fmt(r.price):esc(r.status),esc(item?.[0] || r.status),
           ...[1,2,3,4].map(k=>pc(item?.[k])),button]) :
           tr([...whole,tags[r.source]||'历史',esc(r.version),fmt(r.score),...[1,3,5,10,20,'latest'].map(k=>pc(r[k])),button]);
       }));
@@ -279,6 +285,13 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     const rows=months.map(([m,v])=>tr([esc(m),v.days,pc(v.excess)]));
     let result='<details class="versions"><summary>前三名 5 日超额为正的月份　'+positive+' / '+months.length+
       '</summary>'+table(['信号月份','有效信号日','按日等权超额'],rows)+'</details>';
+    if (d.stability) {
+      const {rank_ic,ic_days,interval}=d.stability;
+      result+='<div class="panel"><div class="chart-title">2026 年排序复核 · 5 日</div>'+
+        '<p>同日分数与超额的秩相关均值 <b>'+(rank_ic==null?'—':num(rank_ic,4))+'</b>（'+ic_days+' 日）。'+
+        (interval?'前三名日均超额的 95% 重抽样区间为 '+pc(interval[0])+' 至 '+pc(interval[1])+'。':'有效信号日不足，未计算区间。')+'</p>'+
+        '<p class="caption">同日须有至少 5 只可比较的股票。正相关表示高分股更常排在涨幅前列。区间按连续 20 个交易日分块重抽 2,000 次，仅反映历史波动，未校正多版本筛选。</p></div>';
+    }
     if (d.behavior) {
       const stats=['低分组','高分组','每日前三'].flatMap((label,j)=>
         d.behavior[['low','high','top'][j]].map((v,i)=>tr([label,['抗跌','横盘进攻','跟涨'][i],v.days,

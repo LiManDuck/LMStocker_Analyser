@@ -2,6 +2,7 @@
 import csv
 import json
 import sqlite3
+import zlib
 from collections import defaultdict
 from pathlib import Path
 
@@ -75,10 +76,49 @@ def monthly(rows):
     return {m: dict(days=len(v), excess=round(float(np.mean(v)), 3)) for m,v in sorted(months.items())}
 
 
+def midrank(x):
+    """同分取平均秩。"""
+    _, inv, counts = np.unique(x, return_inverse=True, return_counts=True)
+    return (counts.cumsum() - (counts - 1) / 2)[inv]
+
+
+def stability(rows, calendar):
+    """同日可比较的信号才算秩相关。按日历的连续区块重抽样，保留无信号日。"""
+    by_date = defaultdict(list)
+    for r in rows:
+        if "5" in r:
+            by_date[r["day"]].append(r)
+    daily = np.full(len(calendar), np.nan)
+    ic = []
+    for i, day in enumerate(calendar):
+        group = by_date.get(day, [])
+        top = [r["5"][2] for r in group if r["rank"] <= 3]
+        if top:
+            daily[i] = np.mean(top)
+        if len(group) >= 5:
+            x = midrank([r["score"] for r in group])
+            y = midrank([r["5"][2] for r in group])
+            if np.ptp(x) and np.ptp(y):
+                ic.append(np.corrcoef(x, y)[0, 1])
+    result = {"ic_days": len(ic), "rank_ic": round(float(np.mean(ic)), 4) if ic else None}
+    if np.isfinite(daily).sum() < 30 or len(calendar) < 60:
+        return result
+    width = 20
+    rng = np.random.default_rng(20261215)
+    starts = rng.integers(0, len(calendar), size=(2000, (len(calendar)+width-1)//width))
+    indices = (starts[:, :, None] + np.arange(width)).reshape(len(starts), -1)[:, :len(calendar)]
+    draws = daily[indices % len(calendar)]
+    means = np.nanmean(draws[np.isfinite(draws).any(axis=1)], axis=1)
+    result["interval"] = np.percentile(means, [2.5, 97.5]).round(3).tolist()
+    return result
+
+
 def audit(path: Path, root: Path, output: Path):
     output.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path)
     names = json.loads((root/"names.json").read_text())
+    raw, = db.execute("SELECT body FROM prices WHERE code='index'").fetchone()
+    calendar = [d for d in json.loads(zlib.decompress(raw))[0] if d.startswith("2026-")]
     cases = {}
     settings = {}
     with (output/"versions.csv").open("w", encoding="utf-8-sig", newline="") as f:
@@ -115,7 +155,8 @@ def audit(path: Path, root: Path, output: Path):
                         details, = db.execute("SELECT details FROM signals WHERE strategy=? AND version=? AND day=? AND code=?",
                                               (key,v["tag"],r["day"],r["code"])).fetchone()
                         examples.append(dict(r, name=names[r["code"]], values=json.loads(details)))
-                cases[key] = dict(tag=v["tag"], monthly=monthly(rows), examples=examples)
+                cases[key] = dict(tag=v["tag"], monthly=monthly(rows), examples=examples,
+                                  stability=stability(rows, calendar))
                 if key==PROB and v["bounds"]:
                     cases[key]["behavior"] = conditional_follow(load_prices(db), rows, v["bounds"])
     write_json(output/"diagnostics.json", cases)
