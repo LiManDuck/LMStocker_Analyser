@@ -115,7 +115,8 @@ def find_signals(code, history, config, restrict_recent=False):
                     continue
             # 中间破首板次数（v4）：超过 A 最高价的天数 <= max(3, 间隔/4)
             if seg_h.size and highs[a] > 0:
-                break_high_days = int(np.sum(seg_h > highs[a]))
+                test_prices = closes[a+1:b] if config.count_close_only else seg_h
+                break_high_days = int(np.sum(test_prices > highs[a]))
                 max_break_days = max(3, int(interval / 4))
                 if break_high_days > max_break_days:
                     continue
@@ -129,6 +130,8 @@ def find_signals(code, history, config, restrict_recent=False):
                     rng = (float(np.max(win)) - float(np.min(win))) / float(np.min(win)) * 100.0
                     if rng > config.sideways_range_pct:
                         continue
+            if config.confirm_breakout and (closes[b] <= highs[a] or volumes[a+1:b].mean() >= volumes[a]):
+                continue
             chosen_a = a
             break  # 取最近一个满足条件的 A
 
@@ -140,7 +143,8 @@ def find_signals(code, history, config, restrict_recent=False):
         seg_h = highs[a + 1:b]
         min_low = float(np.min(seg)) if seg.size else float(opens[a])
         max_high = float(np.max(seg_h)) if seg_h.size else float(highs[a])
-        break_high_days = int(np.sum(seg_h > highs[a])) if (seg_h.size and highs[a] > 0) else 0
+        test_prices = closes[a+1:b] if config.count_close_only else seg_h
+        break_high_days = int(np.sum(test_prices > highs[a])) if (seg_h.size and highs[a] > 0) else 0
         break_pct = (opens[a] - min_low) / opens[a] * 100.0 if opens[a] > 0 else 0.0
         mid_high_pct = (max_high - highs[a]) / highs[a] * 100.0 if highs[a] > 0 else 0.0
         vol_ratio = (volumes[b] / volumes[a]) if volumes[a] > 0 else 0.0

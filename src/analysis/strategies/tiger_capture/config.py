@@ -66,6 +66,8 @@ class TigerCaptureConfig:
 
     # === 数据需求 ===
     min_history_days: int = 90
+    count_close_only: bool = False   # 整理期仅统计收盘站上 A 高点的交易日
+    confirm_breakout: bool = False   # B 收盘须越过 A 高，且整理期平均量低于 A
 
     @classmethod
     def from_dict(cls, d):

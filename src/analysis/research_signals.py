@@ -116,6 +116,20 @@ for key, params, days in (
     ])
 
 
+# 九阳股份案例触发的事后假设，逐级只改变一个限制，保留 v4 作为独立对照。
+_close_test = dict(count_close_only=True)
+_range_test = dict(**_close_test, sideways_range_pct=15.)
+_volume_test = dict(**_range_test, retest_volume_mult=2/3)
+VARIANTS[CAP].extend([
+    Variant("R3a", "仅用收盘判定整理期越线次数，盘中最高价上限仍保留", _close_test),
+    Variant("R3b", "R3a 的首板前 20 日振幅上限放宽至 15%", _range_test),
+    Variant("R3c", "R3b 的 B/A 量比下限降至 2/3，保留 B 涨幅排名", _volume_test),
+    Variant("R3d", "R3c 要求整理期缩量且 B 收盘突破 A 高点", dict(**_volume_test, confirm_breakout=True)),
+    Variant("R3e", "R3d 改用缩量、支撑、收盘位置和涨幅排序",
+            dict(**_volume_test, confirm_breakout=True), "support"),
+])
+
+
 def heat_score(key, s, h, strict):
     i = s.signal_index - int(key == WEAK)
     if i < 60:
