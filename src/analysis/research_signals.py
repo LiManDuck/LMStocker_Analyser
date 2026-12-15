@@ -7,6 +7,7 @@ from functools import partial
 import numpy as np
 
 from .strategies.base import StrategySignal
+from .front_rank import BASE, TRAIT, EXPERIMENTS, rerank
 from .strategies.bottom_volume_board.signal import find_signals as bottom
 from .strategies.conditional_strength import conditional_signals
 from .strategies.market_regime_strategy.signal import evaluate_day
@@ -128,6 +129,12 @@ VARIANTS[CAP].extend([
     Variant("R3e", "R3d 改用缩量、支撑、收盘位置和涨幅排序",
             dict(**_volume_test, confirm_breakout=True), "support"),
 ])
+
+
+for key, parent in BASE.items():
+    original = next(v for v in VARIANTS[key] if v.tag == parent)
+    VARIANTS[key].extend(replace(original,tag=tag,style='rank',note=f"{parent} · {TRAIT[key]} · {note}")
+                         for tag,note in EXPERIMENTS.items())
 
 
 def heat_score(key, s, h, strict):
@@ -259,6 +266,10 @@ def weak_score(gap, boards, ratio):
 
 
 def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction=None):
+    if version.style=='rank':
+        parent = next(v for v in VARIANTS[key] if v.tag == BASE[key])
+        rows = events(key,parent,code,h,bench,lookup,minutes,auction)
+        return [r for s in rows if (r:=rerank(key,version.tag,s,h,bench)) is not None]
     cfg = version.config(key)
     if key == PULSE:
         return intraday_events(code, h, minutes, cfg)

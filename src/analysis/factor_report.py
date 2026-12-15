@@ -161,7 +161,9 @@ def report(path: Path, output: Path):
                 write_json(output/key/f"{entry['tag']}-{year}.json", subset)
             print(" ", entry["tag"], len(rows), flush=True)
         if meta.get("rank_first"):
-            selected, reason = rank_choice(versions, meta.get("baselines",{}).get(key))
+            parent = meta.get("baselines",{}).get(key)
+            contenders = [v for v in versions if not parent or v["tag"]==parent or v["tag"] in meta["trials"]]
+            selected, reason = rank_choice(contenders, parent)
         else:
             selected, reason = choose(versions)
         write_json(output/key/"summary.json", dict(meta, run=path.stem, strategy=key,
