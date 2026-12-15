@@ -1,0 +1,14 @@
+{
+  "strategy": "ref_high_tight_flag",
+  "total_signals": 16,
+  "valid_signals": 16,
+  "win_count": 4,
+  "loss_count": 12,
+  "win_rate": 0.25,
+  "avg_return_pct": -1.6,
+  "median_return_pct": -1.5,
+  "max_return_pct": 16.36,
+  "min_return_pct": -8.25,
+  "sharpe": -0.246,
+  "trade_count": 16
+}

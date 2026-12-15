@@ -403,7 +403,7 @@ class BaseGenerator:
             if hist is None:
                 continue
             sig = row.get('signal_date_') or ''
-            end_d = (row.get('exit_date') or row.get('buy_date') or '')
+            end_d = (row.get('exit_date') or row.get('sell_date') or row.get('buy_date') or '')
             if not end_d:
                 # 火车轨等按 fN 卖出：取最长持有期对应的卖出日
                 for k in ('f10_sell_date', 'f5_sell_date', 'f3_sell_date', 'f2_sell_date', 'f1_sell_date'):

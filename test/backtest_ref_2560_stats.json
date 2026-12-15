@@ -1,0 +1,14 @@
+{
+  "strategy": "ref_2560",
+  "total_signals": 100,
+  "valid_signals": 100,
+  "win_count": 48,
+  "loss_count": 52,
+  "win_rate": 0.48,
+  "avg_return_pct": -0.6,
+  "median_return_pct": -0.3,
+  "max_return_pct": 30.05,
+  "min_return_pct": -19.58,
+  "sharpe": -0.086,
+  "trade_count": 100
+}

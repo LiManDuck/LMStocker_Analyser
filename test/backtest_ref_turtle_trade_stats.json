@@ -1,0 +1,14 @@
+{
+  "strategy": "ref_turtle_trade",
+  "total_signals": 3870,
+  "valid_signals": 3800,
+  "win_count": 1611,
+  "loss_count": 2189,
+  "win_rate": 0.4239,
+  "avg_return_pct": -0.34,
+  "median_return_pct": -0.77,
+  "max_return_pct": 52.66,
+  "min_return_pct": -27.75,
+  "sharpe": -0.047,
+  "trade_count": 3870
+}

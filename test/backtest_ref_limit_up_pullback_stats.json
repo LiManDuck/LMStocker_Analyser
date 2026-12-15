@@ -1,0 +1,14 @@
+{
+  "strategy": "ref_limit_up_pullback",
+  "total_signals": 8,
+  "valid_signals": 8,
+  "win_count": 3,
+  "loss_count": 5,
+  "win_rate": 0.375,
+  "avg_return_pct": -3.06,
+  "median_return_pct": -1.42,
+  "max_return_pct": 5.43,
+  "min_return_pct": -17.03,
+  "sharpe": -0.435,
+  "trade_count": 8
+}

@@ -58,6 +58,8 @@ class SignalTrade:
     holding_days: int
     score: float
     values: Dict[str, float] = field(default_factory=dict)  # 策略专属明细（如 vol_ratio）
+    buy_date: str = ''
+    sell_date: str = ''
 
 
 @dataclass
@@ -123,6 +125,8 @@ class StrategyBacktester:
             buy_price = float(closes[b])
             if buy_price <= 0:
                 continue
+            dates = list(getattr(history, 'dates', None) or [])
+            buy_date = str(dates[b])[:10] if b < len(dates) else sig.signal_date
             sell_idx = b + self.forward_days
             if sell_idx >= n:
                 # 持有期越界，无法卖出（仍记录，但 forward_return=None）
@@ -131,9 +135,11 @@ class StrategyBacktester:
                     signal_date=sig.signal_date, signal_index=b,
                     buy_price=buy_price, sell_price=None,
                     forward_return=None, holding_days=n - 1 - b,
-                    score=sig.score, values=dict(sig.values)))
+                    score=sig.score, values=dict(sig.values),
+                    buy_date=buy_date, sell_date=''))
                 continue
             sell_price = float(closes[sell_idx])
+            sell_date = str(dates[sell_idx])[:10] if sell_idx < len(dates) else ''
             # 扣交易成本：买入+卖出各 cost_bps/1e4
             cost = self.cost_bps / 1e4
             gross = sell_price / buy_price - 1.0
@@ -143,7 +149,8 @@ class StrategyBacktester:
                 signal_date=sig.signal_date, signal_index=b,
                 buy_price=buy_price, sell_price=sell_price,
                 forward_return=net, holding_days=self.forward_days,
-                score=sig.score, values=dict(sig.values)))
+                score=sig.score, values=dict(sig.values),
+                buy_date=buy_date, sell_date=sell_date))
         return trades
 
     # ---------- 统计 ----------

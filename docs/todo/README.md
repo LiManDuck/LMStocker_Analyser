@@ -14,11 +14,12 @@
 
 **待确认**：窗口 N、分布距离度量、聚合方式（中位数/排名和）、与现有策略的融合方式。
 
-## 2. 参考仓策略的实现补齐
+## 2. 参考仓策略（已实现，前端待接入）
 
-- Sequoia-X：TurtleTrade、MaVolume、HighTightFlag、LimitUpShakeout、UptrendLimitDown、RpsBreakout、PrivatePlacement。
-- KHunter：金三角、仙人指路、低吸企稳、突破阻力、主升浪回踩、早晨之星、龙头策略、新股回撤、多金叉、涨停回踩、超跌反弹、多方炮、2560 选股等。
-- 目标：都按本仓 \`base.Strategy\` 接口实现（只选股，不要交易模块），并接入前端。
+- Sequoia-X 6 个技术策略 + 定增公告脚本、KHunter 13 个策略已全部按本仓 base.Strategy 接口实现（只选股，不要交易模块）。
+- 已完成：注册进 STRATEGY_REGISTRY；run_momentum_scan、StrategyBacktester 注入 RPS/动量；run_strategy_backtest.py --strategies ref_... 可跑；已跑一轮 csi300 回测落在 test/。
+- 前端暂未接入（仍是 6 个主策略），主要是数据体量/侧边栏取舍；如需接入可加 group=参考策略 的 front generator，并执行 run_recompute 回填历史。
+- 数据限制：ref_leader 缺封板时间/换手/市值；TurtleTrade 成交额近似；低位九转为简化状态机。
 
 ## 3. 数据存储
 

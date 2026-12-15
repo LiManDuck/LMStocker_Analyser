@@ -1,0 +1,14 @@
+{
+  "strategy": "ref_multi_party_cannon",
+  "total_signals": 54,
+  "valid_signals": 53,
+  "win_count": 17,
+  "loss_count": 36,
+  "win_rate": 0.3208,
+  "avg_return_pct": -2.32,
+  "median_return_pct": -2.65,
+  "max_return_pct": 16.85,
+  "min_return_pct": -16.56,
+  "sharpe": -0.32,
+  "trade_count": 54
+}

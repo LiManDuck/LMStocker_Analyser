@@ -1,0 +1,14 @@
+{
+  "strategy": "ref_oversold_rebound",
+  "total_signals": 26,
+  "valid_signals": 26,
+  "win_count": 14,
+  "loss_count": 12,
+  "win_rate": 0.5385,
+  "avg_return_pct": 0.18,
+  "median_return_pct": 0.45,
+  "max_return_pct": 16.99,
+  "min_return_pct": -11.72,
+  "sharpe": 0.029,
+  "trade_count": 26
+}

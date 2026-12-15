@@ -1,0 +1,14 @@
+{
+  "strategy": "ref_main_uptrend_dip_buy",
+  "total_signals": 9,
+  "valid_signals": 9,
+  "win_count": 1,
+  "loss_count": 8,
+  "win_rate": 0.1111,
+  "avg_return_pct": -5.07,
+  "median_return_pct": -4.7,
+  "max_return_pct": 3.14,
+  "min_return_pct": -11.94,
+  "sharpe": -1.196,
+  "trade_count": 9
+}

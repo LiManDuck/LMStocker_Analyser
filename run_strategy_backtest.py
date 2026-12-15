@@ -73,16 +73,18 @@ def dump_results(stats_map, universe_records, params, output_dir, benchmark):
         with open(csv_path, 'w', encoding='utf-8-sig', newline='') as f:
             writer = csv.writer(f)
             writer.writerow(['strategy', 'code', 'name', 'type', 'signal_date',
-                             'signal_index', 'buy_price', 'sell_price',
-                             'forward_return_pct', 'holding_days', 'score',
-                             'values_json'])
+                             'buy_date', 'exit_date', 'signal_index', 'buy_price',
+                             'sell_price', 'exit_price', 'forward_return_pct', 'ret_pct',
+                             'holding_days', 'score', 'values_json'])
             for t in stats.trades:
                 fwd = '' if t.forward_return is None else f'{t.forward_return*100:.4f}'
                 sell = '' if t.sell_price is None else f'{t.sell_price:.4f}'
                 writer.writerow([
                     t.strategy, t.code, name_map.get(t.code, ''),
-                    type_map.get(t.code, 'stock'), t.signal_date, t.signal_index,
-                    f'{t.buy_price:.4f}', sell, fwd, t.holding_days,
+                    type_map.get(t.code, 'stock'), t.signal_date,
+                    getattr(t, 'buy_date', ''), getattr(t, 'sell_date', ''),
+                    t.signal_index,
+                    f'{t.buy_price:.4f}', sell, sell, fwd, fwd, t.holding_days,
                     f'{t.score:.4f}', json.dumps(t.values, ensure_ascii=False),
                 ])
 

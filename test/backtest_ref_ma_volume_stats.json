@@ -1,0 +1,14 @@
+{
+  "strategy": "ref_ma_volume",
+  "total_signals": 545,
+  "valid_signals": 530,
+  "win_count": 224,
+  "loss_count": 306,
+  "win_rate": 0.4226,
+  "avg_return_pct": -0.74,
+  "median_return_pct": -0.8,
+  "max_return_pct": 43.58,
+  "min_return_pct": -22.31,
+  "sharpe": -0.119,
+  "trade_count": 545
+}

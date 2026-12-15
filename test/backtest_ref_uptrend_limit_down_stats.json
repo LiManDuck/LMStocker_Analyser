@@ -1,0 +1,14 @@
+{
+  "strategy": "ref_uptrend_limit_down",
+  "total_signals": 12,
+  "valid_signals": 12,
+  "win_count": 2,
+  "loss_count": 10,
+  "win_rate": 0.1667,
+  "avg_return_pct": -5.48,
+  "median_return_pct": -6.92,
+  "max_return_pct": 5.28,
+  "min_return_pct": -17.59,
+  "sharpe": -0.83,
+  "trade_count": 12
+}

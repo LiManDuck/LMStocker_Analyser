@@ -1,0 +1,14 @@
+{
+  "strategy": "ref_morning_star",
+  "total_signals": 64,
+  "valid_signals": 63,
+  "win_count": 28,
+  "loss_count": 35,
+  "win_rate": 0.4444,
+  "avg_return_pct": -0.55,
+  "median_return_pct": -0.89,
+  "max_return_pct": 17.28,
+  "min_return_pct": -21.5,
+  "sharpe": -0.064,
+  "trade_count": 64
+}

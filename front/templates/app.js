@@ -262,7 +262,7 @@
       if (r.signal_date_b) add(r.signal_date_b, 'B板');
       if (!r.signal_date_b && (r.signal_date || r.signal_date_)) add(r.signal_date || r.signal_date_, '信号');
       if (r.buy_date) add(r.buy_date, '买');
-      if (r.exit_date) add(r.exit_date, '卖');
+      if (r.exit_date || r.sell_date) add(r.exit_date || r.sell_date, '卖');
       if (r.f1_sell_date) add(r.f1_sell_date, '1日');
       lines = [];
       if (r.y_close) lines.push({ label: '昨收', value: Number(r.y_close) });
@@ -274,7 +274,8 @@
     if (mode === 'backtest') {
       var bits = [];
       if (stock.buy_date) bits.push('买入 ' + stock.buy_date + '@' + num(stock.buy_price));
-      if (stock.exit_date) bits.push('卖出 ' + stock.exit_date + '@' + num(stock.exit_price));
+      var sd = stock.exit_date || stock.sell_date;
+      if (sd) bits.push('卖出 ' + sd + '@' + num(stock.exit_price || stock.sell_price));
       if (stock.ret_pct !== undefined && stock.ret_pct !== '') bits.push('收益 ' + pct(stock.ret_pct));
       if (bits.length) title += ' · ' + bits.join(' ');
     } else if (stock.detail) {
