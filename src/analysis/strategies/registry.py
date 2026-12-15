@@ -124,7 +124,7 @@ def run_momentum_scan(
         }
     """
     from src.data.history_fetcher import (
-        fetch_deep_history_sync, fetch_benchmark_history_sync
+        fetch_deep_history_sync, benchmark_series, align_benchmark
     )
 
     records = _normalize_universe(universe)
@@ -159,9 +159,9 @@ def run_momentum_scan(
     if history_map is None:
         history_map = fetch_deep_history_sync(codes, max_concurrent=max_concurrent)
     bench_sym = _resolve_benchmark(benchmark)
-    bench_closes = fetch_benchmark_history_sync(bench_sym)
+    bench_closes = benchmark_series(bench_sym)
     logger.info(f"深历史: {len(history_map)}/{len(codes)} 只; 基准 {bench_sym}: "
-                f"{'有' if bench_closes is not None else '无'}")
+                f"{'有' if bench_closes else '无'}")
 
     # 1b. 火车轨策略需全市场横截面 RPS：预算矩阵并注入策略实例
     railroad = next((s for s in strategies if s.name == 'railroad_strategy'), None)
@@ -194,8 +194,9 @@ def run_momentum_scan(
     # 2. 各策略算分（传入 StockHistory）
     per_strategy: Dict[str, Dict] = {s.name: {} for s in strategies}
     for code, hist in history_map.items():
+        aligned = align_benchmark(hist, bench_closes)
         for s in strategies:
-            res = s.compute(code, hist, bench_closes)
+            res = s.compute(code, hist, aligned)
             if res is not None:
                 per_strategy[s.name][code] = res
 

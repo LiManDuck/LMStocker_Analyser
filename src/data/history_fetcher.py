@@ -14,6 +14,8 @@ import aiohttp
 import numpy as np
 import time
 import json
+import tempfile
+import math
 import os
 import logging
 import random
@@ -97,7 +99,7 @@ class DeepHistoryFetcher:
         if not ignore_freshness and self.force:
             return None
         try:
-            if time.time() - os.path.getmtime(path) > CACHE_EXPIRE_DAYS * 86400:
+            if not ignore_freshness and time.time() - os.path.getmtime(path) > CACHE_EXPIRE_DAYS * 86400:
                 return None
             with open(path, 'r', encoding='utf-8') as f:
                 obj = json.load(f)
@@ -124,7 +126,7 @@ class DeepHistoryFetcher:
             # 但若该股票本身上市时间短（short=True），则不再每次重拉。
             # 只要缓存未过期且字段完整，就接受（可能短于本次请求 count —— 上市时间短的股票
             # 永远拉不到 count 根，若坚持长度会导致每次启动都重拉、在慢网络下卡死）。
-            if len(volumes) == len(closes):
+            if dates and all(len(a) == len(dates) for a in (opens, closes, highs, lows, volumes)) and dates == sorted(set(dates)):
                 # 截断到本次请求的 count（取最近 self.count 根），避免不同 count 混用导致
                 # 个股历史与基准长度不一致（如 800 根缓存被 320 根请求复用）
                 return StockHistory(
@@ -141,13 +143,14 @@ class DeepHistoryFetcher:
     def _save_cache(self, symbol: str, dates, opens, closes, highs, lows, volumes):
         try:
             os.makedirs(CACHE_DIR, exist_ok=True)
-            with open(self._cache_path(symbol), 'w', encoding='utf-8') as f:
+            with tempfile.NamedTemporaryFile("w", dir=CACHE_DIR, delete=False) as f:
                 json.dump({
                     'symbol': symbol, 'saved_at': datetime.now().isoformat(),
                     'dates': dates, 'opens': opens, 'closes': closes,
                     'highs': highs, 'lows': lows, 'volumes': volumes,
                     'short': len(closes) < self.count,
                 }, f)
+            os.replace(f.name, self._cache_path(symbol))
         except Exception as e:
             logger.debug(f"写缓存失败 {symbol}: {e}")
 
@@ -193,15 +196,21 @@ class DeepHistoryFetcher:
             if len(row) < 6:
                 continue
             try:
-                dates.append(str(row[0]))
-                opens.append(float(row[1]))
-                closes.append(float(row[2]))
-                highs.append(float(row[3]))
-                lows.append(float(row[4]))
-                v = row[5] if len(row) > 5 else 0
-                volumes.append(float(v) if v not in ('', None) else 0.0)
+                day = datetime.strptime(str(row[0]), "%Y-%m-%d").date().isoformat()
+                o, c, h, low = map(float, row[1:5])
+                vol = float(row[5] or 0)
             except (ValueError, TypeError):
                 continue
+            if not all(map(math.isfinite, (o, c, h, low, vol))) or min(o, c, h, low) <= 0:
+                continue
+            if dates and day <= dates[-1]:
+                return None
+            dates.append(day)
+            opens.append(o)
+            closes.append(c)
+            highs.append(h)
+            lows.append(low)
+            volumes.append(vol)
         if len(closes) < 60:
             return None
         dates, (opens, closes, highs, lows, volumes) = _drop_intraday_partial(
@@ -286,7 +295,8 @@ class DeepHistoryFetcher:
             text = await self._fetch_text(session, url)
             parsed = self._parse_klines(text, symbol)
             if parsed is None:
-                return None
+                fallback = self._load_cache(symbol, ignore_freshness=True)
+                return fallback.closes if fallback else None
             dates, opens, closes, highs, lows, volumes = parsed
             self._save_cache(symbol, dates, opens, closes, highs, lows, volumes)
             return np.array(closes, dtype=float)
@@ -302,7 +312,7 @@ def cleanup_expired_cache():
             continue
         path = os.path.join(CACHE_DIR, f)
         try:
-            if time.time() - os.path.getmtime(path) > CACHE_EXPIRE_DAYS * 86400:
+            if not ignore_freshness and time.time() - os.path.getmtime(path) > CACHE_EXPIRE_DAYS * 86400:
                 os.remove(path)
                 removed += 1
         except OSError:
@@ -317,6 +327,25 @@ def fetch_deep_history_sync(codes: List[str], max_concurrent: int = 20,
     """同步包装：批量获取深历史(OHLCV)。"""
     fetcher = DeepHistoryFetcher(max_concurrent=max_concurrent, count=count, force=force)
     return asyncio.run(fetcher.fetch_many(codes))
+
+
+def local_history(symbol, count=800):
+    """显式离线读，不触发外部接口。"""
+    return DeepHistoryFetcher(count=count)._load_cache(symbol, ignore_freshness=True)
+
+
+def benchmark_series(symbol='sh000300', count=800, force=False, offline=False):
+    """收盘价和日期来自同一份快照，禁止把停牌股按数组末端对齐。"""
+    if not offline:
+        asyncio.run(DeepHistoryFetcher(count=count, force=force).fetch_benchmark(symbol))
+    hist = local_history(symbol, count)
+    return dict(zip(hist.dates, hist.closes)) if hist else {}
+
+
+def align_benchmark(history, by_date):
+    if not by_date:
+        return None
+    return np.array([by_date.get(d, np.nan) for d in history.dates], dtype=float)
 
 
 def fetch_benchmark_history_sync(symbol: str = 'sh000300',

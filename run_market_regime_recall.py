@@ -100,7 +100,8 @@ def main():
     print("\n拉取深历史：%d 只 x %d 日 ..." % (len(codes), args.history_count))
     fetcher = DeepHistoryFetcher(max_concurrent=20, count=args.history_count)
     history_map = asyncio.run(fetcher.fetch_many(codes))
-    bench = asyncio.run(fetcher.fetch_benchmark(bench_sym))
+    from src.data.history_fetcher import benchmark_series
+    bench = benchmark_series(bench_sym, args.history_count) or None
     logger.info("深历史: %d/%d 只成功; 基准 %s: %s", len(history_map), len(codes), bench_sym, "有" if bench is not None else "无")
 
     print("\n生成回测报告(market_regime %s)..." % args.version)

@@ -30,7 +30,7 @@ import sys
 import os
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..'))
 from config.strategy_config import BACKTEST_PARAMS
-from src.data.history_fetcher import DeepHistoryFetcher, StockHistory, fetch_benchmark_history_sync
+from src.data.history_fetcher import DeepHistoryFetcher, StockHistory, benchmark_series, align_benchmark
 from src.analysis.strategies.base import Strategy, StrategySignal
 from src.analysis.strategies.registry import get_strategy, list_strategies, _resolve_benchmark
 
@@ -235,7 +235,7 @@ class StrategyBacktester:
         bench_closes = None
         try:
             bench_sym = _resolve_benchmark(self.benchmark)
-            bench_closes = fetch_benchmark_history_sync(bench_sym, count=self.history_count)
+            bench_closes = benchmark_series(bench_sym, count=self.history_count)
             logger.info(f"回测基准 {bench_sym}: {'有' if bench_closes is not None else '无'} ({len(bench_closes) if bench_closes is not None else 0} 根)")
         except Exception as e:
             logger.warning(f"获取基准失败(动量将退化为原始动量): {e}")
@@ -246,7 +246,7 @@ class StrategyBacktester:
             all_trades: List[SignalTrade] = []
             for code, hist in history_map.items():
                 try:
-                    all_trades.extend(self._backtest_one(strat, code, hist, benchmark_closes=bench_closes))
+                    all_trades.extend(self._backtest_one(strat, code, hist, benchmark_closes=align_benchmark(hist, bench_closes)))
                 except Exception as e:
                     logger.debug(f"回测 {strat.name}@{code} 异常: {e}")
             stats = self._summarize(strat.name, all_trades)

@@ -50,14 +50,16 @@ def evaluate_day(stock_closes, bench_closes, i, config):
     if bench_closes is None or i >= len(bench_closes):
         return None, None
 
+    if not np.isfinite(bench_closes[i]) or bench_closes[i] <= 0:
+        return None, None
     rows = []
     wsum = 0.0
     csum = 0.0
     for w in windows:
         base_s = stock_closes[i - w]
         base_b = bench_closes[i - w]
-        if base_s <= 0 or base_b <= 0:
-            continue
+        if base_s <= 0 or not np.isfinite(base_b) or base_b <= 0:
+            return None, None
         sr = stock_closes[i] / base_s - 1.0
         mr = bench_closes[i] / base_b - 1.0
         ex = sr - mr
@@ -141,8 +143,10 @@ def find_signals(code, history, config, restrict_recent=False, benchmark_closes=
     if n <= config.min_history_days or nb <= config.min_history_days:
         return []
 
-    # 按末端对齐（个股与基准可能因缓存 count 不同/停牌导致长度不一）
-    m = min(n, nb)
+
+    if n != nb:
+        return []
+    m = n
     stock = closes[-m:]
     bench = benchmark_closes[-m:]
     offset = n - m
@@ -191,7 +195,9 @@ def find_entry_signals(code, history, config, benchmark_closes=None):
     if n <= config.min_history_days or nb <= config.min_history_days:
         return []
 
-    m = min(n, nb)
+    if n != nb:
+        return []
+    m = n
     stock = closes[-m:]
     bench = benchmark_closes[-m:]
     offset = n - m
@@ -243,8 +249,9 @@ def check_latest(code, history, config, benchmark_closes=None):
     nb = len(benchmark_closes)
     if n <= config.min_history_days or nb <= config.min_history_days:
         return None
-    # 按末端对齐（个股与基准可能长度不一）
-    m = min(n, nb)
+    if n != nb:
+        return None
+    m = n
     stock = closes[-m:]
     bench = benchmark_closes[-m:]
     score, values = evaluate_day(stock, bench, m - 1, config)

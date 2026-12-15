@@ -81,7 +81,7 @@ class WeakToStrongBacktester:
         n = len(closes)
         if getattr(self.config, 'exit_mode', 'fixed_hold') == 'fixed_hold':
             exit_idx = min(buy_idx + max_hold, n - 1)
-            return exit_idx, float(closes[exit_idx]), 'max_hold' if exit_idx < n - 1 else 'still_holding'
+            return exit_idx, float(closes[exit_idx]), 'max_hold' if buy_idx + max_hold < n else 'still_holding'
         stop = self.config.drop_exit_pct / 100.0
         exit_idx = -1; exit_price = 0.0; reason = ''
         for t in range(buy_idx, min(buy_idx + max_hold + 1, n)):
@@ -92,14 +92,14 @@ class WeakToStrongBacktester:
                         exit_idx = t + 1
                         exit_price = float(opens[t + 1]) if opens[t + 1] > 0 else float(closes[t + 1])
                     elif t > buy_idx:
-                        exit_idx = t; exit_price = stop_level
+                        exit_idx = t; exit_price = min(float(opens[t]), stop_level)
                     else:
                         break
                     reason = 'stop'; break
         if exit_idx < 0:
             exit_idx = min(buy_idx + max_hold, n - 1)
             exit_price = float(closes[exit_idx])
-            reason = 'max_hold' if exit_idx < n - 1 else 'still_holding'
+            reason = 'max_hold' if buy_idx + max_hold < n else 'still_holding'
         return exit_idx, exit_price, reason
 
     def run(self, history_map, code2name=None):
@@ -153,14 +153,15 @@ class WeakToStrongBacktester:
 
     def _stats(self, trades):
         entered = len(trades)
-        closed = sum(1 for t in trades if t.exit_reason == 'stop')
-        still = sum(1 for t in trades if t.exit_reason == 'still_holding')
-        rets = [t.ret_pct for t in trades]
+        complete = [t for t in trades if t.exit_reason != 'still_holding']
+        closed = len(complete)
+        still = entered - closed
+        rets = [t.ret_pct for t in complete]
         realized = {}
         if rets:
             arr = np.array(rets, dtype=float)
             std = float(np.std(arr, ddof=1)) if len(arr) > 1 else 0.0
-            holdings = [t.holding_days for t in trades]
+            holdings = [t.holding_days for t in complete]
             realized = {
                 'valid': int(len(rets)),
                 'win_rate': round(float(np.mean(arr > 0)), 4),

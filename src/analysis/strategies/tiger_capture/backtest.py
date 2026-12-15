@@ -127,7 +127,7 @@ class TigerCaptureBacktester:
                 elif t > buy_idx:
                     # 当日盘中触发，按 -8% 价格卖出
                     exit_idx = t
-                    exit_price = stop_level
+                    exit_price = min(float(opens[t]), stop_level)
                 else:
                     break  # 买入当天触发且无次日数据，视为仍持有
                 reason = 'stop'
@@ -211,8 +211,8 @@ class TigerCaptureBacktester:
         entered = len(trades)
         closed = sum(1 for t in trades if t.exit_reason in ('stop', 'green'))
         still = sum(1 for t in trades if t.exit_reason == 'still_holding')
-        rets = [t.ret_pct for t in trades]
-        holdings = [t.holding_days for t in trades]
+        rets = [t.ret_pct for t in trades if t.exit_reason != 'still_holding']
+        holdings = [t.holding_days for t in trades if t.exit_reason != 'still_holding']
         realized = {}
         if rets:
             arr = np.array(rets, dtype=float)
