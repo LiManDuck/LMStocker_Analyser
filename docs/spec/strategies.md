@@ -43,8 +43,17 @@
 - 火车轨 RPS 用全市场横截面排名（\`_rps_lookup\`）；单股近似仅作兜底。
 - 历史选股重算用「切片历史」模拟当日可见数据（\`run_recompute.py\`）；分钟策略不做历史重算。
 
-## 参考仓策略（后端已实现，前端未展示）
+## 参考仓策略（已实现并接入前端）
 
-共 19 个：Sequoia-X 6 个技术策略 + KHunter 13 个，外加上定增公告脚本 ref_sequoia/private_placement.py。
-接口：compute() / generate_signals()；可用 registry.list_strategies() 查看；registry.run_momentum_scan(universe, strategy_names=[...]) 运行。
-ref_rps_breakout 的 RPS 与 ref_low_stabilize 的全市场动量排名由 registry 注入（build_site 未使用它们）。
+共 19 个：Sequoia-X 6 个技术策略 + KHunter 13 个，外加上定增公告脚本 ref_sequoia/private_placement.py（公告事件，未注册进策略）。
+
+- 接口：compute() / generate_signals()；registry.list_strategies() / run_momentum_scan() 可用。
+- 前端：`front/strategies/ref_strategies.py` 用工厂批量生成 19 个 generator，注册进 GENERATOR_CLASSES（侧边栏在 6 个主策略之后）。
+  - 「当日选股」= 基于最后一根日K（数据日 = 昨日）的 compute() 结果；**无信号不回退**（诚实显示「当日无信号」）。
+  - 「历史回测」= 单版本 `test:ref_xxx`，读 test/backtest_ref_xxx_{stats.json,trades.csv}（main_board 3193 只、800 根、持有 5 日）。
+  - K 线标注：信号日 + 策略参考线（MA5/10/20/25、平台高点、120日高点等，按 values 自动提取，最多 3 条）。
+- 回测结果（main_board，2026-12-15 跑，见 test/）：
+  - 表现较好：ref_new_stock_drawdown（胜率 64.5% / 均收 +6.63%）、ref_oversold_rebound（52.9% / +1.99%）、ref_low_stabilize（49.5% / +0.99%）。
+  - 多数策略胜率 <50% 且中位收益为负（分布右偏，少数大赢家拉高均值）。
+- 数据限制：ref_leader 缺封板时间/换手/市值（仅K线近似）；TurtleTrade 成交额用 volume×100×close 近似；低位九转为简化状态机。
+- 注入：ref_rps_breakout 的 RPS 与 ref_low_stabilize 的全市场动量排名在 build_site / run_recompute / StrategyBacktester 三处注入。

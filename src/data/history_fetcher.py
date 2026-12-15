@@ -49,6 +49,25 @@ class StockHistory:
         return len(self.closes)
 
 
+def _drop_intraday_partial(dates, arrays):
+    """收盘前拉取会带一根「当天」的未完成日K；盘中构建站点时应丢弃，保证最后一根是完整交易日。
+
+    规则：若最后一根日期 == 北京今天 且 当前北京时间 < 15:05（收盘+5分钟缓冲），则丢弃该根。
+    16:00 日更时（>=15:05）保留完整当天日K。
+    """
+    if not dates:
+        return dates, arrays
+    try:
+        from datetime import datetime, timezone, timedelta
+        now_bj = datetime.now(timezone.utc) + timedelta(hours=8)
+        today = now_bj.strftime('%Y-%m-%d')
+        if str(dates[-1])[:10] == today and now_bj.strftime('%H:%M') < '15:05':
+            return dates[:-1], [a[:-1] for a in arrays]
+    except Exception:
+        pass
+    return dates, arrays
+
+
 class DeepHistoryFetcher:
     """异步批量深历史获取器（OHLCV）。"""
 
@@ -94,6 +113,9 @@ class DeepHistoryFetcher:
                         return None
                 except Exception:
                     pass
+            # 盘中：丢弃缓存里可能存在的「当天未完成日K」（保证最后一根是完整交易日）
+            dates, (opens, closes, highs, lows, volumes) = _drop_intraday_partial(
+                dates, (opens, closes, highs, lows, volumes))
             # 旧缓存可能缺 volumes，视为无效以触发重取
             # 缓存长度须满足本次请求的 count（否则如火车轨回测要 500 根会拿到旧 320 根）；
             # 但若该股票本身上市时间短（short=True），则不再每次重拉。
@@ -177,6 +199,10 @@ class DeepHistoryFetcher:
                 volumes.append(float(v) if v not in ('', None) else 0.0)
             except (ValueError, TypeError):
                 continue
+        if len(closes) < 60:
+            return None
+        dates, (opens, closes, highs, lows, volumes) = _drop_intraday_partial(
+            dates, (opens, closes, highs, lows, volumes))
         if len(closes) < 60:
             return None
         return dates, opens, closes, highs, lows, volumes
