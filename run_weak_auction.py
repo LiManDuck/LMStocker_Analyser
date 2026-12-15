@@ -12,13 +12,14 @@
   python run_weak_auction.py --deploy      # 写数据后另外部署到 Cloudflare
   python run_weak_auction.py --dry-run     # 只打印，不写文件
 
-耗时（本机实测 ≈ 20s）：主力是日K缓存加载 ~4s + 腾讯批量行情 ~8s + 竞价量并发 ~5s，9:25 启动可在 9:30 前完成。
+时效依赖报价及历史首笔量可用性。早盘成交量和 09:30 首笔量均保留来源，不能保证在连续竞价前完成。
 说明：实盘「爆量」用「当日 09:30 竞价量 / 前 N 日竞价均量」；日线独立研究使用昨日成交量，见 docs/spec。
 """
 import os
 import sys
 import json
 import argparse
+from pathlib import Path
 import logging
 from datetime import datetime
 
@@ -200,6 +201,9 @@ def main():
 
     from front.build_site import load_universe, load_history, load_benchmark
     from front.charts import kline_payload
+    from front import desk
+    from config.stock_universe import is_main_board_code
+    from src.analysis.factor_report import write_json
     from src.analysis.strategies.weak_to_strong.config import WeakToStrongConfig
     from src.analysis.strategies.weak_to_strong.signal import (
         _limit_up_flags, _count_limit_up, limit_up_pct_for_code)
@@ -216,6 +220,9 @@ def main():
     previous_day = max((h.dates[-1] for h in hist_map.values() if h.dates), default=None)
     if not previous_day or previous_day >= today:
         log.error('竞价需前一收盘日的日线快照，终止以免错用当天数据')
+        return 1
+    if sum(h.dates[-1] == previous_day for h in hist_map.values()) < .8 * len(codes):
+        log.error("上一收盘日覆盖不足，保留已有快照")
         return 1
     # 1) 用日K历史预筛：前期强 + 昨日绿线
     pre = []
@@ -248,8 +255,8 @@ def main():
         return 1
     quotes = {c: q for c, q in quotes.items() if q["time"][:8] == _today_bj()
               and q["time"][8:14] >= "092500"}
-    if not quotes:
-        log.error("没有当天竞价完成后的报价，不覆盖已有记录")
+    if len(quotes) < .8 * len(pre):
+        log.error("有效当日报价仅 %d/%d，不覆盖已有记录", len(quotes), len(pre))
         return 1
     pending = []
     for c, c5, c10 in pre:
@@ -267,18 +274,27 @@ def main():
     # 2b) 竞价量比 = 今日 09:30 竞价量 / 前 N 日 09:30 竞价均量（腾讯 day/query）
     av_map = _auction_ratio_map([p[0] for p in pending], cfg)
     picks = []
+    observed = 0
     for c, c5, c10, q, open_up in pending:
         info = av_map.get(c) or {}
-        prev_vols = [v for _, v in (info.get('prev') or []) if v and v > 0][-int(cfg.vol_avg_days):]
+        previous = dict(info.get("prev") or [])
+        dates = hist_map[c].dates[-cfg.vol_avg_days:]
+        samples = [previous.get(d.replace("-", "")) for d in dates]
+        if not all(samples[-2:]):
+            continue
+        prev_vols = [v for v in samples if v and v > 0]
         # 优先用 day/query 的今日 09:30 竞价量；9:25 当时该行未生成时用实时行情成交量
+        volume_source = '09:30 首笔代理'
         today_vol = info.get('today')
         if not today_vol and q['time'][8:14] < '093000':
             today_vol = q.get('volume')
+            volume_source = '盘前快照'
         if today_vol is None or today_vol <= 0 or len(prev_vols) < 2:
             continue
         avg_vol = sum(prev_vols) / len(prev_vols)
         if avg_vol <= 0:
             continue
+        observed += 1
         vr = today_vol / avg_vol
         if vr < cfg.vol_ratio:
             continue
@@ -286,10 +302,14 @@ def main():
             'code': c, 'name': q['name'] or code2name.get(c, ''),
             'open': q['open'], 'prev_close': q['prev_close'],
             'open_up_pct': round(open_up, 2), 'vol_ratio': round(vr, 2),
+            'volume_source': volume_source, 'quote_time': q['time'],
             'auction_volume': round(today_vol, 2), 'prev_auction_avg': round(avg_vol, 2),
             'prev_auction_days': len(prev_vols),
-            'c5': c5, 'c10': c10, 'price': q.get('price') or q['open'],
+            'c5': c5, 'c10': c10, 'price': q['open'],
         })
+    if observed < .8 * len(pending):
+        log.error("高开候选的量比覆盖仅 %d/%d，不覆盖已有记录", observed, len(pending))
+        return 1
     from src.analysis.research_signals import weak_score
     for pick in picks:
         pick["score"] = weak_score(pick["open_up_pct"], pick["c10"], pick["vol_ratio"])
@@ -312,11 +332,12 @@ def main():
             kp['close'] = list(kp['close']) + [round(p.get('price') or p['open'], 3)]
             kp['volume'] = list(kp['volume']) + [None]
         stocks.append({
-            'rank': i + 1, 'code': p['code'], 'name': p['name'],
+            'signal_date': today, 'rank': i + 1, 'code': p['code'], 'name': p['name'],
             'price': round(float(p['open']), 2), 'score': p['score'],
             'detail': '弱转强(竞价): 高开+%.2f%% 量比%.2fx 近5日涨停%d次/近10日%d次' % (
                 p['open_up_pct'], p['vol_ratio'], p['c5'], p['c10']),
             'values': {
+                'volume_source': p['volume_source'], 'quote_time': p['quote_time'],
                 'limit_up_5d': float(p['c5']), 'limit_up_10d': float(p['c10']),
                 'open_up_pct': p['open_up_pct'], 'vol_ratio': p['vol_ratio'],
                 'auction_volume': p.get('auction_volume'),
@@ -340,7 +361,8 @@ def main():
         'strategy': 'weak_to_strong', 'display': '弱转强(竞价)',
         'scan_date': today, 'count': len(stocks), 'stocks': stocks,
         'kind': 'selection', 'benchmark': bench, 'source': 'auction_live', 'version': '竞价 v3',
-        'note': '9:25 集合竞价实时选股（竞价量比=今日竞价量/前N日竞价均量，腾讯 09:30 首笔量代理或盘前快照）',
+        'note': (f"腾讯盘前快照或 09:30 首笔量代理。有效报价 {len(quotes)}/{len(pre)}，"
+                 f"高开量比覆盖 {observed}/{len(pending)}。量比相对前期首笔均量。"),
         'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
     }
     if args.dry_run:
@@ -349,20 +371,15 @@ def main():
                                       'detail': s['detail']} for s in stocks]}, ensure_ascii=False, indent=1))
         return 0
 
-    sdir = os.path.join(args.out, 'data', 'weak_to_strong')
-    hdir = os.path.join(sdir, 'history')
-    os.makedirs(hdir, exist_ok=True)
-    with open(os.path.join(sdir, 'selection.json'), 'w', encoding='utf-8') as f:
-        json.dump(sel, f, ensure_ascii=False)
-    with open(os.path.join(hdir, today + '.json'), 'w', encoding='utf-8') as f:
-        json.dump(sel, f, ensure_ascii=False)
-
-    # 更新 site.json 元信息 + changes.json
-    site_path = os.path.join(args.out, 'data', 'site.json')
-    try:
-        site = json.load(open(site_path, encoding='utf-8'))
-    except Exception:
-        site = {'strategies': []}
+    sdir = Path(args.out)/"data"/"weak_to_strong"
+    hdir = sdir/"history"
+    site_path = sdir.parent/"site.json"
+    site = desk.read(site_path)
+    if not any(x.get("name") == "weak_to_strong" for x in site.get("strategies", [])):
+        log.error("请先构建含弱转强的站点，保留已有快照")
+        return 1
+    desk.archive(sdir, sel, today)
+    write_json(sdir/"selection.json", sel)
     hist_dates = sorted([f[:-5] for f in os.listdir(hdir) if f.endswith('.json')], reverse=True)
     for s in site.get('strategies', []):
         if s.get('name') == 'weak_to_strong':
@@ -370,10 +387,8 @@ def main():
             s['selection_date'] = today
             s['source'] = sel['source']
             s['version'] = sel['version']
-            s['history_dates'] = hist_dates[:10]
+            s['history_dates'] = hist_dates
             s['history_total'] = len(hist_dates)
-    with open(site_path, 'w', encoding='utf-8') as f:
-        json.dump(site, f, ensure_ascii=False, indent=1)
     last_n = hist_dates[:10]
     matrix = {}
     for d in last_n:
@@ -382,12 +397,14 @@ def main():
         except Exception:
             continue
         for st in (hd.get('stocks') or []):
-            c = str(st.get('code', '')).zfill(6)
+            if hd.get('is_historical') or not is_main_board_code(st.get("code")):
+                continue
+            c = str(st["code"]).zfill(6)
             rec = matrix.setdefault(c, {'code': c, 'name': st.get('name', ''), 'hits': {}})
             rec['hits'][d] = 1
     codes_sorted = sorted(matrix.values(), key=lambda x: (-len(x['hits']), x['code']))
-    with open(os.path.join(sdir, 'changes.json'), 'w', encoding='utf-8') as f:
-        json.dump({'dates': last_n, 'codes': codes_sorted[:200]}, f, ensure_ascii=False)
+    write_json(sdir/"changes.json", {"dates": last_n, "codes": codes_sorted})
+    write_json(site_path, site)
     log.info('已写入 %s（%d 只）', sdir, len(stocks))
 
     if args.deploy:
@@ -395,6 +412,7 @@ def main():
         r = subprocess.run([_npx_cmd(), 'wrangler', 'deploy'], cwd=args.out,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         log.info('部署: %s', (r.stdout or '').strip().splitlines()[-1] if r.stdout else '')
+        return r.returncode
     return 0
 
 

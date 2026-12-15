@@ -2,7 +2,6 @@
 import json
 from collections import Counter, defaultdict
 
-
 from config.stock_universe import is_main_board_code
 from front.study import pack
 from front.charts import intraday_payload, kline_payload
@@ -82,7 +81,10 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
                             stock["intraday"] = [intraday_payload(minutes[t], t)
                                                  for t in stock["values"]["window_dates"].split(",")]
                 note = version.note
+                if key.startswith("tiger"):
+                    note = note.replace("当日量比", "B/A 量比")
                 if key == WEAK:
+                    note = note.replace("当日量比", "昨日量比")
                     note += "。日线研究与早盘竞价快照分开记录。"
                 if key == PULSE:
                     note += f"。{d} 完整分钟覆盖 {minute_coverage[d]} 只。"
@@ -105,10 +107,14 @@ def archive(directory, selection, day, replace=False):
     if old and old.get("source") == "auction_live" and selection.get("source") != "auction_live":
         write_json(directory / "daily" / path.name, selection)
         return
-    if old and (old.get("version"),old.get("source")) != (selection.get("version"),selection.get("source")):
+    if old and (old.get("source") == "auction_live" or
+                (old.get("version"), old.get("source")) != (selection.get("version"), selection.get("source"))):
         import hashlib
         digest = hashlib.sha256(path.read_bytes()).hexdigest()[:12]
         write_json(directory / "archive" / f"{day}-{digest}.json", old)
+    if selection.get("source") == "auction_live":
+        write_json(path, selection)
+        return
     slim = {k:v for k,v in selection.items() if k not in ("benchmark","stocks")}
     slim["stocks"] = [{k:v for k,v in s.items() if k != "kline"} for s in selection["stocks"]]
     write_json(path, slim)
@@ -119,6 +125,8 @@ def follow(directory, ctx, calendar, display, day):
     files = sorted((directory/"history").glob("????-??-??.json"), reverse=True)
     matrix, tracked, kept, quotes = {}, [], [], set()
     grid = {d:i for i,d in enumerate(calendar)}
+    prior = {(r["day"], r["code"], r.get("version"), r.get("source")): r
+             for r in read(directory/"tracking.json").get("rows", [])}
     for path in files:
         d = path.stem
         if d > day:
@@ -134,6 +142,13 @@ def follow(directory, ctx, calendar, display, day):
             if len(kept) <= display:
                 rec = matrix.setdefault(code, dict(code=code, name=stock.get("name",""), hits={}))
                 rec["hits"][d] = 1
+            row = dict(day=d, code=code, name=stock.get("name",""), score=stock.get("score"),
+                       rank=stock.get("rank"), version=payload.get("version", "旧版"),
+                       source=payload.get("source", "replay" if payload.get("recomputed") else "legacy"))
+            previous = prior.get((d, code, row["version"], row["source"]), {})
+            # 已到期的观测独立于滚动行情缓存保存。最新涨跌只允许用当天收盘计算。
+            row.update({str(n): previous[str(n)] for n in HORIZONS if str(n) in previous})
+            tracked.append(row)
             h = ctx.history_map.get(code)
             if not h or d not in grid or d not in h.dates:
                 continue
@@ -142,16 +157,17 @@ def follow(directory, ctx, calendar, display, day):
             base = h.closes[start]
             if base <= 0:
                 continue
-            row = dict(day=d, code=code, name=stock.get("name",""), score=stock.get("score"),
-                       rank=stock.get("rank"), version=payload.get("version", "旧版"),
-                       source=payload.get("source", "replay" if payload.get("recomputed") else "legacy"))
+            for n in HORIZONS:
+                row.pop(str(n), None)
             for n in HORIZONS:
                 i = grid[d]+n
-                if i < len(calendar) and calendar[i] in h.dates:
-                    row[str(n)] = round(float(h.closes[h.dates.index(calendar[i])]/base-1)*100, 2)
+                if i >= len(calendar) or calendar[i] > day or start+n >= len(h.dates):
+                    break
+                if h.dates[start+n] != calendar[i] or min(h.volumes[start:start+n+1]) <= 0:
+                    break
+                row[str(n)] = round(float(h.closes[start+n]/base-1)*100, 2)
             if h.dates[-1] == day and day > d:
                 row["latest"] = round(float(h.closes[-1]/base-1)*100, 2)
-            tracked.append(row)
     write_json(directory/"tracking.json", dict(day=day, rows=tracked))
     codes = sorted(matrix.values(), key=lambda x: (-len(x["hits"]), x["code"]))
     write_json(directory/"changes.json", dict(dates=kept[:display], codes=codes))

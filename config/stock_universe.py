@@ -108,7 +108,10 @@ def is_main_board_code(code) -> bool:
     主板 = 沪主板(60xxxx，非科创板688) + 深主板(00xxxx，非创业板300)。
     排除 20% 涨跌停的创业板(30x)/科创板(68x) 与北交所。
     """
-    code = str(code).strip().zfill(6)
+    code = str(code).strip()
+    if not code.isdigit():
+        return False
+    code = code.zfill(6)
     if is_bj_code(code):
         return False
     return len(code) == 6 and code.isdigit() and code.startswith(('60', '00'))
@@ -206,8 +209,6 @@ def _fetch_a_share_online(include_bj: bool = False) -> List[Dict[str, str]]:
         name_col = 'name' if 'name' in df.columns else df.columns[1]
         for c, n in zip(df[code_col].tolist(), df[name_col].tolist()):
             code = str(c).strip().zfill(6)
-            if not include_bj and is_bj_code(code):
-                continue  # 默认剔除北交所
             stocks.append({'code': code, 'name': str(n)})
         # 写本地缓存
         if stocks:
@@ -217,7 +218,7 @@ def _fetch_a_share_online(include_bj: bool = False) -> List[Dict[str, str]]:
                     json.dump(stocks, f, ensure_ascii=False)
             except Exception:
                 pass
-        return stocks
+        return stocks if include_bj else [r for r in stocks if not is_bj_code(r["code"])]
     except Exception as e:
         logger.warning(f"在线获取全A股列表失败: {e}")
         # 回退本地缓存
@@ -242,9 +243,10 @@ def _to_records(raw: Iterable[Dict], type_tag: str) -> List[Dict[str, str]]:
     """统一打上 market / type 标签，并按名称关键词排除。"""
     records = []
     for item in raw:
-        code = str(item.get('code', '')).strip().zfill(6)
-        if not code:
+        code = str(item.get('code', '')).strip()
+        if not code.isdigit():
             continue
+        code = code.zfill(6)
         name = str(item.get('name', '') or '')
         if any(kw in name for kw in NAME_EXCLUDE_KEYWORDS):
             continue

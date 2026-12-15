@@ -152,10 +152,16 @@ def main():
                 (datetime.now() - t_hist).total_seconds())
 
     data_date = max(h.dates[-1] for h in history_map.values() if h.dates)
+    coverage = sum(h.dates[-1] == data_date for h in history_map.values())
+    if not args.limit and coverage < .8 * len(codes):
+        raise ValueError(f"{data_date} 仅覆盖 {coverage}/{len(codes)}，暂停发布并保留上次选股")
     bench_closes, bench_dates = load_benchmark(args.benchmark, args.history_count,
                                                 args.force_history, args.offline)
     if not args.offline and (not bench_dates or bench_dates[-1] < data_date) and not args.force_history:
-        bench_closes, bench_dates = load_benchmark(args.benchmark, args.history_count, force=True)
+        coverage = sum(h.dates[-1] == data_date for h in history_map.values())
+    if not args.limit and coverage < .8 * len(codes):
+        raise ValueError(f"{data_date} 仅覆盖 {coverage}/{len(codes)}，暂停发布并保留上次选股")
+    bench_closes, bench_dates = load_benchmark(args.benchmark, args.history_count, force=True)
     ranking_pool = history_map
     minute_map = {}
     # 火车轨 / 参考 RpsBreakout 需 RPS 注入
@@ -200,7 +206,7 @@ def main():
     old_map = {s['name']: s for s in old_site.get('strategies', [])}
 
     research_keys = [k for k in names if k in VARIANTS]
-    if not args.skip_selection and set(research_keys) & {"conditional_strength", "market_regime_strategy"}:
+    if not args.skip_selection:
         if not bench_dates or data_date not in bench_dates:
             raise ValueError(f"基准未覆盖 {data_date}，暂停发布以免错配")
     data_root = Path(data_dir)
@@ -280,7 +286,7 @@ def main():
             'data_date': data_date,
             'universe': args.universe, 'strategies': strategies}
     logger.info('数据日期(K线最后一天): %s', data_date)
-    site.update(coverage=sum(h.dates[-1] == data_date for h in history_map.values()), pool=len(codes))
+    site.update(coverage=coverage, pool=len(codes))
     write_json(Path(site_path), site)
 
     ensure_templates(out_dir)

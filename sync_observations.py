@@ -9,11 +9,12 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from config.stock_universe import symbol_for_code
 from src.data.observations import CACHE, database, save_observations
 
 
 def fetch(kind, code):
-    symbol = ("sh" if code.startswith("6") else "sz") + code
+    symbol = symbol_for_code(code)
     if kind == "boards":
         url = "https://emweb.securities.eastmoney.com/PC_HSF10/CoreConception/PageAjax?code=" + symbol.upper()
     elif kind == "bars":
@@ -84,10 +85,11 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("kind", choices=["boards", "auction", "bars"])
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--all-shares", action="store_true", help="采集股票名录全部市场，策略仍限主板")
     ap.add_argument("--workers", type=int, choices=range(1, 6), default=3)
     args = ap.parse_args()
     universe = json.loads((CACHE / "a_share_list.json").read_text())
-    codes = sorted({r["code"] for r in universe if r["code"].startswith(("00", "60"))})
+    codes = sorted({r["code"] for r in universe if args.all_shares or r["code"].startswith(("00", "60"))})
     # 均匀遍历沪深，避免部分下载时全部落在同一代码区间。
     codes.sort(key=lambda c: c[::-1])
     sync(args.kind, codes[:args.limit], datetime.now(ZoneInfo("Asia/Shanghai")).date().isoformat(), args.workers)

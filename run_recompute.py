@@ -12,7 +12,6 @@
 """
 import os
 import sys
-import json
 import bisect
 import argparse
 import logging
@@ -58,16 +57,6 @@ def slice_history(hist, date):
         opens=np.asarray(hist.opens[:idx], dtype=float),
         dates=dates[:idx],
     )
-
-
-def trading_dates(history_map, limit=400):
-    """取交易日历（用基准指数日期更稳，没有就用样本股票）。"""
-    dates = set()
-    for h in list(history_map.values())[:300]:
-        d = getattr(h, 'dates', None) or []
-        if len(d) > len(dates):
-            dates = set(d)
-    return sorted(dates)[-limit:]
 
 
 def main():
@@ -131,7 +120,11 @@ def main():
         get_strategy("ref_low_stabilize")._momentum_lookup = make_momentum_lookup(history_map, window=20, limit=200)
 
     # 目标交易日
-    all_dates = trading_dates(history_map, limit=args.history_count)
+    if not history_map or not bench_dates:
+        logger.error("重算需要主板日线与基准交易日历")
+        return 1
+    last_close = max(h.dates[-1] for h in history_map.values() if h.dates)
+    all_dates = [d for d in bench_dates if d <= last_close]
     if args.end_date:
         all_dates = [d for d in all_dates if d <= args.end_date]
     latest = all_dates[-1] if all_dates else ''
@@ -140,8 +133,11 @@ def main():
         return 1
 
     starts = [s.strip() for s in args.start_dates.split(',') if s.strip()]
+    if len(starts) not in (0, 1, len(names)) or args.days < 1 or not names:
+        ap.error("请给出有效策略、正数天数，并指定一个公共起始日期或每个策略各一个日期")
+    per_strategy = dict(zip(names, starts if len(starts)>1 else starts*len(names)))
     if starts:
-        target = sorted(set(d for d in all_dates if any(d >= s for s in starts)))
+        target = [d for d in all_dates if d >= min(starts)]
     else:
         target = all_dates[-args.days:]
     if not target:
@@ -166,7 +162,8 @@ def main():
                        universe_codes=codes, bench_dates=bench_dates)
     selected, _ = desk.select(ctx, primary, latest, len(target), history_only=True)
     for date in target:
-        need = [n for n in names if args.force or not (data/n/"history"/(date+".json")).exists()]
+        need = [n for n in names if date >= per_strategy.get(n, "") and
+                (args.force or not (data/n/"history"/(date+".json")).exists())]
         skipped += len(names) - len(need)
         refs = [n for n in need if n not in primary]
         if refs:

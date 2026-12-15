@@ -75,6 +75,8 @@ def main():
     ap.add_argument('--deploy', action='store_true')
     ap.add_argument('--email', action='store_true', help='完成后发送 QQ 邮箱日报')
     ap.add_argument('--email-dry', action='store_true', help='打印邮件内容(不发送)')
+    ap.add_argument('--observations', nargs='+', choices=['boards', 'auction', 'bars'],
+                    help='另行增量采集个股板块、首笔量代理或分钟线')
     ap.add_argument('--include-minute', action='store_true',
                     help='包含分钟级策略(offensive_intraday)；默认排除，因其分钟数据下载易被限流')
     ap.add_argument('--top', type=int, default=40)
@@ -89,6 +91,9 @@ def main():
 
     if not args.skip_market:
         results.append(('大盘/板块/概念', run('同步大盘/板块/概念', [PY, 'sync_market_data.py', '--days', '24'])))
+
+    for kind in dict.fromkeys(args.observations or []):
+        results.append((kind, run('同步 ' + kind, [PY, 'sync_observations.py', kind], timeout=3600)))
 
     # 深历史：一键日更默认**全量重拉**（不做“是否够新”的猜测），由 build_site --force-history 执行
     # --skip-history 可跳过重拉（仅用本地已有数据）

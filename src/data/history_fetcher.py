@@ -5,7 +5,7 @@
 
 现有 async_data_fetcher 只取 ~30 个交易日，无法支撑"过去12个月"动量与"放量突破"
 （需要成交量/最高/最低）的计算。本模块通过腾讯 fqkline 接口批量获取每只股票
-~320 根日 K 的开/收/高/低/量，带磁盘缓存（cache/history_deep/，7 天过期）。
+至少请求 800 根日 K 的开/收/高/低/量，带磁盘缓存（cache/history_deep/，7 天过期）。
 
 同时提供基准指数（默认沪深300 sh000300）的收盘价序列，用于"对大盘做基线"。
 """
@@ -76,6 +76,8 @@ class DeepHistoryFetcher:
     def __init__(self, max_concurrent: int = 20, count: int = DEFAULT_COUNT, force: bool = False):
         self.max_concurrent = max_concurrent
         self.count = count
+        # 日更、竞价和回测共享缓存，短窗口调用也要保留研究所需的长度。
+        self.fetch_count = max(count, 800)
         self.force = force  # True=忽略缓存强制重取
         self.semaphore = None
         self.user_agents = [
@@ -121,11 +123,8 @@ class DeepHistoryFetcher:
             # 盘中：丢弃缓存里可能存在的「当天未完成日K」（保证最后一根是完整交易日）
             dates, (opens, closes, highs, lows, volumes) = _drop_intraday_partial(
                 dates, (opens, closes, highs, lows, volumes))
-            # 旧缓存可能缺 volumes，视为无效以触发重取
-            # 缓存长度须满足本次请求的 count（否则如火车轨回测要 500 根会拿到旧 320 根）；
-            # 但若该股票本身上市时间短（short=True），则不再每次重拉。
-            # 只要缓存未过期且字段完整，就接受（可能短于本次请求 count —— 上市时间短的股票
-            # 永远拉不到 count 根，若坚持长度会导致每次启动都重拉、在慢网络下卡死）。
+            if not ignore_freshness and len(dates) < self.count and not obj.get("short"):
+                return None
             if dates and all(len(a) == len(dates) for a in (opens, closes, highs, lows, volumes)) and dates == sorted(set(dates)):
                 # 截断到本次请求的 count（取最近 self.count 根），避免不同 count 混用导致
                 # 个股历史与基准长度不一致（如 800 根缓存被 320 根请求复用）
@@ -148,7 +147,7 @@ class DeepHistoryFetcher:
                     'symbol': symbol, 'saved_at': datetime.now().isoformat(),
                     'dates': dates, 'opens': opens, 'closes': closes,
                     'highs': highs, 'lows': lows, 'volumes': volumes,
-                    'short': len(closes) < self.count,
+                    'short': len(closes) < self.fetch_count,
                 }, f)
             os.replace(f.name, self._cache_path(symbol))
         except Exception as e:
@@ -230,12 +229,12 @@ class DeepHistoryFetcher:
 
             # 腾讯 fqkline param 为 6 段: symbol,type,start,end,count,fq；start/end 留空
             url = (f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get"
-                   f"?param={symbol},day,,,{self.count},qfq&_var=kline_dayqfq")
+                   f"?param={symbol},day,,,{self.fetch_count},qfq&_var=kline_dayqfq")
             text = await self._fetch_text(session, url)
             if not text or 'kline_dayqfq=' not in text:
                 # 指数等可能直接返回 JSON，再试一次不带 _var
                 url2 = (f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get"
-                        f"?param={symbol},day,,,{self.count},qfq")
+                        f"?param={symbol},day,,,{self.fetch_count},qfq")
                 text = await self._fetch_text(session, url2)
 
             parsed = self._parse_klines(text, symbol)
@@ -247,15 +246,10 @@ class DeepHistoryFetcher:
                 return fallback
             dates, opens, closes, highs, lows, volumes = parsed
             self._save_cache(symbol, dates, opens, closes, highs, lows, volumes)
-            return StockHistory(
-                code=code,
-                closes=np.array(closes, dtype=float),
-                volumes=np.array(volumes, dtype=float),
-                highs=np.array(highs, dtype=float),
-                lows=np.array(lows, dtype=float),
-                opens=np.array(opens, dtype=float),
-                dates=dates,
-            )
+            return StockHistory(code=code, dates=dates[-self.count:],
+                                **{name: np.asarray(values[-self.count:], dtype=float)
+                                   for name, values in zip(("opens", "closes", "highs", "lows", "volumes"),
+                                                           (opens, closes, highs, lows, volumes))})
 
     async def fetch_many(self, codes: List[str]) -> Dict[str, StockHistory]:
         """批量获取，返回 {code: StockHistory}。"""
@@ -291,7 +285,7 @@ class DeepHistoryFetcher:
             if cached is not None:
                 return cached.closes
             url = (f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get"
-                   f"?param={symbol},day,,,{self.count},qfq")
+                   f"?param={symbol},day,,,{self.fetch_count},qfq")
             text = await self._fetch_text(session, url)
             parsed = self._parse_klines(text, symbol)
             if parsed is None:
@@ -299,7 +293,7 @@ class DeepHistoryFetcher:
                 return fallback.closes if fallback else None
             dates, opens, closes, highs, lows, volumes = parsed
             self._save_cache(symbol, dates, opens, closes, highs, lows, volumes)
-            return np.array(closes, dtype=float)
+            return np.array(closes[-self.count:], dtype=float)
 
 
 def cleanup_expired_cache():
