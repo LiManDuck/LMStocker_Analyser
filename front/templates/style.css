@@ -110,3 +110,86 @@ td.desc { white-space: normal; min-width: 260px; max-width: 520px; word-break: b
   #sidebar { width: 170px; flex-basis: 170px; }
   #main { padding: 14px; }
 }
+
+/* 研究台 */
+:root { --bg:#f2f5f7; --side:#122337; --ink:#13273b; --brand:#146c64; --muted:#56697b; --line:#dde5eb; --up:#ca394b; --down:#098066; }
+body { font-variant-numeric:tabular-nums; }
+.nav-item[hidden] { display:none; }
+#sidebar { width:232px; flex-basis:232px; }
+.brand { font-size:18px; gap:12px; }
+.group-title { color:#8da9ba; letter-spacing:.1em; font-size:11px; padding:18px 10px 6px; }
+.nav-item { font-size:13px; border-radius:6px; }
+.nav-item .cnt { opacity:1; color:#bcd2dd; font-weight:600; }
+.nav-item.active { background:#205653; color:#fff; }
+.nav-item.active .cnt { color:#91eed8; }
+.foot { color:#9eb6cc; }
+.nav-filter { background:#0e1e30; border:1px solid #304357; border-radius:6px; padding:8px; color:white; width:100%; margin-top:10px; }
+.nav-filter::placeholder { color:#91a6b8; }
+#main { max-width:1640px; margin:0 auto; padding:26px 30px 60px; }
+.page-head h1 { font-size:24px; line-height:1.35; }
+.page-head { margin-bottom:16px; }
+h2 { font-size:16px; margin-top:24px; }
+a { color:var(--brand); text-decoration:none; font-weight:600; }
+a:hover { text-decoration:underline; }
+:focus-visible { outline:2px solid #16a18d; outline-offset:2px; }
+.tabs { flex-wrap:wrap; gap:4px; }
+.tab { background:transparent; border:0; font-weight:550; }
+.tab:hover,.btn:hover { background:#e2eeeb; color:var(--brand); }
+.tab.active { background:#d2ebe4; color:#07574e; }
+.chart-title { padding:14px 16px; font-weight:650; font-size:15px; }
+.panel { margin-bottom:14px; border-radius:10px; }
+.panel .caption { padding:0 16px; }
+.panel>.toolbar { padding:0 14px; }
+.cards { grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); }
+.card { padding:16px; }
+.card .v { font-size:22px; letter-spacing:-.025em; }
+.card small { font-size:13px; font-weight:500; }
+small,.caption,.industry { font-size:12px; line-height:1.7; font-weight:400; color:var(--muted); }
+.industry { font-size:11px; margin-top:3px; }
+.field,.chip { color:var(--ink); font:inherit; font-size:13px; padding:7px 10px; background:#fff; border:1px solid #d8e2e9; border-radius:6px; min-height:34px; max-width:100%; }
+input.field { width:200px; }
+select.field { cursor:pointer; }
+.chips,.attributes { display:flex; flex-wrap:wrap; gap:6px; }
+.chip { cursor:pointer; font-size:12px; min-height:28px; padding:4px 9px; }
+.chip:hover { background:#ddf4ed; }
+.chip strong { color:var(--brand); margin-left:6px; }
+.attributes span { background:#eef4f6; padding:7px 10px; border-radius:6px; }
+.sector-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr)); gap:0 32px; padding:0 16px; }
+.sector { display:grid; grid-template-columns:minmax(0,1fr) 64px 64px 46px; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line); }
+.sector>div:first-child { display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
+.sector>b,.sector>small { text-align:right; }
+.sector strong,.sector b { font-size:13px; }
+.breadth { height:5px; border-radius:4px; overflow:hidden; background:#e7edf1; }
+.breadth span { display:block; height:100%; background:#54769b; }
+tr.selected td { background:#ecf7f4; font-weight:600; }
+th { z-index:1; }
+td.desc { min-width:230px; }
+td code { font-family:ui-monospace,monospace; }
+.ledger table td,.ledger table th { text-align:right; }
+.ledger table td:nth-child(-n+2),.ledger table th:nth-child(-n+2) { text-align:left; }
+.ledger .pager { justify-content:flex-end; }
+.modal-close { z-index:4; }
+.expand-title { margin-right:22px; background:#eaf3f2; }
+@media (max-width:1080px) {
+  #sidebar { flex-basis:192px; width:192px; }
+  #main { padding:16px; }
+}
+@media (max-width:760px) {
+  #sidebar { flex-basis:auto; width:100%; }
+  .brand { padding:10px 16px; font-size:16px; }
+  .nav-filter,.group-title,.foot { display:none; }
+  .nav-item { width:auto; min-height:36px; }
+  #nav { padding:6px; }
+  #main { padding:14px 10px; width:100%; }
+  .page-head h1 { font-size:21px; }
+  .tab { padding:7px 9px; }
+  .card { padding:10px; }
+  .card .v { font-size:18px; }
+  .sector { gap:5px; grid-template-columns:minmax(0,1fr) 56px 46px 44px; }
+  .modal { padding:5px; }
+  .modal-inner { padding:12px 6px; }
+  .date-bar { flex-wrap:wrap; }
+  td,th { padding:8px; }
+  .field { font-size:14px; }
+}
+

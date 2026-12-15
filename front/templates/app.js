@@ -3,6 +3,19 @@
   'use strict';
   var site = null;
   var dataCache = {};
+  const desk = createDesk({ $, esc, num, pct, cls, fetchJson, head:renderPageHead, tabs:renderTabs, expandChart, activeName });
+  let routeId=0;
+  const chartObserver=new ResizeObserver(entries=>entries.forEach(({target})=>{
+    if (target.clientWidth) window.echarts?.getInstanceByDom(target)?.resize();
+  }));
+  new MutationObserver(records=>records.forEach(record=>record.removedNodes.forEach(node=>{
+    if (node.nodeType!==1) return;
+    for(const el of [node,...node.querySelectorAll('[_echarts_instance_]')]) {
+      if(el.isConnected || !el.hasAttribute('_echarts_instance_')) continue;
+      chartObserver.unobserve(el);
+      window.echarts?.getInstanceByDom(el)?.dispose();
+    }
+  }))).observe(document.body,{childList:true,subtree:true});
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -55,7 +68,7 @@
   }
   function activeName() {
     var r = parseRoute();
-    return r.name || firstStrategyName();
+    return r.name || 'market';
   }
   function findMeta(name) {
     var arr = (site && site.strategies) || [];
@@ -73,11 +86,29 @@
     mk.innerHTML = '<span>大盘 / 板块 / 概念</span>';
     mk.onclick = function () { location.hash = '#/market'; };
     nav.appendChild(mk);
+    const lab=document.createElement('button');
+    lab.className='nav-item'+(cur==='lab'?' active':'');
+    lab.textContent='策略对照';
+    lab.onclick=()=>location.hash='#/lab';
+    nav.appendChild(lab);
+    let group='';
+    const find=document.createElement('input');
+    find.className='nav-filter';find.placeholder='筛选策略';find.setAttribute('aria-label','筛选策略');
+    find.oninput=()=>nav.querySelectorAll('[data-strategy]').forEach(b=>{
+      b.hidden=!b.dataset.strategy.toLowerCase().includes(find.value.trim().toLowerCase());
+    });
+    nav.appendChild(find);
     (site.strategies || []).forEach(function (s) {
       var b = document.createElement('button');
+      const label=s.name.startsWith('ref_')?'参考策略':'主板策略';
+      if(label!==group) {
+        const title=document.createElement('div');title.className='group-title';
+        title.textContent=label;nav.appendChild(title);group=label;
+      }
+      b.dataset.strategy=s.display+' '+s.name;
       b.className = 'nav-item' + (s.name === cur ? ' active' : '');
       var cnt = (s.selection_count === null || s.selection_count === undefined) ? '' : s.selection_count;
-      b.innerHTML = '<span>' + esc(s.display || s.name) + '</span><span class="cnt">' + esc(cnt) + '</span>';
+      b.innerHTML = '<span>' + esc((s.display || s.name).replace(/^参考·/,'').replace(/[(](Sequoia-X|KHunter)[)]$/,'')) + '</span><span class="cnt">' + esc(cnt) + '</span>';
       b.onclick = function () { location.hash = '#/' + s.name; };
       nav.appendChild(b);
     });
@@ -191,7 +222,7 @@
   function ensureChart(div, opt) {
     if (!window.echarts || !opt) return null;
     var ch = window.echarts.getInstanceByDom(div);
-    if (!ch) ch = window.echarts.init(div);
+    if (!ch) { ch = window.echarts.init(div); chartObserver.observe(div); }
     ch.setOption(opt, true);
     return ch;
   }
@@ -216,9 +247,9 @@
     var head = document.createElement('div');
     head.className = 'page-head';
     head.innerHTML = '<div><h1>' + esc(meta.display || meta.name) + '</h1>' +
-      '<div class="sub">' + esc(meta.name) +
+      '<div class="sub">' + esc(meta.version || '主板') +
       (meta.data_date ? ' · 数据日 ' + esc(meta.data_date) : '') +
-      (meta.selection_date ? ' · 选股日期 ' + esc(meta.selection_date) : '') +
+      (meta.selection_date && meta.selection_date !== meta.data_date ? ' · 选股更新至 ' + esc(meta.selection_date) : '') +
       (meta.history_total ? ' · 历史 ' + meta.history_total + ' 天' : '') + '</div></div>';
     return head;
   }
@@ -228,14 +259,16 @@
     var tabs = [
       ['selection', '当日选股'],
       ['history', '历史选股'],
-      ['changes', '选股变化'],
-      ['backtest', '历史回测']
+      ['tracking', '后续走势'],
+      ['changes', '命中变化'],
+      ...(meta.study ? [['study', '回测与版本']] : [['backtest', '历史回测']])
     ];
     tabs.forEach(function (t) {
       var b = document.createElement('button');
       b.className = 'tab' + (tab === t[0] ? ' active' : '');
       b.textContent = t[1];
       if (t[0] === 'backtest') b.disabled = !(meta.has_backtest || meta.name === 'offensive_intraday');
+      if (t[0] === 'tracking') b.disabled = !meta.tracking;
       if (t[0] === 'history') b.disabled = !(meta.history_total);
       b.onclick = function () {
         location.hash = '#/' + meta.name + (t[0] === 'selection' ? '' : '/' + t[0]);
@@ -250,7 +283,9 @@
     var box = document.createElement('div');
     box.className = 'expand-box';
     if (!stock.kline) {
-      box.innerHTML = '<div class="empty" style="padding:14px">该行没有 K 线数据</div>';
+      box.textContent='正在加载日线…';
+      desk.candles({...stock,day:stock.signal_date||stock.signal_date_||payload.scan_date})
+        .then(chart=>box.replaceChildren(chart)).catch(err=>{box.textContent=err.message;});
       return box;
     }
     var marks, lines;
@@ -344,13 +379,13 @@
         } else {
           html += '<td class="num">' + esc(s.rank || (i + 1)) + '</td>' +
             '<td><code>' + esc(s.code) + '</code></td>' +
-            '<td>' + esc(s.name) + '</td>' +
+            '<td><b>' + esc(s.name) + '</b><div class="industry">' + esc(s.industry||'') + '</div></td>' +
             '<td class="num">' + num(s.price) + '</td>' +
             '<td class="num">' + num(s.score, 2) + '</td>' +
-            '<td class="desc">' + esc(s.detail || '') + '</td>' +
+            '<td class="desc">' + esc(s.detail || '') + '<div class="industry">'+esc((s.concepts||[]).slice(-4).join(' · '))+'</div></td>' +
             '<td><button class="btn js-expand" data-i="' + i + '">展开K线</button></td></tr>';
         }
-        html += '<tr class="expand-row" data-i="' + i + '"><td colspan="' + (isBt ? show.length + 1 : 7) + '"><div class="expand-host"></div></td></tr>';
+        html += '<tr class="expand-row" style="display:none" data-i="' + i + '"><td colspan="' + (isBt ? show.length + 1 : 7) + '"><div class="expand-host"></div></td></tr>';
     });
     html += '</tbody>';
     table.innerHTML = html;
@@ -362,8 +397,10 @@
       if (!exp) return;
       var host = exp.querySelector('.expand-host');
       var btn = panel.querySelector('button.js-expand[data-i="' + i + '"]');
+      if (!opened[i] && forceOpen===false) return;
       if (opened[i] && !forceOpen) {
         exp.style.display = 'none';
+        host.replaceChildren();
         opened[i] = false;
         if (btn) btn.textContent = '展开K线';
         return;
@@ -379,7 +416,7 @@
     panel.addEventListener('click', function (ev) {
       var btn = ev.target.closest ? ev.target.closest('button.js-expand') : null;
       if (!btn) return;
-      toggle(Number(btn.getAttribute('data-i')), false);
+      toggle(Number(btn.getAttribute('data-i')));
     });
     panel._toggleAll = function (open) {
       stocks.forEach(function (_, i) { toggle(i, open); });
@@ -392,10 +429,10 @@
     bar.className = 'toolbar';
     var b1 = document.createElement('button');
     b1.className = 'btn'; b1.textContent = '一键展开全部K线';
-    b1.onclick = function () { if (panel._toggleAll) panel._toggleAll(true); };
+    b1.onclick = function () { if (panel && panel._toggleAll) panel._toggleAll(true); };
     var b2 = document.createElement('button');
     b2.className = 'btn'; b2.textContent = '收起全部';
-    b2.onclick = function () { if (panel._toggleAll) panel._toggleAll(false); };
+    b2.onclick = function () { if (panel && panel._toggleAll) panel._toggleAll(false); };
     var note = document.createElement('span');
     note.className = 'toolbar-note';
     note.textContent = 'K线标注为策略专属信号（虎捕A/B板、火车轨轨线、大盘阶段叠加指数等）';
@@ -423,17 +460,14 @@
       main.appendChild(e);
       return;
     }
-    main.appendChild(expandAllBar(null));
-    var panel = stockTable(stocks, meta, data, 'selection');
-    main.appendChild(panel);
-    var bar = main.querySelector('.toolbar');
-    if (bar) {
-      bar.querySelectorAll('button')[0].onclick = function () { panel._toggleAll(true); };
-      bar.querySelectorAll('button')[1].onclick = function () { panel._toggleAll(false); };
-    }
+    const host=document.createElement('div');
+    desk.selectionTools(main, stocks, data, rows=>{
+      const panel=stockTable(rows, meta, data, 'selection');
+      host.replaceChildren(expandAllBar(panel),panel);
+    });
+    main.appendChild(host);
   }
 
-  /* ---------- 历史选股 ---------- */
   function renderHistoryPage(meta) {
     var main = $('main');
     main.innerHTML = '';
@@ -463,6 +497,7 @@
     function load(d) {
       host.innerHTML = '<div class="loading">加载中…</div>';
       fetchJson('data/' + meta.name + '/history/' + d + '.json').then(function (hd) {
+        if (sel.value!==d) return;
         host.innerHTML = '';
         if (hd.note) {
           var nn = document.createElement('div'); nn.className = 'note'; nn.textContent = hd.note;
@@ -633,15 +668,18 @@
 
   /* ---------- 大盘 ---------- */
   function renderMarket() {
+    const token=routeId;
     var main = $('main');
     main.innerHTML = '<div class="loading">加载中…</div>';
     fetchJson('data/market.json').then(function (d) {
+      if (token!==routeId) return;
       main.innerHTML = '';
       var head = document.createElement('div');
       head.className = 'page-head';
       head.innerHTML = '<div><h1>大盘 / 板块 / 概念</h1><div class="sub">数据日 ' + esc((site && site.data_date) || '?') +
         ' · 指数 ' + esc(d.index_name || '') + ' · 生成 ' + esc(d.generated_at || '') + '</div></div>';
       main.appendChild(head);
+      desk.sectors(main,d,site);
 
       /* 1. 指数 K 线 + 成交额 */
       var idx = d.index || [];
@@ -652,9 +690,9 @@
           high: idx.map(function (x) { return x.high; }),
           low: idx.map(function (x) { return x.low; }),
           close: idx.map(function (x) { return x.close; }),
-          volume: idx.map(function (x) { return x.amount ? Math.round(x.amount / 1e8) : null; })
+          volume: idx.map(function (x) { return x.volume; })
         };
-        var cp = chartPanel('沪深300 日K线（近 ' + idx.length + ' 日）· 下图为成交额(亿)', 330);
+        var cp = chartPanel('沪深300 日K线（近 ' + idx.length + ' 日）· 下图为指数成交量', 330);
         main.appendChild(cp.panel);
         ensureChart(cp.div, klineOption(mk, {}));
       }
@@ -663,7 +701,7 @@
       var ls = (d.limit_stats || []).filter(function (x) { return x.zt || x.dt; });
       if (ls.length) {
         var ldates = ls.map(function (x) { return x.date_iso || x.date; });
-        var lcp = chartPanel('每日涨跌停家数 · 涨跌停比例 · 连板/涨停比 · 赚钱效应指数', 300);
+        var lcp = chartPanel('全市场涨跌停与连板 · 主板赚钱效应', 300);
         main.appendChild(lcp.panel);
         ensureChart(lcp.div, {
           animation: false,
@@ -782,9 +820,12 @@
   /* ---------- 主渲染 ---------- */
   function render() {
     if (!site) return;
+    const token=++routeId;
+    desk.close();
     renderNav();
     var name = activeName();
     var main = $('main');
+    if (name === 'lab') {desk.overview(site);return;}
     if (name === 'market') { renderMarket(); return; }
     var meta = findMeta(name);
     if (!meta) {
@@ -793,6 +834,12 @@
     }
     meta.data_date = meta.data_date || (site && site.data_date);
     var rtab = parseRoute().tab;
+    if (rtab==='tracking' || ((rtab==='study'||rtab==='backtest') && meta.study)) {
+      (rtab==='tracking'?desk.tracking(meta):desk.study(meta)).catch(e=>{
+        if(token===routeId) main.append(document.createTextNode(e.message));
+      });
+      return;
+    }
     var tab = (rtab === 'backtest' || rtab === 'changes' || rtab === 'history') ? rtab : 'selection';
     main.innerHTML = '<div class="loading">加载中…</div>';
     if (tab === 'history') {
@@ -800,6 +847,7 @@
       return;
     }
     loadStrategyData(name, tab).then(function (data) {
+      if(token!==routeId) return;
       if (!parseRoute().name) { location.hash = '#/' + name; }
       if (tab === 'backtest') renderBacktest(meta, data);
       else if (tab === 'changes') renderChanges(meta, data);
@@ -813,7 +861,7 @@
     fetchJson('data/site.json').then(function (s) {
       site = s;
       if (!parseRoute().name && firstStrategyName()) {
-        history.replaceState(null, '', '#/' + firstStrategyName());
+        history.replaceState(null, '', '#/market');
       }
       render();
     }).catch(function (err) {
