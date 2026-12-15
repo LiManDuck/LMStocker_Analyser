@@ -127,10 +127,10 @@ class Strategy(ABC):
 
         for end in range(self.lookback_days, n + 1):
             sliced = _HistorySlice(history, end)
-            # 基准也按"截至 end"对齐：取 benchmark 末尾 end 根，保证与切片股票同窗口
+            # 基准也按"截至 end"对齐：已按个股日期对齐，禁止用尾段未来基准
             bench_slice = None
             if benchmark_closes is not None and len(benchmark_closes) >= end:
-                bench_slice = benchmark_closes[-end:]
+                bench_slice = benchmark_closes[:end]
             res = self.compute(code, sliced, bench_slice)
             if res is None or res.score is None:
                 continue

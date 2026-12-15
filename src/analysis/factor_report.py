@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from .research_signals import WEAK, PULSE
+from .reliability import reliability, rank_choice
 
 HORIZONS = (1, 3, 5, 10, 20)
 PERIODS = {"early": ("", "2023-08-25"), "train": ("2023-08-25", "2025-07-01"), "validation": ("2025-07-01", "2026-01-01"),
@@ -97,13 +98,15 @@ def version_report(db, key, cfg, prices, calendar, memo):
         rows.append(dict(day=day, code=code, score=score, rank=rank, **memo[pair]))
     train = [r["score"] for r in rows if PERIODS["train"][0] <= r["day"] < PERIODS["train"][1]]
     lo, hi = np.quantile(train, [.3, .7]).tolist() if train else (0., 0.)
+    cuts = np.quantile(train, [.2,.4,.6,.8]).tolist() if train else []
     periods = {}
     for label, (start, end) in PERIODS.items():
         part = [r for r in rows if start <= r["day"] < end]
         periods[label] = segment(part, end, lo, hi)
+        periods[label]["reliability"] = reliability(part, end, cuts, [d for d in calendar if start <= d < end])
         if not train:
             periods[label]["bands"] = []
-    return {**cfg, "bounds": [lo, hi] if train else [], "periods": periods}, rows
+    return {**cfg, "cuts": cuts, "bounds": [lo, hi] if train else [], "periods": periods}, rows
 
 
 def choose(versions):
@@ -157,7 +160,10 @@ def report(path: Path, output: Path):
             for year, subset in table.items():
                 write_json(output/key/f"{entry['tag']}-{year}.json", subset)
             print(" ", entry["tag"], len(rows), flush=True)
-        selected, reason = choose(versions)
+        if meta.get("rank_first"):
+            selected, reason = rank_choice(versions, meta.get("baselines",{}).get(key))
+        else:
+            selected, reason = choose(versions)
         write_json(output/key/"summary.json", dict(meta, run=path.stem, strategy=key,
                    start=calendar[0], end=calendar[-1], periods=PERIODS, cost=COST,
                    versions=versions, selected=selected["tag"], reason=reason))
