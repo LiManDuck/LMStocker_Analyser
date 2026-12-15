@@ -28,3 +28,25 @@
 4. **历史行业**用于同板块基准。[index_member_all](https://tushare.pro/document/1?doc_id=335) 文档列出 2,000 积分，需一起查询历史与现行成分，并按纳入、剔除日期还原当日行业。行业成员表无法还原不断变化的题材标签。
 
 日更采集、重试和离线重建见 [运行手册](scripts.md)。
+
+## 已用于第二轮的资料
+
+- [公开历史行情包](https://github.com/noblechang/a-share-data/releases/tag/FREE_DATA_v0) 的 `a-share-raw-v0.tar` 存于 `cache/sources/raw.tar`。SHA256 为 `9e5d9d7386f695f5b255b4d44adb435aec410c5df4276f8db44be111deed0d35`。脚本先校验再按成员流式读取，保留 2016 年以来 3,400 只曾出现的主板代码，截止 2026-09-24。用未复权前收串联价格，按原始状态检查 ST、停牌、首五个有效日及估算开盘涨停。这个独立池用于早期验证和双虎抽查，不能消除主批次的当前名录偏差。
+- [申万行业变更](https://www.swsresearch.com/swindex/pdf/SwClass2021/StockClassifyUse_stock.xls) 本批通过 AKShare 获取，共 12,944 行。转换后 `cache/sw_raw.csv` SHA256 为 `75584f138f12eee1ea81c7523ca267182af5052af1454d204eb4e51eb6e9e4f0`。使用计入日期和更新日期较晚者，只取已知的最新有效分类。取前两位为一级、前四位为二级。更新日期不能精确证明披露时刻，细分行业也不能重建历史热点。此次直接请求遇到证书错误，既有文件摘要能确认版本一致，无法独立核实原始传输。脚本仅在摘要相同的情况下回退到本地缓存，也可指定已核实的工作簿。
+- [历史竞价导入](../../import_open_auction.py) 只接受已核实的 CSV，表头为 `ts_code,trade_date,vol`，例如 `600001.SH,20250102,10000`。数量为股用 `--unit shares`，手用 `--unit hands`，统一转手。拒绝冲突记录。SQLite 的 `auction_open` 按代码、日期、来源分开记录 verified 和 snapshot，原 `auction` 表只存 09:30 代理。三者不混填，历史真量不覆盖已发早盘信号。
+
+### 准备与复核
+
+用 Python 3.11 及以上。保留原冻结快照后再更新，网络变化或分类文件更新可能改变实验结果。行情文件、本机账号和原始批次不随文档分发。
+
+```sh
+python -m pip install -r scripts/requirements-research.txt
+python scripts/prepare_history.py history
+python scripts/prepare_history.py industry
+# 另有可信工作簿时，以此代替上一行
+python scripts/prepare_history.py industry --sw-file /path/to/StockClassifyUse_stock.xls
+# 取得真实竞价文件后，按源单位导入
+python import_open_auction.py /path/to/open.csv --unit shares
+```
+
+行业、指数与可买性对照见 [Astra 复核](../research/astra-20261216/README.md)。数据采集保持原范围，主板过滤在生成研究面板和选股时执行。

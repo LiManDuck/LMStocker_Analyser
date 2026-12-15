@@ -17,7 +17,7 @@ python sync_observations.py bars --workers 3
 python run_daily_update.py --observations boards auction bars --include-minute
 
 # 离线构建，发布使用正式域名，需提前准备股票名录和缓存
-python -m front.build_site --offline --replay-days 35 --history-display 35 --out ../LMStocker_front
+python -m front.build_site --offline --strategies daily --replay-days 35 --history-display 35 --out ../LMStocker_front
 cd ../LMStocker_front && npx wrangler deploy
 ```
 
@@ -74,3 +74,30 @@ python run_weak_auction.py --dry-run
 ## 第二轮更新
 
 见[完整脚本清单](../脚本索引.md)。日更调用 `--strategies daily`，默认七项，显式 `--include-minute` 可加进攻分时。参考组不选股、不重算、不写入日报。下班后采集使用 `--require-today`，行情不是上海当天日期会停止发布。指定 `--skip-history` 明确离线，日期核验由操作者负责。09:25 只读本地前收盘日线，报价迟到时在竞价窗口最多取四次，候选盘前量记入 auction_open.snapshot。清空结果和行情缺失分开，后者保留旧版。两条任务共用 scripts/publish_site.py，部署使用原环境，Node 目录加入 PATH，超时 600 秒。站点为[正式 Worker](https://tocker-front.limanduck.workers.dev/)。
+
+### 人工研究命令
+
+先按[数据手册](data_sources.md)准备冻结数据。命令从分析仓根目录执行，新的研究编号不可复用。研究生成与正式主版本配置分开，直接运行 `all` 才会同时刷新移植参考。Astra 页面仅读人工研究。
+
+```sh
+# 公开项目筛查，缓存说明，不执行被研究项目
+python scripts/catalog_sources.py
+# 基于已有 main-r2-20261215 快照，单独对次新修正做复核
+python run_reference_study.py --listing-only --run trial-listing
+python run_factor_study.py --run trial-listing --report-only
+# 新策略及跨数据源复核
+python run_astra_study.py --run trial-astra
+python run_astra_study.py --run trial-astra --early
+python -m scripts.index_timing cache/studies/trial-astra/index_common.json
+python run_peer_checks.py --out cache/studies/trial-checks
+# 主策略再优化还需 tiger-r3-20261215，核对两批价格指纹
+python run_rank_study.py --run trial-rank
+python -m scripts.paired_rank cache/studies/trial-rank
+python -m scripts.rail_validation cache/studies/trial-rank/early-rail.json
+# 逐版文档从配置指定的批次生成，旧档案须具备各自原始快照
+python -m scripts.strategy_results
+python -m scripts.strategy_results --archives
+python -m unittest discover -s test -p 'test_*.py'
+```
+
+`run_reference_study.py` 不加 `--listing-only` 时运行全部移植和三个旧动量策略。次新为 S2，其余为 S1。归档前检查 [策略总表](../strategies/README.md) 的逐版链接及文档差异。首次使用已存在编号的历史报告应只用 `--report-only`，不要用新行情改写原始版本。

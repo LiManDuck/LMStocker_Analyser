@@ -1,5 +1,6 @@
 """以固定快照重放移植策略和三个早期动量指标。仅人工运行。"""
 import argparse
+import hashlib
 import heapq
 import json
 import sqlite3
@@ -9,6 +10,7 @@ from collections import defaultdict
 import numpy as np
 
 from run_factor_study import STUDIES, open_snapshot
+from src.data.stock_master import load_master
 from src.data.history_fetcher import StockHistory, align_benchmark
 from src.analysis.strategies.registry import STRATEGY_REGISTRY
 from src.analysis.strategies.ref_khunter.strategies import make_momentum_lookup
@@ -47,6 +49,8 @@ def replay(source, path, listing_only=False):
         pool['ref_rps_breakout']._rps_lookup = make_rps_lookup(
             *compute_rps_matrix(stocks, (120,)), (120,))
         pool['ref_low_stabilize']._momentum_lookup = make_momentum_lookup(stocks,20,200)
+    listing = {c:r.get('list_date') for c,r in load_master().items()}
+    pool['ref_new_stock_drawdown']._listing = listing
     top = defaultdict(list)
     for i,(code,h) in enumerate(stocks.items()):
         if i % 200 == 0:
@@ -70,12 +74,8 @@ def replay(source, path, listing_only=False):
     specs = {k:[dict(tag='S1',note='按本仓原始形态分排序，每日留前十；仅手动复核',
                     style='raw',cooldown=0,config=dict(lookback=v.lookback_days))] for k,v in pool.items()}
     specs['ref_new_stock_drawdown'][0].update(tag='S2',note='要求首根日线与上市日期一致，取第 20–120 根，缺失不推断')
-    if listing_only:
-        from src.data.stock_master import load_master
-        import hashlib
-        listing = {c:r.get('list_date') for c,r in load_master().items()}
-        info = json.dumps(listing, sort_keys=True).encode()
-        specs['ref_new_stock_drawdown'][0]['config']['上市日指纹'] = hashlib.sha256(info).hexdigest()
+    info = json.dumps(listing, sort_keys=True).encode()
+    specs['ref_new_stock_drawdown'][0]['config']['上市日指纹'] = hashlib.sha256(info).hexdigest()
     db.execute("INSERT INTO meta VALUES ('versions',?)",(json.dumps(specs),))
     db.commit()
     db.close()

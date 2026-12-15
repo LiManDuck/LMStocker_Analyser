@@ -1,0 +1,5 @@
+# 仅历史复核、行业导入与项目索引需要，在根目录 requirements.txt 基础上安装
+pyarrow>=13
+xlrd>=2
+beautifulsoup4>=4.12
+openpyxl>=3.1

@@ -16,18 +16,22 @@ SHA = "9e5d9d7386f695f5b255b4d44adb435aec410c5df4276f8db44be111deed0d35"
 SW = "https://www.swsresearch.com/swindex/pdf/SwClass2021/StockClassifyUse_stock.xls"
 
 
-def industry():
-    try:
-        r = requests.get(SW, timeout=(10, 60))
-    except requests.exceptions.SSLError:
-        # 仅复用本次已核对的本地版本，不静默下载未验证的新分类。
-        saved = CACHE/'sw_raw.csv'
-        if saved.exists() and hashlib.sha256(saved.read_bytes()).hexdigest() == "75584f138f12eee1ea81c7523ca267182af5052af1454d204eb4e51eb6e9e4f0":
-            print("证书链不可用，沿用冻结的 2026-12-16 研究分类")
-            return
-        raise
-    r.raise_for_status()
-    df = pd.read_excel(io.BytesIO(r.content), dtype={"股票代码":str,"行业代码":str}).rename(
+def industry(source=None):
+    if source:
+        content = source.read_bytes()
+    else:
+        try:
+            r = requests.get(SW, timeout=(10, 60))
+        except requests.exceptions.SSLError:
+            # 仅复用本次已核对的本地版本，不静默下载未验证的新分类。
+            saved = CACHE/'sw_raw.csv'
+            if saved.exists() and hashlib.sha256(saved.read_bytes()).hexdigest() == "75584f138f12eee1ea81c7523ca267182af5052af1454d204eb4e51eb6e9e4f0":
+                print("证书链不可用，沿用冻结的 2026-12-16 研究分类")
+                return
+            raise
+        r.raise_for_status()
+        content = r.content
+    df = pd.read_excel(io.BytesIO(content), dtype={"股票代码":str,"行业代码":str}).rename(
         columns={"股票代码":"symbol","行业代码":"industry_code","计入日期":"start_date","更新日期":"update_time"})
     for k in ('start_date', 'update_time'):
         df[k] = pd.to_datetime(df[k], errors="coerce").dt.date
@@ -96,4 +100,11 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('dataset',choices=['industry','history'])
     CACHE.mkdir(exist_ok=True)
-    {'industry':industry,'history':history}[ap.parse_args().dataset]()
+    ap.add_argument('--sw-file', type=Path, help='指定可信来源的申万历史行业工作簿')
+    args = ap.parse_args()
+    if args.dataset == 'industry':
+        industry(args.sw_file)
+    elif args.sw_file:
+        ap.error('--sw-file 仅用于 industry')
+    else:
+        history()
