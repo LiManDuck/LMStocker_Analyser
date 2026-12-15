@@ -93,6 +93,9 @@ class DeepHistoryFetcher:
         path = self._cache_path(symbol)
         if not os.path.exists(path):
             return None
+        # force=True 强制忽略缓存重取；ignore_freshness=True 是「重拉失败回退旧数据」，不受 force 影响。
+        if not ignore_freshness and self.force:
+            return None
         try:
             if time.time() - os.path.getmtime(path) > CACHE_EXPIRE_DAYS * 86400:
                 return None
