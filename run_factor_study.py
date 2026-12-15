@@ -113,5 +113,8 @@ if __name__ == "__main__":
     if not path.exists():
         raise FileNotFoundError(path)
     from src.analysis.factor_report import report
-    report(path, args.output or STUDIES / args.run)
+    from src.analysis.factor_audit import audit
+    output = args.output or STUDIES / args.run
+    report(path, output)
+    audit(path, output, output)
 

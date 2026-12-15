@@ -35,9 +35,13 @@ def export(run, out):
     for shard, data in quotes.items():
         pack(out / "quotes" / (shard + ".bin"), data)
     names = json.loads((root / "names.json").read_text())
+    diagnostics = root / "diagnostics.json"
+    cases = json.loads(diagnostics.read_text()) if diagnostics.exists() else {}
     for summary in root.glob("*/summary.json"):
         key = summary.parent.name
         result = json.loads(summary.read_text())
+        if key in cases:
+            result["diagnostics"] = cases[key]
         for version in result["versions"]:
             tag = version["tag"]
             for year in version["years"]:
