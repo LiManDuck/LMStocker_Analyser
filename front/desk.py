@@ -17,14 +17,29 @@ def read(path):
     return json.loads(path.read_text()) if path.exists() else {}
 
 
-def aggregate(stocks):
+def theme_counts(stocks):
     counts = Counter()
     for s in stocks:
         if s.get("industry"):
             counts[("行业", s["industry"])] += 1
         for t in set(s.get("concepts", [])):
             counts[("板块", t)] += 1
-    return [dict(kind=k, name=t, count=n) for (k,t),n in sorted(counts.items(), key=lambda p:(-p[1],p[0]))]
+    return counts
+
+
+def aggregate(stocks, population=None):
+    counts = theme_counts(stocks)
+    groups = []
+    covered = sum(bool(s.get("industry")) for s in stocks)
+    for (kind, name), n in sorted(counts.items(), key=lambda p:(-p[1],p[0])):
+        entry = dict(kind=kind, name=name, count=n)
+        if population and covered:
+            total, members = population
+            size = members[kind, name]
+            if size >= n:
+                entry.update(members=size, lift=round((n/covered)/(size/total), 2))
+        groups.append(entry)
+    return groups
 
 
 def select(ctx, keys, day, replay_days=0, history_only=False):
@@ -36,6 +51,9 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
     result = {k: defaultdict(list) for k in keys}
     with database() as db:
         themes = board_map(db, day)
+        mapped = [themes[code] for code in ctx.universe_codes if code in themes and
+                  code in ctx.history_map and ctx.history_map[code].dates[-1] == day]
+        population = (len(mapped), theme_counts(mapped)) if mapped else None
         av = auctions(db) if WEAK in keys and versions[WEAK].tag == "auction" else {}
         bench = dict(zip(ctx.bench_dates, ctx.bench_closes)) if ctx.bench_closes is not None else {}
         lookup = getattr(get_strategy(RAIL), "_rps_lookup", None)
@@ -92,7 +110,8 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
                         del result[key][d]
                         continue
                 result[key][d] = dict(strategy=key, version=version.tag, scan_date=d, count=len(stocks),
-                                      stocks=stocks, themes=aggregate(stocks), kind="selection", note=note,
+                                      stocks=stocks, themes=aggregate(stocks, population if d == day else None),
+                                      kind="selection", note=note,
                                       source="daily" if d == day and not history_only else "replay")
     return result, themes
 

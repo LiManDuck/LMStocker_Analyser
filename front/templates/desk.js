@@ -139,13 +139,24 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     const count=make('span','toolbar-note');
     row.append(query,sort,theme,count);
     main.append(row);
-    const chips=make('div','chips');
-    for (const t of (data.themes||[]).filter(t=>t.count>1).slice(0,10)) {
-      const button=make('button','chip',esc(t.name)+' <strong>'+t.count+'</strong>');
-      button.onclick=()=>{theme.value=theme.value===t.name ? '' : t.name; draw();};
-      chips.append(button);
+    const repeated=(data.themes||[]).filter(t=>t.count>1);
+    for(const kind of ['行业','板块']) {
+      const top=repeated.filter(t=>t.kind===kind && (!t.members || t.members>=5))
+        .sort((a,b)=>(b.lift||0)-(a.lift||0)||b.count-a.count).slice(0,6);
+      if(!top.length) continue;
+      const chips=make('div','chips');
+      chips.append(make('b','chip-caption',kind));
+      for (const t of top) {
+        const stats=t.members ? t.count+' / '+t.members+' · '+num(t.lift)+' 倍' : t.count+' 只';
+        const button=make('button','chip',esc(t.name)+' <strong>'+stats+'</strong>');
+        button.onclick=()=>{theme.value=theme.value===t.name ? '' : t.name; draw();};
+        chips.append(button);
+      }
+      main.append(chips);
     }
-    main.append(chips);
+    if (repeated.some(t=>t.lift)) {
+      main.append(make('p','caption','入选数 / 同板块可比股票数。倍数为入选股中该板块占比与扫描池中占比之比，只用有标签的股票。小板块易出现高倍数。'));
+    }
     function draw() {
       const term=query.value.trim().toLowerCase();
       const shown=stocks.filter(s=>{
@@ -341,6 +352,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         '<p class="caption"><b>'+esc(v.tag)+'</b>　'+note(v)+'</p></div>'+
         '<details class="versions"><summary>日更采用 '+esc(data.selected)+' · '+esc(data.reason)+'</summary>'+
         '<p>按信号日取前三只，开盘近涨停、停牌、缺口及跨样本期的结果不补位。期末均值按信号计算，前三日均超额按日等权。上冲和下探相对开盘，包含开盘当天，不能视作卖出收益。</p>'+
+        (data.versions.some(t=>t.tag==='R3e')?'<p>R3 因检查九阳股份的漏选而设计。可选择 R3c，搜索 002242 查看该例。开发时已知它的后续走势，不能作为独立验证。</p>':'')+
         '<p>开发中已查看过 2026 年走势。分数不等于未来概率，各版本分值仅适合内部排名。</p>'+
         (data.versions.some(t=>t.tag==='R2a')?'<p>R2 按原始形态、20 日与 5 日涨幅、量比及波动打分。双虎使用 B/A 量比，弱转强所有收盘量价指标截至昨日，R2b 进一步限制短期涨幅与放量。</p>':'')+
         '<div class="attributes">'+Object.entries(v.config).map(([k,x])=>'<span>'+esc(k)+' <b>'+esc(String(x))+'</b></span>').join('')+'</div>'+
@@ -360,7 +372,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         if (request!==ticket) return;
         const rows=chunks.flat().filter(r=>r.day>=from && r.day<to).map(r=>
           r[n] && r[n][0]>=to ? {...r,[n]:null,status:'跨段'} : r);
-        records(ledger,rows,meta.study,n);
+        records(ledger,rows,data.price_run || meta.study,n);
       } catch(err) {if (ticket===request) ledger.textContent=err.message;}
     }
     controls.oninput=draw;

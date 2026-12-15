@@ -1,5 +1,6 @@
 {
   "run": "main-r2-20261215",
+  "overrides": {"tiger_capture": "tiger-r3-20261215"},
   "versions": {
     "bottom_volume_board": "v3a",
     "conditional_strength": "R2a",

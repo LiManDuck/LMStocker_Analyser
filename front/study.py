@@ -19,27 +19,39 @@ def pack(path, obj):
     tmp.replace(path)
 
 
-def export(run, out):
+def export(run, out, price_run=None):
     root = CACHE / "studies" / run
     out = out / "data" / "studies" / run
     if not (root / "names.json").exists():
         raise ValueError("研究未完成或缺少名称映射")
     db = sqlite3.connect(root.parent / (run + ".sqlite3"))
-    quotes = defaultdict(dict)
-    for code, blob in db.execute("SELECT code,body FROM prices"):
-        dates, op, high, low, close, volume = json.loads(zlib.decompress(blob))
-        if code == "index":
-            write_json(out / "index.json", {"dates": dates, "close": close, "name": "沪深300"})
-        else:
-            quotes[code[-2:]][code] = [dates, op, high, low, close, volume]
-    for shard, data in quotes.items():
-        pack(out / "quotes" / (shard + ".bin"), data)
+    if price_run:
+        source = out.parent / price_run
+        sample = next(source.glob("*/summary.json"), None)
+        digest = json.loads(db.execute("SELECT body FROM meta WHERE key='digest'").fetchone()[0])
+        if not sample or json.loads(sample.read_text())["digest"] != digest:
+            raise ValueError("研究行情指纹不一致，不可复用分片")
+        shards = {code[-2:] for code, in db.execute("SELECT code FROM prices WHERE code != 'index'")}
+        if not (source/"index.json").exists() or any(not (source/"quotes"/(s+".bin")).exists() for s in shards):
+            raise ValueError("共用的行情分片缺失")
+    else:
+        quotes = defaultdict(dict)
+        for code, blob in db.execute("SELECT code,body FROM prices"):
+            dates, op, high, low, close, volume = json.loads(zlib.decompress(blob))
+            if code == "index":
+                write_json(out / "index.json", {"dates": dates, "close": close, "name": "沪深300"})
+            else:
+                quotes[code[-2:]][code] = [dates, op, high, low, close, volume]
+        for shard, data in quotes.items():
+            pack(out / "quotes" / (shard + ".bin"), data)
     names = json.loads((root / "names.json").read_text())
     diagnostics = root / "diagnostics.json"
     cases = json.loads(diagnostics.read_text()) if diagnostics.exists() else {}
     for summary in root.glob("*/summary.json"):
         key = summary.parent.name
         result = json.loads(summary.read_text())
+        if price_run:
+            result["price_run"] = price_run
         if key in cases:
             result["diagnostics"] = cases[key]
         for version in result["versions"]:
@@ -62,5 +74,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("run")
     ap.add_argument("--out", type=Path, default=Path("../LMStocker_front"))
+    ap.add_argument("--price-run", help="与已有研究的日线指纹相同时复用其行情分片")
     args = ap.parse_args()
-    export(args.run, args.out)
+    export(args.run, args.out, args.price_run)

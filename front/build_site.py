@@ -211,8 +211,6 @@ def main():
             raise ValueError(f"基准未覆盖 {data_date}，暂停发布以免错配")
     data_root = Path(data_dir)
     active = desk.read(Path(ROOT) / "config" / "research.json")
-    run = active.get("run")
-    study = data_root / "studies" / (run or "")
     selections, themes = desk.select(ctx, [] if args.skip_selection else research_keys,
                                      data_date, args.replay_days)
     quote_codes = set()
@@ -250,7 +248,8 @@ def main():
             logger.info("[%s] 选股 %d 只，历史 %d 天", name, sel["count"], len(kept))
         if not args.skip_backtest:
             if name in VARIANTS:
-                summary = desk.read(study/name/"summary.json") if run else {}
+                run = active.get("overrides", {}).get(name, active.get("run"))
+                summary = desk.read(data_root/"studies"/run/name/"summary.json") if run else {}
                 meta.update(study=run if summary else None, has_backtest=bool(summary))
                 meta.pop("backtest_stats", None)
                 if summary:

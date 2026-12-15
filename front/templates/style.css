@@ -194,3 +194,5 @@ td code { font-family:ui-monospace,monospace; }
 }
 
 .ladder { padding:12px 16px; }
+.chips + .chips { margin-top:8px; }
+.chip-caption { min-width:32px; align-self:center; font-size:12px; color:var(--muted); }
