@@ -498,11 +498,18 @@
       host.innerHTML = '<div class="loading">加载中…</div>';
       fetchJson('data/' + meta.name + '/history/' + d + '.json').then(function (hd) {
         if (sel.value!==d) return;
+        for(const stock of hd.stocks||[]) {
+          if (!stock.signal_date) stock.signal_date=d;
+        }
         host.innerHTML = '';
         if (hd.note) {
           var nn = document.createElement('div'); nn.className = 'note'; nn.textContent = hd.note;
           host.appendChild(nn);
         }
+        const source=document.createElement('p');
+        source.className='caption';
+        source.textContent=(hd.version||'旧版')+' · '+(hd.source==='replay'||hd.recomputed?'历史回放':hd.source==='auction_live'?'竞价快照':'选股记录')+' · 已保存 '+(hd.stocks||[]).length+' / '+hd.count+' 只';
+        host.appendChild(source);
         host.appendChild(expandAllBar(null));
         var p = stockTable((hd.stocks || []), meta, hd, 'selection');
         host.appendChild(p);

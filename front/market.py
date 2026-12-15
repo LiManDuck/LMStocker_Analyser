@@ -86,6 +86,39 @@ def _breadth(history_map, days: int) -> Dict[str, Dict]:
     return out
 
 
+def limit_follow(rows, history_map, calendar):
+    """昨日涨停股今日表现。仅比较相邻交易日且两端都在池的股票。"""
+    by_date = {r["date"]:r["zt"] for r in rows if r.get("zt")}
+    result = []
+    for prev, day in zip(calendar, calendar[1:]):
+        old, new = (by_date.get(d.replace("-", "")) for d in (prev, day))
+        if not old or not new:
+            continue
+        today = {r["code"]: r for r in new if r["code"] in history_map}
+        values, promoted = [], Counter()
+        for item in old:
+            c = item["code"]
+            h = history_map.get(c)
+            if not h or prev not in h.dates or day not in h.dates:
+                continue
+            value = (h.closes[h.dates.index(day)] / h.closes[h.dates.index(prev)] - 1) * 100
+            if not np.isfinite(value):
+                continue
+            values.append(value)
+            level = min(int(item.get("lb_count") or 1), 3)
+            promoted[level, "total"] += 1
+            promoted[level, "hit"] += c in today
+        if values:
+            ladder = sorted((x for x in today.values() if (x.get("lb_count") or 0) >= 2),
+                            key=lambda r: (-r["lb_count"], r["code"]))
+            result.append(dict(day=day, n=len(values), median=round(float(np.median(values)),2),
+                               positive=round(100*sum(float(x)>0 for x in values)/len(values),1),
+                               levels=[[promoted[k,"hit"],promoted[k,"total"]] for k in (1,2,3)],
+                               leaders=[dict(code=x["code"], name=x["name"], height=x["lb_count"],
+                                             industry=x.get("industry") or "") for x in ladder]))
+    return result
+
+
 def sector_strength(history_map, themes, day, calendar):
     groups = defaultdict(list)
     if not calendar or calendar[-1] != day:
@@ -215,6 +248,7 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None, themes=
         'data_date': data_date,
         'index_name': '沪深300',
         'index': index, 'breadth': breadth, 'sectors': sectors,
+        'promotion': limit_follow(rows, history_map or {}, [r["date"] for r in index]),
         'themes_date': max((v["as_of"] for v in themes.values()), default=None),
         'limit_stats': limit_stats,
         'hot_industries': hot_industries,

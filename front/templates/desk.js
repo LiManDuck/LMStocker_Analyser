@@ -83,6 +83,24 @@ function createDesk({ $, esc, num, pct, cls, fetchJson, head, tabs, expandChart,
       metric('上涨占比',b.up_ratio == null ? '—' : num(b.up_ratio,1)+'%') +
       metric('当日行情覆盖',(site.coverage ?? '—')+' <small>/ '+ (site.pool ?? '—') + '</small>'));
     root.append(stats);
+    const promotion=(d.promotion||[]).slice(-15).reverse();
+    if(promotion.length) {
+      const group=make('section','panel','<div class="chart-title">昨日涨停股表现 · 主板</div>');
+      const day=select('复盘交易日',promotion.map(x=>[x.day,x.day]),promotion[0].day);
+      const stats=make('div'),controls=make('div','toolbar');
+      controls.append(day);
+      group.append(controls,stats);
+      const drawPromotion=()=>{
+        const item=promotion.find(x=>x.day===day.value);
+        const high=item.leaders.map(r=>'<span><b>'+r.height+' 板</b> '+esc(r.name)+' <small>'+esc(r.industry)+'</small></span>');
+        stats.innerHTML=table(['可比数','当日涨幅中位数','收红占比','首板晋级','二板晋级','三板以上晋级'],
+          [tr([item.n,pc(item.median),pc(item.positive),...item.levels.map(([hit,n])=>n?hit+' / '+n:'—')])])+
+          '<div class="attributes ladder">'+(high.join('')||'当日无连板记录')+'</div>';
+      };
+      day.onchange=drawPromotion;
+      drawPromotion();
+      root.append(group);
+    }
     if (!d.sectors?.length) return;
     const panel=make('section','panel sector-panel','<div class="chart-title">主板行业与板块</div>');
     const controls=make('div','toolbar'), grid=make('div','sector-grid');
