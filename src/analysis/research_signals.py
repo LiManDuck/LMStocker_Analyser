@@ -10,7 +10,6 @@ from .strategies.base import StrategySignal
 from .strategies.bottom_volume_board.signal import find_signals as bottom
 from .strategies.conditional_strength import conditional_signals
 from .strategies.market_regime_strategy.signal import evaluate_day
-from .strategies.offensive_intraday.config import OffensiveIntradayConfig
 from .strategies.offensive_intraday.signal import find_signals as pulse
 from .strategies.registry import get_strategy
 from .strategies.tiger_capture.signal import find_signals as capture
@@ -38,7 +37,7 @@ class Variant:
     cooldown: int = 1
 
     def config(self, key):
-        base = OffensiveIntradayConfig() if key == PULSE else get_strategy(key).config
+        base = get_strategy(key).config
         return replace(base, **self.params)
 
 
@@ -277,6 +276,21 @@ def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction
     return result
 
 
+def local_events(strategy, version, code, history, benchmark, recent=False):
+    """通用回测和扫描入口。仅分时和竞价量版本需要额外数据。"""
+    minutes = auction = None
+    key = strategy.name
+    if key == PULSE or (key == WEAK and version.tag == "auction"):
+        from src.data.observations import database, minute_series
+        with database() as db:
+            if key == PULSE:
+                minutes = minute_series(db, code, history.dates[-1], 5 if recent else None)
+            else:
+                auction = dict(db.execute("SELECT day,volume FROM auction WHERE code=?", (code,)))
+    return events(key, version, code, history, benchmark, getattr(strategy, "_rps_lookup", None),
+                  minutes, auction)
+
+
 def active_versions(keys):
     config = Path(__file__).resolve().parents[2]/"config"/"research.json"
     configured = json.loads(config.read_text())["versions"]
@@ -301,5 +315,3 @@ def describe(key, v):
     if key == PULSE:
         return f"{v['cnt']} 次脉冲 · 最大拉升 {v['max_zf']}% · 回落 {v['pullback']}% · 窗口 {v['zf_3d']:+.2f}%"
     return ""
-
-

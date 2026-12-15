@@ -21,6 +21,7 @@ from .base import Strategy
 from .momentum_12_1 import Momentum12_1
 from .momentum_12_1_weekly import Momentum12_1Weekly
 from .fifty_two_week_high import FiftyTwoWeekHigh
+from .offensive_intraday.strategy import OffensiveIntraday
 from .conditional_strength import ConditionalStrength
 from .tiger_strategy import TigerStrategy
 from .tiger_capture import TigerCaptureStrategy
@@ -42,6 +43,7 @@ STRATEGY_REGISTRY: Dict[str, Strategy] = {
         TigerCaptureStrategy(),
         TigerStrategy(),
         ConditionalStrength(),
+        OffensiveIntraday(),
         RailroadStrategy(),
         MarketRegimeStrategy(),
         WeakToStrongStrategy(),
@@ -199,7 +201,7 @@ def run_momentum_scan(
         logger.info('低位企稳: 全市场动量排名查找器就绪')
 
     # 2. 各策略算分（传入 StockHistory）
-    from ..research_signals import active_versions, describe, events
+    from ..research_signals import active_versions, describe, local_events
     from .base import StrategyResult
     versions = active_versions(strategy_names)
     latest = max((h.dates[-1] for h in history_map.values() if h.dates), default=None)
@@ -211,7 +213,7 @@ def run_momentum_scan(
         for s in strategies:
             if s.name in versions:
                 version = versions[s.name]
-                matches = events(s.name, version, code, hist, aligned, getattr(s, "_rps_lookup", None))
+                matches = local_events(s, version, code, hist, aligned, recent=True)
                 if not matches or matches[-1].signal_date != latest:
                     continue
                 m = matches[-1]
@@ -279,6 +281,7 @@ def run_momentum_scan(
     logger.info(f"动量扫描完成: 复合排名 Top{len(top_stocks)}, 各策略均产出 Top 列表")
 
     return {
+        'data_date': latest,
         'scan_date': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
         'benchmark': benchmark,
         'benchmark_symbol': bench_sym,

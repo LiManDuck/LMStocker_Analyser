@@ -114,11 +114,10 @@ class StrategyBacktester:
     def _backtest_one(self, strategy: Strategy, code: str,
                       history: StockHistory,
                       benchmark_closes=None) -> List[SignalTrade]:
-        from ..research_signals import WEAK, events
+        from ..research_signals import WEAK, local_events
         version = getattr(self, "versions", {}).get(strategy.name)
         if version:
-            signals = events(strategy.name, version, code, history, benchmark_closes,
-                             getattr(strategy, "_rps_lookup", None))
+            signals = local_events(strategy, version, code, history, benchmark_closes)
         else:
             signals = strategy.generate_signals(code, history, benchmark_closes=benchmark_closes)
         trades: List[SignalTrade] = []
@@ -141,6 +140,10 @@ class StrategyBacktester:
             dates = list(getattr(history, 'dates', None) or [])
             buy_date = str(dates[entry])[:10] if entry < len(dates) else sig.signal_date
             sell_idx = entry + self.forward_days
+            grid = getattr(self, "calendar", {})
+            if grid and (sig.signal_date not in grid or buy_date not in grid or
+                         grid[buy_date] - grid[sig.signal_date] != entry - b):
+                continue
             if sell_idx >= n:
                 # 持有期越界，无法卖出（仍记录，但 forward_return=None）
                 trades.append(SignalTrade(
@@ -150,6 +153,10 @@ class StrategyBacktester:
                     forward_return=None, holding_days=n - 1 - entry,
                     score=sig.score, values=dict(sig.values),
                     buy_date=buy_date, sell_date=''))
+                continue
+            if np.min(history.volumes[entry:sell_idx+1]) <= 0:
+                continue
+            if grid and grid.get(dates[sell_idx]) != grid[buy_date] + self.forward_days:
                 continue
             sell_price = float(closes[sell_idx])
             sell_date = str(dates[sell_idx])[:10] if sell_idx < len(dates) else ''
@@ -170,6 +177,7 @@ class StrategyBacktester:
     @staticmethod
     def _summarize(strategy_name: str, trades: List[SignalTrade]) -> BacktestStats:
         st = BacktestStats(strategy=strategy_name)
+        st.trades = trades
         st.total_signals = len(trades)
         valid = [t for t in trades if t.forward_return is not None]
         st.valid_signals = len(valid)
@@ -185,7 +193,6 @@ class StrategyBacktester:
         st.min_return = float(np.min(rets))
         std = float(np.std(rets, ddof=1)) if len(rets) > 1 else 0.0
         st.sharpe = (st.avg_return / std) if std > 0 else 0.0
-        st.trades = trades
         return st
 
     # ---------- 主入口 ----------
@@ -259,6 +266,7 @@ class StrategyBacktester:
         except Exception as e:
             logger.warning(f"获取基准失败(动量将退化为原始动量): {e}")
 
+        self.calendar = {day: i for i,day in enumerate(bench_closes or {})}
         results: Dict[str, BacktestStats] = {}
         for strat in strategies:
             t0 = time.time()
