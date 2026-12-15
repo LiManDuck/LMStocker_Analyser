@@ -1,0 +1,220 @@
+"""主板研究和日更共同使用的可复现信号版本。"""
+from dataclasses import dataclass, field, replace
+from functools import partial
+
+import numpy as np
+
+from .strategies.base import StrategySignal
+from .strategies.bottom_volume_board.signal import find_signals as bottom
+from .strategies.conditional_strength import conditional_signals
+from .strategies.market_regime_strategy.signal import evaluate_day
+from .strategies.offensive_intraday.config import OffensiveIntradayConfig
+from .strategies.offensive_intraday.signal import find_signals as pulse
+from .strategies.registry import get_strategy
+from .strategies.tiger_capture.signal import find_signals as capture
+from .strategies.tiger_strategy.signal import find_signals as tiger
+from .strategies.trailroad_strategy.signal import find_signals as railroad
+from .strategies.weak_to_strong.signal import find_signals as weak
+from .strategies.weak_to_strong.signal import limit_up_pct_for_code
+
+CAP = "tiger_capture"
+TIGER = "tiger_strategy"
+RAIL = "railroad_strategy"
+REGIME = "market_regime_strategy"
+BOTTOM = "bottom_volume_board"
+WEAK = "weak_to_strong"
+PULSE = "offensive_intraday"
+PROB = "conditional_strength"
+
+
+@dataclass(frozen=True)
+class Variant:
+    tag: str
+    note: str
+    params: dict = field(default_factory=dict)
+    style: str = "raw"
+    cooldown: int = 1
+
+    def config(self, key):
+        base = OffensiveIntradayConfig() if key == PULSE else get_strategy(key).config
+        return replace(base, **self.params)
+
+
+VARIANTS = {
+    CAP: [
+        Variant("v4", "双板间隔 10–90 日，B/A 量 ≥ 1.5，破位容差 2%"),
+        Variant("v5a", "量比 ≥ 1.0，按缩量整理与回踩支撑排序", dict(retest_volume_mult=1.), "support"),
+        Variant("v5b", "间隔 ≥ 7 日，量比 ≥ 1.2，按回踩支撑排序",
+                dict(min_interval_days=7, retest_volume_mult=1.2), "support"),
+        Variant("v5c", "破位容差 1%，横盘振幅 ≤ 10%，按支撑排序",
+                dict(break_tolerance_pct=1., sideways_range_pct=10.), "support"),
+    ],
+    TIGER: [
+        Variant("v2", "6% 双阳，40 日均量，洗盘 ≥ 3%，前 20 日均额 ≥ 3 亿"),
+        Variant("v3a", "60 日均量，按低位、缩量和收盘强度排序", dict(volume_avg_days=60), "support"),
+        Variant("v3b", "均额放宽至 1 亿，B/A 量 ≥ 1.2", dict(min_avg_turnover=1e8, retest_volume_mult=1.2), "support"),
+        Variant("v3c", "取消绝对金额门槛，保留底部与洗盘", dict(min_avg_turnover=0.), "support"),
+    ],
+    RAIL: [
+        Variant("v2", "双 RPS > 185，回撤 ≤ 25%，8 日去重"),
+        Variant("v3a", "RPS > 185，回撤 ≤ 15%，偏好贴近 MA20", dict(max_drawdown_20d=.15), "rail"),
+        Variant("v3b", "RPS > 190，距年高 ≤ 15%，10 日去重",
+                dict(rps_sum_min=190., close_to_250d_high_min=.85, signal_dedup_bars=10), "rail"),
+        Variant("v3c", "RPS > 180，控制乖离，回撤 ≤ 20%", dict(rps_sum_min=180., max_drawdown_20d=.2), "rail"),
+    ],
+    REGIME: [
+        Variant("v2", "多窗口强度 > 25，首次越线，20 日去重"),
+        Variant("v3a", "强度 > 10，20 日涨幅 ≤ 25%，偏好温和超额", dict(signal_threshold=10.), "moderate"),
+        Variant("v3b", "强度 > 8，20 日涨幅 ≤ 25%，偏好温和超额", dict(signal_threshold=8.), "moderate"),
+        Variant("v3c", "强度 > 15，20 日涨幅 ≤ 25%，偏好温和超额", dict(signal_threshold=15.), "moderate"),
+    ],
+    BOTTOM: [
+        Variant("v2", "首板量 ≥ 3 倍，维持 ≥ 1 倍，同股 10 日去重", cooldown=10),
+        Variant("v3a", "位置 ≤ 60%，后续量 ≥ 1.2 倍，观察低点抬升",
+                dict(bottom_pos_max=.6, vol_sustain=1.2, min_days_after=5), "base", 10),
+        Variant("v3b", "位置 ≤ 70%，首板量 ≥ 2.5 倍，低点抬升",
+                dict(bottom_pos_max=.7, vol_mult=2.5, min_days_after=5), "base", 10),
+        Variant("v3c", "首板量 ≥ 4 倍，低点抬升，整理 5–15 日",
+                dict(vol_mult=4., min_days_after=5, max_days_after=15), "base", 10),
+    ],
+    WEAK: [
+        Variant("v3", "昨阴、近板、今高开 ≥ 1%，不设量门槛", dict(volume_mode="gap")),
+        Variant("v4a", "昨量 ≥ 前 5 日均量 1.5 倍，高开 1–4%，近 10 日 ≤ 3 板", {}, "gap"),
+        Variant("v4b", "昨量 ≥ 1.2 倍，高开 1–4%，近 10 日 ≤ 3 板", dict(vol_ratio=1.2), "gap"),
+        Variant("v4c", "昨量 ≥ 1.5 倍，高开 1.5–4%，近 10 日 ≤ 3 板", dict(open_up_pct=1.5), "gap"),
+        Variant("auction", "腾讯 09:30 首笔量代理 ≥ 1.5 倍，至少 2 天历史，独立观察", dict(volume_mode="auction"), "auction"),
+    ],
+    PULSE: [
+        Variant("v3", "连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停"),
+        Variant("v4a", "脉冲涨幅 ≥ 1.2%，至少 3 次", dict(pulse_min_pct=1.2, min_pulses=3)),
+        Variant("v4b", "量比 > 3，至少 2 次独立脉冲", dict(pulse_vol_mult=3.)),
+        Variant("v4c", "2 日窗口，至少 2 次独立脉冲", dict(window_days=2)),
+    ],
+    PROB: [
+        Variant("v1", "120 日，三态调和均值 ≥ 50，单项 ≥ 35"),
+        Variant("v2a", "80 日，均值 ≥ 50，单项 ≥ 40", dict(window=80, floor=40., min_count=7)),
+        Variant("v2b", "120 日，均值 ≥ 52，单项 ≥ 40", dict(threshold=52., floor=40.)),
+        Variant("v2c", "180 日，均值 ≥ 50，单项 ≥ 40", dict(window=180, floor=40., min_count=15)),
+    ],
+}
+
+
+def regime_events(code, h, bench, cfg):
+    """向量化筛掉不过线的日期，用原函数复核边界并输出相同字段。"""
+    if bench is None or len(h.dates) <= cfg.min_history_days:
+        return []
+    data = np.zeros(len(bench))
+    for w in cfg.windows:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            sr = h.closes[w:] / h.closes[:-w] - 1
+            mr = bench[w:] / bench[:-w] - 1
+        data[w:] += np.where(np.abs(mr * 100) >= cfg.regime_threshold_pct, sr - mr, sr)
+    threshold = cfg.signal_threshold * len(cfg.windows) / 100
+    previous = last = -999
+    result = []
+    for i in np.flatnonzero(data > threshold - 1e-10):
+        if i < cfg.min_history_days:
+            continue
+        score, values = evaluate_day(h.closes, bench, i, cfg)
+        if score is None or score <= cfg.signal_threshold or not values["is_strong"]:
+            continue
+        if i > previous + 1 and i - last >= cfg.dedup_days:
+            last = i
+            result.append(StrategySignal(code, h.dates[i], int(i), float(score), values))
+        previous = i
+    return result
+
+
+def intraday_events(code, h, minutes, cfg):
+    if not minutes:
+        return []
+    index = {d: i for i, d in enumerate(h.dates)}
+    result = []
+    for s in pulse(code, minutes, cfg):
+        i = index.get(s.signal_date)
+        if i is None or i < cfg.window_days:
+            continue
+        if s.values["window_dates"].split(",") != h.dates[i-cfg.window_days+1:i+1]:
+            continue
+        cs = h.closes[i-cfg.window_days:i+1]
+        if cfg.price_max and cs[-1] >= cfg.price_max:
+            continue
+        if cfg.exclude_limitup_in_window and np.any(cs[1:] / cs[:-1] >= 1 + limit_up_pct_for_code(code)/100):
+            continue
+        result.append(replace(s, signal_index=i))
+    return result
+
+
+def quality(signal, h, style):
+    v, i = signal.values, signal.signal_index
+    c = h.closes[i]
+    def unit(x):
+        return min(1., max(0., float(x)))
+    if style == "support":
+        a = int(v["a_index"])
+        contraction = h.volumes[a+1:i].mean() / max(1, h.volumes[a])
+        support = h.lows[a+1:i].min() / h.opens[a]
+        strength = (c - h.lows[i]) / max(.01, h.highs[i] - h.lows[i])
+        rise = c / h.closes[max(0, i-20)] - 1
+        v.update(contraction=round(float(contraction), 3), support=round(float(support), 3))
+        return 35*unit(1.3-contraction) + 25*unit((support-.97)*12) + 20*unit(strength) + 20*unit(1-rise*3)
+    if style == "rail":
+        distance = c / v["ma20"] - 1
+        v["ma20_gap"] = round(float(distance)*100, 2)
+        if distance > .15:
+            return None
+        return 40*unit((v["rps_sum"]-180)/20) + 35*unit(1-distance/.15) + 25*unit(1-v["max_drawdown_20d"]/25)
+    if style == "moderate":
+        rise = c / h.closes[i-20] - 1
+        v["rise20"] = round(float(rise)*100, 2)
+        if rise > .25:
+            return None
+        return 40*unit(signal.score/20) + 35*unit(1-rise/.25) + 25*unit(1-abs(c/h.closes[i-5]-1)/.15)
+    if style == "base":
+        lows = h.lows[v["board_index"]+1:i+1]
+        mid = len(lows)//2
+        lift = lows[mid:].min() / lows[:mid].min() - 1
+        if lift <= 0:
+            return None
+        v["lift"] = round(float(lift)*100, 2)
+        return 35*unit(lift/.06) + 30*unit(v["sustain_ratio"]/3) + 35*(1-v["bottom_pos"])
+    if style in ("gap", "auction"):
+        if style == "gap" and (v["open_up_pct"] > 4 or v["limit_up_10d"] > 3):
+            return None
+        return weak_score(v["open_up_pct"], v["limit_up_10d"], v["vol_ratio"])
+    return signal.score
+
+
+def weak_score(gap, boards, ratio):
+    return round(40*max(0, 1-abs(gap-2)/3) + 30*min(1, ratio/3) + 30/max(1, boards), 3)
+
+
+def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction=None):
+    cfg = version.config(key)
+    if key == PROB:
+        return conditional_signals(code, h, bench, cfg)
+    if key == PULSE:
+        return intraday_events(code, h, minutes, cfg)
+    detect = {CAP: capture, TIGER: tiger, BOTTOM: bottom,
+              RAIL: partial(railroad, rps_lookup=lookup),
+              WEAK: partial(weak, auction=auction),
+              REGIME: lambda c, history, config: regime_events(c, history, bench, config)}[key]
+    if key == RAIL and lookup is None:
+        raise ValueError("火车轨缺少主板截面排名")
+    candidates = detect(code, h, cfg)
+    if key == BOTTOM:
+        # 同日多个首板只保留最近锚点。
+        candidates = sorted({s.signal_index: s for s in candidates}.values(), key=lambda s: s.signal_index)
+    result = []
+    last = -version.cooldown
+    for s in candidates:
+        i = s.signal_index
+        if i - last < version.cooldown or h.volumes[i if key != WEAK else i-1] <= 0:
+            continue
+        score = quality(s, h, version.style)
+        if score is None or not np.isfinite(score):
+            continue
+        last = i
+        result.append(replace(s, score=round(float(score), 4)))
+    return result
+

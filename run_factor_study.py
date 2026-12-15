@@ -1,0 +1,109 @@
+"""主板全量信号研究。单次快照保存在本地 SQLite，摘要可独立重建。"""
+import argparse
+import hashlib
+import json
+import sqlite3
+import time
+from dataclasses import asdict
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+
+from config.stock_universe import get_strategy_stocks
+from src.analysis.research_signals import PULSE, RAIL, VARIANTS, WEAK, events
+from src.analysis.strategies.trailroad_strategy.rps import compute_rps_matrix, make_rps_lookup
+from src.data.history_fetcher import align_benchmark, local_history
+from src.data.observations import CACHE, auctions, database, minute_series
+
+STUDIES = CACHE / "studies"
+
+
+def open_snapshot(path):
+    db = sqlite3.connect(path)
+    db.executescript("""
+        CREATE TABLE meta (key TEXT PRIMARY KEY, body TEXT);
+        CREATE TABLE signals (
+            strategy TEXT, version TEXT, day TEXT, code TEXT, score REAL, details TEXT,
+            PRIMARY KEY(strategy,version,day,code)) WITHOUT ROWID;
+        CREATE TABLE prices (code TEXT PRIMARY KEY, body BLOB);
+    """)
+    return db
+
+
+def snapshot(path, keys):
+    import zlib
+    started = time.monotonic()
+    stocks = {r["code"]: r["name"] for r in get_strategy_stocks(as_dataframe=False)}
+    benchmark = local_history("sh000300")
+    if not benchmark:
+        raise RuntimeError("缺少沪深 300 日线")
+    by_date = dict(zip(benchmark.dates, benchmark.closes))
+    histories = {}
+    fingerprint = hashlib.sha256()
+    db = open_snapshot(path)
+
+    def freeze(code, h):
+        raw = json.dumps([h.dates, *(v.tolist() for v in (h.opens, h.highs, h.lows, h.closes, h.volumes))],
+                         separators=(",", ":"), allow_nan=False).encode()
+        fingerprint.update(code.encode() + raw)
+        db.execute("INSERT INTO prices VALUES(?,?)", (code, zlib.compress(raw, 1)))
+
+    freeze("index", benchmark)
+    for c in sorted(stocks):
+        h = local_history(("sh" if c.startswith("6") else "sz") + c)
+        if not h or min(h.closes) <= 0:
+            continue
+        h.code = c
+        histories[c] = h
+        freeze(c, h)
+    if not histories:
+        raise ValueError("没有本地主板行情")
+    print("日线", len(histories), "基准", benchmark.dates[0], benchmark.dates[-1], flush=True)
+    lookup = make_rps_lookup(*compute_rps_matrix(histories)) if RAIL in keys else None
+    specs = {k: [{"tag": v.tag, "note": v.note, "style": v.style,
+                  "cooldown": v.cooldown, "config": asdict(v.config(k))} for v in VARIANTS[k]] for k in keys}
+    minute_count = auction_count = 0
+    with database() as store:
+        av = auctions(store)
+        for j, (code, h) in enumerate(histories.items()):
+            aligned = align_benchmark(h, by_date)
+            minutes = minute_series(store, code, h.dates[-1]) if PULSE in keys else {}
+            minute_count += bool(minutes)
+            auction_count += code in av
+            for key in keys:
+                for variant in VARIANTS[key]:
+                    found = events(key, variant, code, h, aligned, lookup, minutes, av.get(code))
+                    rows = [(key, variant.tag, s.signal_date, code, float(s.score),
+                             json.dumps(s.values, ensure_ascii=False, allow_nan=False, default=float))
+                            for s in found if s.signal_date in by_date]
+                    db.executemany("INSERT INTO signals VALUES(?,?,?,?,?,?)", rows)
+            if j % 250 == 0:
+                db.commit()
+                print(j, "只", int(time.monotonic()-started), "秒", flush=True)
+    meta = dict(stocks=stocks, versions=specs, daily=len(histories), minute=minute_count,
+                auction=auction_count, digest=fingerprint.hexdigest(), created=datetime.now().isoformat())
+    db.executemany("INSERT INTO meta VALUES(?,?)", [(k, json.dumps(v, ensure_ascii=False)) for k,v in meta.items()])
+    db.commit()
+    print("信号数", db.execute("SELECT count(*) FROM signals").fetchone()[0], path, flush=True)
+    db.close()
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--run", default=datetime.now().strftime("%Y%m%d-%H%M%S"))
+    ap.add_argument("--strategies", nargs="+", choices=list(VARIANTS), default=list(VARIANTS))
+    ap.add_argument("--report-only", action="store_true")
+    ap.add_argument("--output", type=Path)
+    args = ap.parse_args()
+    STUDIES.mkdir(exist_ok=True, parents=True)
+    path = STUDIES / (args.run + ".sqlite3")
+    if not args.report_only:
+        if path.exists():
+            raise FileExistsError("请使用新的 --run，或使用 --report-only 读取现有快照")
+        snapshot(path, args.strategies)
+    if not path.exists():
+        raise FileNotFoundError(path)
+    from src.analysis.factor_report import report
+    report(path, args.output or STUDIES / args.run)
+
