@@ -181,4 +181,3 @@ def write_quotes(out, codes, ctx):
             pack(out/"quotes"/(code+".bin"), kline_payload(h, days=800, ma_periods=(10,20,250)))
     if ctx.bench_closes is not None:
         write_json(out/"quotes"/"index.json", dict(name="沪深300", dates=ctx.bench_dates, close=list(ctx.bench_closes)))
-

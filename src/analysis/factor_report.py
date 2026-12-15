@@ -163,4 +163,3 @@ def report(path: Path, output: Path):
                    versions=versions, selected=selected["tag"], reason=reason))
     write_json(output/"names.json", stocks)
     db.close()
-

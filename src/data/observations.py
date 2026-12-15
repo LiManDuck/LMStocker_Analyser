@@ -75,4 +75,3 @@ def auctions(db):
     for code, day, volume in db.execute("SELECT code,day,volume FROM auction"):
         result.setdefault(code, {})[day] = volume
     return result
-

@@ -125,7 +125,7 @@ def audit(path: Path, root: Path, output: Path):
         fields = ["strategy","version","selected","note","period","scope","horizon","signals",
                   "blocked","n","days","mean","median","excess","daily_excess","win",
                   "peak","trough","tail","hit","fail"]
-        writer = csv.DictWriter(f, fieldnames=fields)
+        writer = csv.DictWriter(f, fieldnames=fields, lineterminator="\n")
         writer.writeheader()
         for summary in sorted(root.glob("*/summary.json")):
             info = json.loads(summary.read_text())
@@ -162,4 +162,3 @@ def audit(path: Path, root: Path, output: Path):
     write_json(output/"diagnostics.json", cases)
     write_json(output/"parameters.json", settings)
     db.close()
-

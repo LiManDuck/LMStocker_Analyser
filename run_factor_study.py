@@ -123,4 +123,3 @@ if __name__ == "__main__":
     output = args.output or STUDIES / args.run
     report(path, output)
     audit(path, output, output)
-

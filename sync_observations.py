@@ -93,4 +93,3 @@ if __name__ == "__main__":
     # 均匀遍历沪深，避免部分下载时全部落在同一代码区间。
     codes.sort(key=lambda c: c[::-1])
     sync(args.kind, codes[:args.limit], datetime.now(ZoneInfo("Asia/Shanghai")).date().isoformat(), args.workers)
-

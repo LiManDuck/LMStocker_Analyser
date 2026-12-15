@@ -98,4 +98,3 @@ class ConditionalStrength(Strategy):
         v = s.values
         return StrategyResult(code, s.score, v,
                               f"抗跌 {v['resist']}% · 进攻 {v['attack']}% · 跟涨 {v['follow']}%")
-

@@ -369,4 +369,3 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
 
   return { overview, sectors, selectionTools, study, tracking, candles, close };
 }
-
