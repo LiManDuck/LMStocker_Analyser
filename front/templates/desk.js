@@ -59,7 +59,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
   }
   function conclusion(q) {
     if (!q || q.days<30) return "样本不足";
-    if (q.daily_excess<0) return "超额为负";
+    if (q.win<50) return '胜率低于一半';
     return "继续观察";
   }
 
@@ -68,12 +68,12 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     root.innerHTML = '<div class="page-head"><div><h1>策略对照</h1><div class="sub">沪深主板 · ' +
       esc(site.data_date) + ' · 2026 年复查段</div></div></div>';
     const list = site.strategies.filter(s => s.research && !s.reference);
-    root.append(make('p','caption','每个信号日先取评分前三，再对各日等权。超额相对沪深 300，观察至参考开盘后第 5 个交易日收盘。'));
-    root.append(make('div','panel',table(['策略','当日','研究版本','有效日','基线超额','当前超额','平均下探','复查结论','复盘'],
+    root.append(make('p','caption','先按原始得分取榜首和前三，停牌或开盘近涨停不补位。逐笔统计扣费后正收益占比，观察至参考开盘后第 5 个交易日收盘。'));
+    root.append(make('div','panel',table(['策略','当日','研究版本','有效日','榜首胜率','前三胜率','前三中位数','前三下十分位','复查结论','复盘'],
       list.map(s => {
-        const {top,base,tag} = s.research;
+        const {top,first,tag} = s.research;
         return tr([menuLink(s.name,s.display), s.selection_date===site.data_date ? s.selection_count : '未更新',
-          esc(tag),top.days,pc(base.daily_excess),pc(top.daily_excess),pc(top.trough),conclusion(top),menuLink(s.name,'版本明细','study')]);
+          esc(tag),top.days,pc(first?.win),pc(top.win),pc(top.median),pc(top.tail),conclusion(top),menuLink(s.name,'版本明细','study')]);
       }))));
     root.append(make('p','caption','2026 年走势已用于分析失败模式。复查只能说明历史差异。分时和竞价样本集中在少数交易日。'));
     $('main').replaceChildren(root);
@@ -229,14 +229,15 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     } catch(err){ if(token===modalId) body.textContent=err.message; }
   }
 
-  function records(host, rows, run, horizon='5') {
+  function records(host, rows, run, horizon='5',cuts=[]) {
     const searchBox=search('代码、名称或信号日期');
     const order=select('明细排序',[['day','最近信号'],['score','高分优先'],['worst','跌幅最大'],['best','涨幅最大']],run?'score':'day');
-    const scope=select('筛选范围',run ? [['all','所有命中'],['top','每日前三'],['loss','前三名亏损'],['pending','未到期或无报价']] :
+    const scope=select('筛选范围',run ? [['all','所有命中'],['first','每日榜首'],['top','每日前三'],...(cuts.length?[1,2,3,4,5].map(g=>['g'+g,'档 '+g]):[]),['loss','前三名亏损'],['pending','未到期或无报价']] :
       [['all','全部来源'],['daily','当日记录'],['auction_live','竞价'],['replay','回放'],['legacy','旧版']],'all');
     const bar=make('div','toolbar'), body=make('div'), pager=make('div','toolbar pager');
     bar.append(searchBox,order,scope);
     host.replaceChildren(bar,body,pager);
+    const grade=r=>1+cuts.filter(x=>r.score>x).length;
     const value=r=>run ? r[horizon]?.[1] : r.latest;
     const labels=run ? ['信号日','股票','当日排名','得分','参考开盘','观察至','期末','超额','上冲','下探','走势'] :
       ['信号日','股票','来源','版本','得分','1 日','3 日','5 日','10 日','20 日','至今','走势'];
@@ -245,7 +246,9 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
       const term=searchBox.value.trim().toLowerCase();
       const shown=rows.filter(r=>{
         if (![r.name,r.code,r.day].join(' ').toLowerCase().includes(term)) return false;
+        if(scope.value.startsWith('g')) return grade(r)===Number(scope.value.slice(1));
         switch(scope.value) {
+          case 'first':return r.rank===1;
           case 'all':return true;
           case 'top':return r.rank<=3;
           case 'loss':return r.rank<=3 && value(r)<0;
@@ -263,7 +266,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         const whole=[esc(r.day),'<b>'+esc(r.name)+'</b> <small>'+esc(r.code)+'</small>'];
         const item=r[horizon];
         const button='<button class="btn" data-row="'+i+'">K 线</button>';
-        return run ? tr([...whole,r.rank,fmt(r.score),r.start?fmt(r.price):esc(r.status),esc(item?.[0] || r.status),
+        return run ? tr([...whole,r.rank,fmt(r.score)+(cuts.length?' · 档 '+grade(r):''),r.start?fmt(r.price):esc(r.status),esc(item?.[0] || r.status),
           ...[1,2,3,4].map(k=>pc(item?.[k])),button]) :
           tr([...whole,tags[r.source]||'历史',esc(r.version),fmt(r.score),...[1,3,5,10,20,'latest'].map(k=>pc(r[k])),button]);
       }));
@@ -314,12 +317,29 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     return result;
   }
 
+  function reliabilityPanel(v,sample) {
+    const r=sample.reliability;
+    if (!r) return '';
+    const ci=val=>val ? val.map(x=>num(x,1)+'%').join(' – ') : '—';
+    const line=(label,g)=>tr([esc(label),g.days,g.n,g.wins,pc(g.win),ci(g.ci),pc(g.median),pc(g.tail),g.days<30?'样本不足':'']);
+    const cuts=v.cuts||[];
+    const rows=[line('榜首',r.first),line('前三',r.three),...r.grades.map((g,i)=>{
+      const lo=i===0?'':fmt(cuts[i-1])+' < ';
+      const hi=i===4?'':' ≤ '+fmt(cuts[i]);
+      return line('档 '+(i+1)+'　'+lo+'分'+hi,g);
+    })];
+    return '<div class="panel"><div class="chart-title">前排与评分可靠性 · 固定 5 日</div>'+
+      table(['名次 / 原始分','有效日','样本','盈利','胜率','Wilson 95%','中位数','下十分位','提示'],rows)+
+      '<p class="caption">前三胜率按 20 个交易日分块重采样的 95% 区间为 '+ci(r.three.block)+
+      '。逐笔区间未校正同日相关。'+(cuts.length?'按训练期 20%、40%、60%、80% 分位固定边界。同分不拆档，5 档最高，留空表示无样本。':'训练期无可用分数，暂不划档。')+'</p></div>';
+  }
+
   async function study(meta) {
     const root=routeHeader(meta,'study');
     const prefix='data/studies/'+meta.study+'/'+meta.name+'/';
     const data=await fetchJson(prefix+'summary.json');
     const controls=make('div','toolbar');
-    const version=select('参数版本',data.versions.map(v=>[v.tag,v.tag+(v.tag===data.selected?' · 日更':'')]),data.selected);
+    const version=select('参数版本',data.versions.map(v=>[v.tag,v.tag+(v.tag===data.selected?(meta.reference?' · 研究':' · 日更'):'')]),data.selected);
     const period=select('样本期',Object.entries(years).filter(([k])=>k!=='early'||data.extended),'test');
     const horizon=select('观察期',[1,3,5,10,20].map(n=>[n,n+' 日']),'5');
     controls.append(version,period,horizon);
@@ -335,7 +355,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
       const compare=data.versions.map(other=>{
         const s=other.periods[p], a=s.horizons[n], t=s.top[n];
         const label='<button data-tag="'+esc(other.tag)+'" class="btn">'+esc(other.tag)+'</button>';
-        return tr([label,s.signals,a.n,t.days,pc(a.mean),pc(a.median),pc(t.daily_excess),pc(t.peak),pc(t.trough),pc(t.hit)],
+        return tr([label,s.signals,a.n,t.days,pc(t.win),pc(t.median),pc(t.tail),pc(t.peak),pc(t.trough),pc(t.daily_excess)],
           other===v?'selected':'');
       });
       const bands=sample.bands.map((g,i)=>tr([['低分','中分','高分'][i],g.n,pc(g.mean),pc(g.excess),pc(g.peak),pc(g.trough),pc(g.win)]));
@@ -345,12 +365,13 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         ' · '+(opening?'信号日开盘仅作参照，确认后未必能按此价成交':'信号次日开盘为起点')+
         ' · 期末扣 '+num(data.cost)+'% 往返成本 · 沪深 300 同期对照</p>'+
         '<div class="cards">'+metric('完整观察',visible.n+' <small>/ '+sample.signals+'</small>')+
-        metric('前三名日均超额',pc(top.daily_excess))+metric('前三名平均上冲',pc(top.peak))+
-        metric('前三名平均下探',pc(top.trough))+metric('开盘近涨停剔除',sample.blocked)+'</div>'+
+        metric('前三胜率',pc(top.win))+metric('前三收益中位数',pc(top.median))+
+        metric('前三收益下十分位',pc(top.tail))+metric('开盘近涨停剔除',sample.blocked)+'</div>'+
         '<div class="panel"><div class="chart-title">参数版本对比</div>'+
-        table(['版本','信号','有效','前三信号日','均值','中位数','前三日均超额','前三上冲','前三下探','前三触及 +5%'],compare)+
+        table(['版本','信号','有效','前三信号日','前三胜率','前三中位数','前三下十分位','前三上冲','前三下探','前三日均超额'],compare)+
         '<p class="caption"><b>'+esc(v.tag)+'</b>　'+note(v)+'</p></div>'+
-        '<details class="versions"><summary>日更采用 '+esc(data.selected)+' · '+esc(data.reason)+'</summary>'+
+        reliabilityPanel(v,sample)+
+        '<details class="versions"><summary>'+(meta.reference?'研究对照 · ':'日更采用 ')+esc(data.selected)+' · '+esc(data.reason)+'</summary>'+
         '<p>按信号日取前三只，开盘近涨停、停牌、缺口及跨样本期的结果不补位。期末均值按信号计算，前三日均超额按日等权。上冲和下探相对开盘，包含开盘当天，不能视作卖出收益。</p>'+
         (data.versions.some(t=>t.tag==='R3e')?'<p>R3 因检查九阳股份的漏选而设计。可选择 R3c，搜索 002242 查看该例。开发时已知它的后续走势，不能作为独立验证。</p>':'')+
         '<p>开发中已查看过 2026 年走势。分数不等于未来概率，各版本分值仅适合内部排名。</p>'+
@@ -358,7 +379,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         '<div class="attributes">'+Object.entries(v.config).map(([k,x])=>'<span>'+esc(k)+' <b>'+esc(String(x))+'</b></span>').join('')+'</div>'+
         data.versions.map(o=>'<div class="ver-row"><b>'+esc(o.tag)+'</b>　'+note(o)+'</div>').join('')+
         '</details>'+
-        (bands.length ? '<div class="panel"><div class="chart-title">强度分组 · 固定 5 日</div>'+
+        (sample.reliability?'':bands.length ? '<div class="panel"><div class="chart-title">强度分组 · 固定 5 日</div>'+
           table(['分组','有效','均值','超额','上冲','下探','正收益率'],bands)+
           '<p class="caption">训练期 30% / 70% 分位点为 '+v.bounds.map(fmt).join(' / ')+'。同分不拆组。</p></div>' :
           '<p class="note">训练期样本不足，仅展示观察结果。</p>')+
@@ -372,7 +393,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         if (request!==ticket) return;
         const rows=chunks.flat().filter(r=>r.day>=from && r.day<to).map(r=>
           r[n] && r[n][0]>=to ? {...r,[n]:null,status:'跨段'} : r);
-        records(ledger,rows,data.price_run || meta.study,n);
+        records(ledger,rows,data.price_run || meta.study,n,v.cuts||[]);
       } catch(err) {if (ticket===request) ledger.textContent=err.message;}
     }
     controls.oninput=draw;

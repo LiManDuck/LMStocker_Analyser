@@ -1,6 +1,8 @@
 {
   "run": "main-r2-20261215",
-  "overrides": {"tiger_capture": "tiger-r3-20261215"},
+  "overrides": {
+    "tiger_capture": "tiger-r3-20261215"
+  },
   "versions": {
     "bottom_volume_board": "v3a",
     "conditional_strength": "R2a",
@@ -10,5 +12,10 @@
     "tiger_capture": "v4",
     "tiger_strategy": "v2",
     "weak_to_strong": "R2a"
+  },
+  "reference_runs": {
+    "Astra": "astra-a4-20261216",
+    "KHunter": "ref-s1-20261216",
+    "Sequoia-X": "ref-s1-20261216"
   }
 }

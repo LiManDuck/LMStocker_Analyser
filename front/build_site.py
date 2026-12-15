@@ -258,7 +258,9 @@ def main():
                 meta.pop("backtest_stats", None)
                 if summary:
                     v = next(v for v in summary["versions"] if v["tag"] == summary["selected"])
-                    meta["research"] = dict(tag=v["tag"], reason=summary["reason"],
+                    meta["cuts"] = v.get("cuts",[])
+                    meta["research"] = dict(first=v["periods"]["test"].get("reliability",{}).get("first",{}),
+                                            tag=v["tag"], reason=summary["reason"],
                                             top=v["periods"]["test"]["top"]["5"],
                                             base=summary["versions"][0]["periods"]["test"]["top"]["5"])
             else:
@@ -281,12 +283,31 @@ def main():
         logger.exception('大盘视图构建失败: %s', e)
         raise
 
+    # 参考研究只挂接已导出的只读结果。即使离线日更也不执行这些策略。
+    from src.analysis.astra import SOURCES
+    sources = {**REFERENCE_SOURCES, **dict.fromkeys(SOURCES, "Astra")}
+    for name, origin in sources.items():
+        run = active.get("reference_runs",{}).get(origin)
+        if not run:
+            continue
+        summary = desk.read(data_root/"studies"/run/name/"summary.json")
+        if not summary:
+            continue
+        if name in SOURCES:
+            old_map[name] = dict(name=name, display=SOURCES[name][0], research_only=True,
+                                 version=summary["selected"], selection_date=summary["end"])
+        item = old_map.setdefault(name,dict(name=name, display=GENERATORS[name].display
+                                  if name in GENERATORS else SOURCES[name][0], research_only=True))
+        item.update(study=run, has_backtest=True)
+        selected = next(v for v in summary["versions"] if v["tag"]==summary["selected"])
+        item['cuts'] = selected.get('cuts',[])
     # 侧边栏顺序：按 GENERATOR_CLASSES 排序；已从注册表移除的旧策略不再展示
     order = {c.name: i for i, c in enumerate(GENERATOR_CLASSES)}
+    order.update({key:len(order)+i for i,key in enumerate(SOURCES)})
     strategies = sorted([s for s in old_map.values() if s['name'] in order],
                         key=lambda s: order.get(s['name'], 99))
     for item in strategies:
-        item['reference'] = REFERENCE_SOURCES.get(item['name'])
+        item['reference'] = sources.get(item['name'])
     site = {'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
             'data_date': data_date,
             'universe': args.universe, 'strategies': strategies}
@@ -295,6 +316,8 @@ def main():
     write_json(Path(site_path), site)
 
     ensure_templates(out_dir)
+    write_json(Path(out_dir)/"build-info.json",dict(generated_at=site["generated_at"],
+               data_date=data_date, strategies=len(strategies), study=active.get("run")))
     logger.info('站点构建完成: %s', out_dir)
     print('\n[OK] 静态站点已生成 -> %s' % out_dir)
     print('     index.html + assets/ + data/')

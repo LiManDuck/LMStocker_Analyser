@@ -203,3 +203,10 @@ td code { font-family:ui-monospace,monospace; }
 .nav-folder .nav-folder > summary { font-size:13px; opacity:.85; }
 .nav-folder .nav-item { padding-left:20px; font-size:13px; }
 #nav [hidden] { display:none !important; }
+
+@media (max-width:760px) {
+  #nav { align-items:flex-start; max-height:42vh; overflow:auto; }
+  #nav > .nav-folder { flex:0 0 auto; width:max-content; max-width:85vw; }
+  .nav-folder > summary { white-space:nowrap; }
+  .nav-folder .nav-item { display:flex; }
+}

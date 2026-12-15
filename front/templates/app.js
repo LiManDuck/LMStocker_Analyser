@@ -281,12 +281,13 @@
     var wrap = document.createElement('div');
     wrap.className = 'tabs';
     var tabs = [
-      ['selection', '当日选股'],
+      ['selection', meta.reference?'归档选股':'当日选股'],
       ['history', '历史选股'],
       ['tracking', '后续走势'],
       ['changes', '命中变化'],
       ...(meta.study ? [['study', '回测与版本']] : [['backtest', '历史回测']])
     ];
+    if(meta.research_only) tabs=tabs.filter(t=>t[0]==='study');
     tabs.forEach(function (t) {
       var b = document.createElement('button');
       b.className = 'tab' + (tab === t[0] ? ' active' : '');
@@ -405,7 +406,9 @@
             '<td><code>' + esc(s.code) + '</code></td>' +
             '<td><b>' + esc(s.name) + '</b><div class="industry">' + esc(s.industry||'') + '</div></td>' +
             '<td class="num">' + num(s.price) + '</td>' +
-            '<td class="num">' + num(s.score, 2) + '</td>' +
+            '<td class="num">' + num(s.score, 2) +
+              (meta.cuts?.length && s.score!=null && payload.version===meta.research?.tag && payload.source!=='auction_live'
+               ? ' <small>档 '+(1+meta.cuts.filter(x=>s.score>x).length)+'</small>' : '') + '</td>' +
             '<td class="desc">' + esc(s.detail || '') + '<div class="industry">'+esc((s.concepts||[]).slice(-4).join(' · '))+'</div></td>' +
             '<td><button class="btn js-expand" data-i="' + i + '">展开K线</button></td></tr>';
         }
@@ -865,6 +868,7 @@
     }
     meta.data_date = meta.reference ? (meta.selection_date || '') : meta.data_date || (site && site.data_date);
     var rtab = parseRoute().tab;
+    if (meta.research_only) rtab='study';
     if (rtab==='tracking' || ((rtab==='study'||rtab==='backtest') && meta.study)) {
       (rtab==='tracking'?desk.tracking(meta):desk.study(meta)).catch(e=>{
         if(token===routeId) main.append(document.createTextNode(e.message));
