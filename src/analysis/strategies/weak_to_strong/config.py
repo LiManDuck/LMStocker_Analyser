@@ -14,11 +14,8 @@
   - "爆量"指的是 **9:25 集合竞价结束后的竞价成交量放大**（竞价量 / 前 N 日竞价均量 >= vol_ratio），
     **不是全天成交量**。
   - "高开"用 open > 昨收 x (1 + open_up_pct/100) 精确捕捉（open 即 9:25 竞价结果价）。
-  - 数据限制：3 年历史日K（腾讯 fqkline）无竞价量字段；9:25 竞价量仅能取到近期
-    （东财盘前分时 stock_zh_a_hist_pre_min_em 只提供当日/近期）。故：
-      * 实盘/当日选股：应取 9:25 竞价量（见 minute_fetcher 预留 fetch_auction_volume）。
-      * 回测：暂用「当日成交量 / 前 vol_avg_days 日均量」作为竞价量的近似代理，
-        并在报告里明确标注该近似（非全天量语义，是数据源缺失的替代）。
+  - 历史日线可独立研究昨日放量阴线 + 今日高开。该分支不会使用当日成交量。
+  - 竞价分支仅使用显式注入的首笔量序列，缺失时不发信号。
 
 注："天数"均指交易日。
 """
@@ -45,7 +42,8 @@ class WeakToStrongConfig:
 
     # === 转强触发（今日竞价）===
     open_up_pct: float = 1.0         # 高开阈值(%)，高开 >= 1 个点就算
-    vol_ratio: float = 1.5           # 爆量：竞价量(9:25) / 前N日竞价均量 >= 该倍（回测用全天量代理）
+    vol_ratio: float = 1.5           # 爆量：竞价量(9:25) / 前N日竞价均量 >= 该倍
+    volume_mode: str = 'yesterday'  # yesterday / auction / gap
     vol_avg_days: int = 5            # 爆量统计均量窗口(交易日)
     exclude_yiziban: bool = True     # 剔除高开即涨停(一字/开盘涨停, 买不进)
 

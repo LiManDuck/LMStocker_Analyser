@@ -5,7 +5,7 @@
 数据依赖（本策略专用，全部走腾讯，避开东财盘前 push2 限流）：
   1) 日K历史（腾讯 fqkline 缓存 cache/history_deep/）——「前期涨停次数」「昨日绿线」；
   2) 9:25 实时行情（腾讯 qt.gtimg.cn 批量接口）——「今开」「昨收」（开盘/昨收即 9:25 竞价结果价）；
-  3) 竞价量（腾讯 day/query 的 09:30 那一根 = 集合竞价成交量）——「量比 = 今日竞价量 / 前 N 日竞价均量」。
+  3) 首笔量代理（腾讯 day/query 的 09:30 那一根）——「量比 = 今日竞价量 / 前 N 日竞价均量」。
 
 用法：
   python run_weak_auction.py               # 选股并写前端 data（不部署）
@@ -13,7 +13,7 @@
   python run_weak_auction.py --dry-run     # 只打印，不写文件
 
 耗时（本机实测 ≈ 20s）：主力是日K缓存加载 ~4s + 腾讯批量行情 ~8s + 竞价量并发 ~5s，9:25 启动可在 9:30 前完成。
-说明：实盘「爆量」用「当日 09:30 竞价量 / 前 N 日竞价均量」；回测无竞价量字段，用全天量做近似代理（口径不同，见 docs/spec）。
+说明：实盘「爆量」用「当日 09:30 竞价量 / 前 N 日竞价均量」；日线独立研究使用昨日成交量，见 docs/spec。
 """
 import os
 import sys
@@ -109,7 +109,7 @@ def _tencent_quotes(codes):
 def _auction_volumes(code, today_yyyymmdd):
     """腾讯 day/query：返回 {'today': 今日 09:30 竞价量, 'prev': [(日期, 09:30 竞价量), ...]}。
 
-    腾讯 day/query 固定返回最近 5 个交易日（今天 + 前 4 日）；09:30 那一根就是集合竞价成交量（手）。
+    腾讯 day/query 固定返回最近 5 个交易日（今天 + 前 4 日）；取 09:30 首笔量（手）作代理。
     """
     import requests
     sym = ('sh' if code.startswith('6') else 'sz') + code
@@ -140,7 +140,7 @@ def _auction_volumes(code, today_yyyymmdd):
             continue
         if ds == str(today_yyyymmdd):
             out['today'] = vol
-        else:
+        elif ds < str(today_yyyymmdd):
             out['prev'].append((ds, vol))
     out['prev'].sort(key=lambda x: x[0])
     return out
@@ -212,11 +212,16 @@ def main():
     hist_map = load_history(codes, count=args.history_count)
     log.info('日K缓存: %d 只', len(hist_map))
 
+    today = datetime.strptime(_today_bj(), "%Y%m%d").date().isoformat()
+    previous_day = max((h.dates[-1] for h in hist_map.values() if h.dates), default=None)
+    if not previous_day or previous_day >= today:
+        log.error('竞价需前一收盘日的日线快照，终止以免错用当天数据')
+        return 1
     # 1) 用日K历史预筛：前期强 + 昨日绿线
     pre = []
     for c in codes:
         h = hist_map.get(c)
-        if h is None:
+        if h is None or not h.dates or h.dates[-1] != previous_day:
             continue
         closes = np.asarray(h.closes, dtype=float)
         opens = np.asarray(h.opens, dtype=float)
@@ -241,6 +246,11 @@ def main():
     if not quotes:
         log.error('腾讯实时行情获取失败；本次不写前端')
         return 1
+    quotes = {c: q for c, q in quotes.items() if q["time"][:8] == _today_bj()
+              and q["time"][8:14] >= "092500"}
+    if not quotes:
+        log.error("没有当天竞价完成后的报价，不覆盖已有记录")
+        return 1
     pending = []
     for c, c5, c10 in pre:
         q = quotes.get(c)
@@ -261,7 +271,9 @@ def main():
         info = av_map.get(c) or {}
         prev_vols = [v for _, v in (info.get('prev') or []) if v and v > 0][-int(cfg.vol_avg_days):]
         # 优先用 day/query 的今日 09:30 竞价量；9:25 当时该行未生成时用实时行情成交量
-        today_vol = info.get('today') or q.get('volume')
+        today_vol = info.get('today')
+        if not today_vol and q['time'][8:14] < '093000':
+            today_vol = q.get('volume')
         if today_vol is None or today_vol <= 0 or len(prev_vols) < 2:
             continue
         avg_vol = sum(prev_vols) / len(prev_vols)
@@ -282,7 +294,6 @@ def main():
     log.info('竞价信号 %d 只（竞价量比≥%.1f，前N日竞价均量样本 %s）', len(picks), cfg.vol_ratio,
              ','.join(str(p['prev_auction_days']) for p in picks[:5]))
 
-    today = datetime.now().strftime('%Y-%m-%d')
     # 3) 构造 selection payload
     stocks = []
     for i, p in enumerate(picks):
@@ -325,8 +336,8 @@ def main():
     sel = {
         'strategy': 'weak_to_strong', 'display': '弱转强(竞价)',
         'scan_date': today, 'count': len(stocks), 'stocks': stocks,
-        'kind': 'selection', 'benchmark': bench,
-        'note': '9:25 集合竞价实时选股（竞价量比=今日竞价量/前N日竞价均量，腾讯行情；回测为全天量近似）',
+        'kind': 'selection', 'benchmark': bench, 'source': 'auction_live', 'version': '竞价 v3',
+        'note': '9:25 集合竞价实时选股（竞价量比=今日竞价量/前N日竞价均量，腾讯 09:30 首笔量代理或盘前快照）',
         'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
     }
     if args.dry_run:

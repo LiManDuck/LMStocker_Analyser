@@ -64,7 +64,7 @@ def _count_limit_up(flags, end_idx, lookback):
     return int(flags[start:end_idx + 1].sum())
 
 
-def find_signals(code, history, config, restrict_recent=False):
+def find_signals(code, history, config, restrict_recent=False, auction=None):
     """枚举所有弱转强信号日。signal_index = 触发日(今日)下标。"""
     if history is None or config is None:
         return []
@@ -82,62 +82,43 @@ def find_signals(code, history, config, restrict_recent=False):
         return []
 
     flags = _limit_up_flags(code, closes)
-    # 前 vol_avg_days 日均量（不含当日，避免前视）
-    avg_vol = np.full(n, np.nan)
+    if config.volume_mode not in ("yesterday", "auction", "gap"):
+        raise ValueError(config.volume_mode)
     va = config.vol_avg_days
-    for i in range(va, n):
-        avg_vol[i] = float(np.mean(volumes[i - va:i]))
-
-    thr = limit_up_pct_for_code(code)
-    signals: List[StrategySignal] = []
-    for i in range(config.win2_days, n):
-        if closes[i - 1] <= 0 or opens[i] <= 0:
-            continue
-        # 1. 前期强
-        c5 = _count_limit_up(flags, i - 1, config.win1_days)     # 截至昨日 5 日
-        c10 = _count_limit_up(flags, i - 1, config.win2_days)    # 截至昨日 10 日
-        is_strong_recent = (c5 >= config.win1_min) or (c10 >= config.win2_min)
-        if not is_strong_recent:
-            continue
-        # 2. 已走弱：昨日收绿线（阴线 close < open）
-        if config.require_green_y:
-            y_close, y_open = closes[i - 1], opens[i - 1]
-            if not (y_close < y_open):
+    start = max(config.win2_days, config.win1_days, va + 1, config.min_history_days - 1)
+    if restrict_recent:
+        start = max(start, n - config.recent_days)
+    idx = np.arange(start, n)
+    counts = np.r_[0, flags.cumsum()]
+    c5 = counts[idx] - counts[idx - config.win1_days]
+    c10 = counts[idx] - counts[idx - config.win2_days]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        gaps = (opens[idx] / closes[idx - 1] - 1) * 100
+    mask = ((c5 >= config.win1_min) | (c10 >= config.win2_min)) & (gaps >= config.open_up_pct)
+    if config.require_green_y:
+        mask &= closes[idx - 1] < opens[idx - 1]
+    if config.exclude_yiziban:
+        mask &= gaps < limit_up_pct_for_code(code)
+    signals = []
+    for k in np.flatnonzero(mask):
+        i = int(idx[k])
+        if config.volume_mode == "auction":
+            series = auction or getattr(history, "auction", {})
+            samples = [series.get(d) for d in dates[i-va:i]]
+            previous = [x for x in samples if x and x > 0]
+            current = series.get(dates[i])
+            if not current or len(previous) < 2 or not all(samples[-2:]):
                 continue
-        # 3. 转强触发：高开 + 放量
-        open_up = (opens[i] / closes[i - 1] - 1.0) * 100.0
-        if open_up < config.open_up_pct:
+            ratio = current / np.mean(previous)
+        else:
+            base = volumes[i-va-1:i-1].mean()
+            ratio = volumes[i-1] / base if base > 0 else 0
+        if config.volume_mode != "gap" and ratio < config.vol_ratio:
             continue
-        vol_ratio = 0.0
-        if not np.isnan(avg_vol[i]) and avg_vol[i] > 0:
-            vol_ratio = float(volumes[i] / avg_vol[i])
-            if vol_ratio < config.vol_ratio:
-                continue
-        # 4. 剔除开盘即涨停（一字/开盘涨停，买不进）
-        if config.exclude_yiziban:
-            open_chg = (opens[i] / closes[i - 1] - 1.0) * 100.0
-            if open_chg >= thr:
-                continue
-        # score = 近 win2_days 日涨停次数（用于排名，越多越强）
-        score = float(c10)
-        sig_date = dates[i] if i < len(dates) else str(i)
         signals.append(StrategySignal(
-            code=code,
-            signal_date=sig_date,
-            signal_index=i,
-            score=score,
-            values={
-                'limit_up_5d': float(c5),
-                'limit_up_10d': float(c10),
-                'open_up_pct': round(open_up, 2),
-                'vol_ratio': round(vol_ratio, 2),
-                'y_close': float(closes[i - 1]),
-                'y_open': float(opens[i - 1]),
-                'today_open': float(opens[i]),
-                'today_close': float(closes[i]),
-            },
-        ))
-
-    if restrict_recent and signals:
-        signals = [s for s in signals if (n - 1 - s.signal_index) < config.recent_days]
+            code=code, signal_date=dates[i], signal_index=i, score=float(c10[k]),
+            values=dict(limit_up_5d=int(c5[k]), limit_up_10d=int(c10[k]),
+                        open_up_pct=round(float(gaps[k]), 3), vol_ratio=round(float(ratio), 3),
+                        volume_mode=config.volume_mode, y_close=float(closes[i-1]),
+                        y_open=float(opens[i-1]), today_open=float(opens[i]))))
     return signals

@@ -15,8 +15,8 @@ from .signal import find_signals
 
 class WeakToStrongStrategy(Strategy):
     name = 'weak_to_strong'
-    display_name = '弱转强(竞价爆量高开)'
-    description = '昨日收绿线的近期涨停热门票，今日竞价高开大于等于1个点且放量，弱转强短线'
+    display_name = '弱转强(昨量高开)'
+    description = '昨日收绿线的近期涨停热门票，昨日放量、今日高开至少1个点，弱转强短线'
     lookback_days = 10
 
     def __init__(self):
@@ -32,7 +32,7 @@ class WeakToStrongStrategy(Strategy):
             return None
         best = max(signals, key=lambda s: s.score)
         v = best.values
-        detail = '弱转强: %s 高开%+.2f%% 量比%.2fx 近5日涨停%d次/近10日%d次' % (
+        detail = '弱转强: %s 高开%+.2f%% 昨量比%.2fx 近5日涨停%d次/近10日%d次' % (
             best.signal_date, v.get('open_up_pct', 0.0), v.get('vol_ratio', 0.0),
             int(v.get('limit_up_5d', 0)), int(v.get('limit_up_10d', 0)))
         return StrategyResult(

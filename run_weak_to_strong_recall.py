@@ -58,7 +58,7 @@ def main():
     parser.add_argument("--exit-mode", default=None, choices=["fixed_hold", "stop"], help="卖出模式: fixed_hold / stop")
     parser.add_argument("--max-hold-days", type=int, default=None, help="覆盖 max_hold_days")
     parser.add_argument("--chart-top", type=int, default=50, help="画前 N 个信号的K线图，默认 50")
-    parser.add_argument("--version", default="v1", help="报告版本标签，默认 v1")
+    parser.add_argument("--version", default="v3", help="昨量高开，默认 v3")
     parser.add_argument("--out-tag", default=None, help="输出文件夹 tag(默认自动)")
     args = parser.parse_args()
 

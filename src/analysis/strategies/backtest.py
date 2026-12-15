@@ -10,8 +10,8 @@
 流程：
     每只股票的完整历史
         ↓ 每个策略.generate_signals()  → 枚举所有"信号触发日B"
-        ↓ 对每个B，取 B 当日收盘买入，持有 forward_days(默认5) 个交易日后卖出
-        ↓ 计算 forward_return = closes[B+forward_days]/closes[B] - 1
+        ↓ 对每个B，按下一交易日开盘观察，持有 forward_days(默认5) 个交易日后卖出
+        ↓ 计算 forward_return = closes[B+1+forward_days]/opens[B+1] - 1
     汇总：
         - 总信号数 / 有效信号数（B+forward_days 不越界）
         - 胜率（forward_return > 0 占比）
@@ -102,6 +102,8 @@ class StrategyBacktester:
         if params:
             p.update(params)
         self.forward_days: int = int(p.get('forward_days', FORWARD_DAYS))
+        if self.forward_days < 1:
+            raise ValueError("持有期必须至少一个交易日")
         self.history_count: int = int(p.get('history_count', HISTORY_COUNT))
         self.benchmark: str = p.get('benchmark', BENCHMARK)
         self.max_concurrent: int = int(p.get('max_concurrent', MAX_CONCURRENT))
@@ -122,19 +124,24 @@ class StrategyBacktester:
             b = sig.signal_index
             if b < 0 or b >= n:
                 continue
-            buy_price = float(closes[b])
+            entry = b + 1
+            if entry >= n:
+                continue
+            buy_price = float(history.opens[entry])
+            if buy_price >= closes[b] * 1.095 or history.volumes[entry] <= 0:
+                continue
             if buy_price <= 0:
                 continue
             dates = list(getattr(history, 'dates', None) or [])
-            buy_date = str(dates[b])[:10] if b < len(dates) else sig.signal_date
-            sell_idx = b + self.forward_days
+            buy_date = str(dates[entry])[:10] if entry < len(dates) else sig.signal_date
+            sell_idx = entry + self.forward_days
             if sell_idx >= n:
                 # 持有期越界，无法卖出（仍记录，但 forward_return=None）
                 trades.append(SignalTrade(
                     code=code, strategy=strategy.name,
                     signal_date=sig.signal_date, signal_index=b,
                     buy_price=buy_price, sell_price=None,
-                    forward_return=None, holding_days=n - 1 - b,
+                    forward_return=None, holding_days=n - 1 - entry,
                     score=sig.score, values=dict(sig.values),
                     buy_date=buy_date, sell_date=''))
                 continue

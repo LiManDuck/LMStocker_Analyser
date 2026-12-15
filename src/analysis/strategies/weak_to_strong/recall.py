@@ -130,7 +130,7 @@ def write_report(ranked, stats, cfg, out_dir, total_codes, total_days, chart_lis
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "%s_回测报告.md" % version)
     Ld = [
-        "# 弱转强策略 %s 回测报告（竞价爆量高开）" % version,
+        "# 弱转强策略 %s 回测报告（昨量高开）" % version,
         "",
         "- 生成时间: %s" % datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "- 股票池: %d 只, 深历史: %d 个交易日(约三年)" % (total_codes, total_days),
@@ -140,11 +140,11 @@ def write_report(ranked, stats, cfg, out_dir, total_codes, total_days, chart_lis
         "捕捉热门短线票的弱转强（9:25-9:30 竞价阶段用法）：",
         "1. 前期强：近 %d 日涨停 >= %d 次，或近 %d 日涨停 >= %d 次（涨停次数用于排名）。" % (cfg.win1_days, cfg.win1_min, cfg.win2_days, cfg.win2_min),
         "2. 已走弱：昨日收绿线（阴线 close < open）。",
-        "3. 转强触发：今日高开 >= %.1f 个点，且量比 >= %.1f。" % (cfg.open_up_pct, cfg.vol_ratio),
+        "3. 转强触发：今日高开 >= %.1f 个点，且昨日量比 >= %.1f。" % (cfg.open_up_pct, cfg.vol_ratio),
         "4. 剔除开盘即涨停（一字/竞价涨停，买不进）。",
         "5. 买入：信号日开盘价；卖出：%s。" % ("固定持有 %d 个交易日" % cfg.max_hold_days if getattr(cfg, "exit_mode", "fixed_hold") == "fixed_hold" else "盘中跌-%.1f%%止损" % cfg.drop_exit_pct),
         "",
-        "> 数据近似说明：日K 无 9:25 集合竞价明细，「高开」用 open/昨收精确捕捉；「爆量」用当日量/前%d日均量近似（含轻微前视，实盘应改用竞价量）。" % cfg.vol_avg_days,
+        "> 历史研究使用昨日量/昨日之前%d日均量，当日开盘价仅作走势观察基准。" % cfg.vol_avg_days,
         "",
         "## 配置",
         "~~~json",
