@@ -39,8 +39,17 @@ def ci(bounds):
     return '—' if bounds is None else ' 至 '.join(map(num,bounds))
 
 
+def rate(a):
+    n = a['n']
+    if not n:
+        return None
+    if 'wins' not in a:
+        return a['win']
+    return ((20000*a['wins']+n)//(2*n))/100
+
+
 def metrics(a):
-    return f"{a['days']} | {a['n']} | {num(a.get('win'))} | {ci(a.get('ci'))} | {num(a.get('median'))} | {num(a.get('tail'))}"
+    return f"{a['days']} | {a['n']} | {num(rate(a))} | {ci(a.get('ci'))} | {num(a.get('median'))} | {num(a.get('tail'))}"
 
 
 def front_grades(rows, cuts, lo, hi, calendar):
@@ -53,8 +62,10 @@ def front_grades(rows, cuts, lo, hi, calendar):
         if (lo <= r['day'] < hi and r['rank'] <= 3
                 and '5' in r and r['5'][0] < hi):
             bands[score_grade(r['score'],cuts)-1].append(r)
-    return [(summarize([r for r in g if r['rank']==1], hi),
-             summarize(g, hi), block_win(g,dates)) for g in bands]
+    def stats(g):
+        return dict(summarize(g, hi), wins=sum(r['5'][1]>0 for r in g))
+    return [(stats([r for r in g if r['rank']==1]), stats(g), block_win(g,dates))
+            for g in bands]
 
 
 def render(k,title,summary,v,directory,calendar):
@@ -108,18 +119,20 @@ def render(k,title,summary,v,directory,calendar):
                 if sum(b[j]['n'] for b in results) != t[group]['n']:
                     raise ValueError(f'分档数与原始排名不符 {k} {tag} {p} {group}')
             for i,(a,b,interval) in enumerate(results,1):
-                lines.append(f"| {period} | {i} | {a['days']} | {num(a.get('win'))} | {num(a.get('median'))} | "
-                             f"{b['days']} | {b['n']} | {num(b.get('win'))} | {ci(interval)} | {num(b.get('median'))} | {num(b.get('tail'))} |")
+                lines.append(f"| {period} | {i} | {a['days']} | {num(rate(a))} | {num(a.get('median'))} | "
+                             f"{b['days']} | {b['n']} | {num(rate(b))} | {ci(interval)} | {num(b.get('median'))} | {num(b.get('tail'))} |")
     else:
         lines.append('缺训练样本，保留原排名。未使用验证或复查数据反推分档。')
     lines += ['', '## 前三分期限', '', '| 分期 | 入场后交易日 | 样本 | 胜率 | 中位数 | 下十分位 | 平均净收益 |','|---|---:|---:|---:|---:|---:|---:|']
     for p,period in PERIODS.items():
         for n,z in v['periods'][p]['top'].items():
+            if n=='5':
+                z = dict(z,win=rate(v['periods'][p]['reliability']['three']))
             lines.append(f"| {period} | {n} | {z['n']} | "+' | '.join(num(z.get(k)) for k in ('win','median','tail','mean'))+' |')
     if k+'-'+tag in CROSS:
         early = CROSS[k+'-'+tag]
         a = early['three']
-        lines += ['',f"独立历史池复核，前三 {a['days']} 日 {a['n']} 笔，胜率 {num(a.get('win'))}%，中位数 {num(a.get('median'))}%。不可观察 {early['missing']} 条。"]
+        lines += ['',f"独立历史池复核，前三 {a['days']} 日 {a['n']} 笔，胜率 {num(rate(a))}%，中位数 {num(a.get('median'))}%。不可观察 {early['missing']} 条。"]
     lines += ['','## 冻结参数','','```json',json.dumps({k:v[k] for k in ('style','cooldown','config')},ensure_ascii=False,indent=2),'```','']
     (out/(tag+'.md')).write_text('\n'.join(lines))
 

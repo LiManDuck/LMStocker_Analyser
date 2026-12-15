@@ -147,7 +147,8 @@ class ResearchTests(unittest.TestCase):
             self.assertNotIn('offensive_intraday',data)
 
     def test_front_scores_keep_original_rank_and_cutoff(self):
-        from scripts.strategy_results import front_grades
+        from scripts.strategy_results import front_grades, rate
+        self.assertEqual(rate(dict(wins=51,n=92,win=55.435)),55.43)
         rows = [dict(score=2,rank=i,day='01') for i in range(1,5)]
         rows[1]['5'] = ['06',1.,0.,2.,0.]
         rows[2]['5'] = ['07',2.,0.,2.,0.]

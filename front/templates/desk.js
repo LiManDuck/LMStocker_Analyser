@@ -2,6 +2,9 @@
 function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, expandChart, activeName }) {
   const fmt = v => v == null ? '—' : num(v);
   const pc = v => v == null ? '—' : '<span class="' + cls(v) + '">' + pct(v) + '</span>';
+  // 百分比先用胜场和样本数算至基点，避免摘要的三位小数再次舍入。
+  const winPct=(wins,n)=>Math.floor((20000*wins+n)/(2*n))/100;
+  const rate=g=>g?.n && Number.isInteger(g.wins)?winPct(g.wins,g.n):g?.win;
   const tags = {daily:'收盘', auction_live:'竞价', replay:'回放', legacy:'旧版'};
   const years = {train:'训练', validation:'验证', test:'2026 复查', all:'全期', early:'早期复核'};
   const cached = new Map();
@@ -73,7 +76,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
       list.map(s => {
         const {top,first,tag} = s.research;
         return tr([menuLink(s.name,s.display), s.selection_date===site.data_date ? s.selection_count : '未更新',
-          esc(tag),top.days,pc(first?.win),pc(top.win),pc(top.median),pc(top.tail),conclusion(top),menuLink(s.name,'版本明细','study')]);
+          esc(tag),top.days,pc(rate(first)),pc(rate(top)),pc(top.median),pc(top.tail),conclusion(top),menuLink(s.name,'版本明细','study')]);
       }))));
     root.append(make('p','caption','2026 年走势已用于分析失败模式。复查只能说明历史差异。分时和竞价样本集中在少数交易日。'));
     $('main').replaceChildren(root);
@@ -267,7 +270,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         const median=k?(returns[Math.floor((k-1)/2)]+returns[Math.floor(k/2)])/2:null;
         const wins=returns.filter(x=>x>0).length;
         const detail='有效 '+days+' 日 · 已到期 '+k+' / '+shown.length+' 笔';
-        sample.innerHTML=detail+(!k || scope.value==='loss'?'':' · 扣费胜率 <b>'+num(100*wins/k)+'%</b>'+
+        sample.innerHTML=detail+(!k || scope.value==='loss'?'':' · 盈利 '+wins+' 笔 · 扣费胜率 <b>'+num(winPct(wins,k))+'%</b>'+
           ' · 中位数 '+pc(median)+(days<30?' · 样本不足':''));
       }
       if (order.value==='score') shown.sort((a,b)=>b.score-a.score);
@@ -335,7 +338,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     const r=sample.reliability;
     if (!r) return '';
     const ci=val=>val ? val.map(x=>num(x,1)+'%').join(' – ') : '—';
-    const line=(label,g)=>tr([esc(label),g.days,g.n,g.wins,pc(g.win),ci(g.ci),pc(g.median),pc(g.tail),g.days<30?'样本不足':'']);
+    const line=(label,g)=>tr([esc(label),g.days,g.n,g.wins,pc(rate(g)),ci(g.ci),pc(g.median),pc(g.tail),g.days<30?'样本不足':'']);
     const cuts=v.cuts||[];
     const rows=[line('榜首',r.first),line('前三',r.three),...r.grades.map((g,i)=>{
       const lo=i===0?'':fmt(cuts[i-1])+' < ';
@@ -371,7 +374,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
       const compare=data.versions.map(other=>{
         const s=other.periods[p], a=s.horizons[n], t=s.top[n];
         const label='<button data-tag="'+esc(other.tag)+'" class="btn">'+esc(other.tag)+'</button>';
-        return tr([label,s.signals,a.n,t.days,pc(t.win),pc(t.median),pc(t.tail),pc(t.peak),pc(t.trough),pc(t.daily_excess)],
+        return tr([label,s.signals,a.n,t.days,pc(rate(n==='5' && s.reliability?s.reliability.three:t)),pc(t.median),pc(t.tail),pc(t.peak),pc(t.trough),pc(t.daily_excess)],
           other===v?'selected':'');
       });
       const bands=sample.bands.map((g,i)=>tr([['低分','中分','高分'][i],g.n,pc(g.mean),pc(g.excess),pc(g.peak),pc(g.trough),pc(g.win)]));
@@ -381,7 +384,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         ' · '+(opening?'信号日开盘仅作参照，确认后未必能按此价成交':'信号次日开盘为起点')+
         ' · 期末扣 '+num(data.cost)+'% 往返成本 · 沪深 300 同期对照</p>'+
         '<div class="cards">'+metric('完整观察',visible.n+' <small>/ '+sample.signals+'</small>')+
-        metric('前三胜率',pc(top.win))+metric('前三收益中位数',pc(top.median))+
+        metric('前三胜率',pc(rate(n==='5' && sample.reliability?sample.reliability.three:top)))+metric('前三收益中位数',pc(top.median))+
         metric('前三收益下十分位',pc(top.tail))+metric('开盘近涨停剔除',sample.blocked)+'</div>'+
         '<div class="panel"><div class="chart-title">参数版本对比</div>'+
         table(['版本','信号','有效','前三信号日','前三胜率','前三中位数','前三下十分位','前三上冲','前三下探','前三日均超额'],compare)+
