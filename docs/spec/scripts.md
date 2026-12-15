@@ -41,7 +41,15 @@ python run_factor_study.py --run my-early-01 --extended --compare-active \
 
 本地原始快照未进 Git。仅有两个 Git 仓时可以查阅已提交的 [指标表](../research/main-r2-20261215/versions.csv)、参数、案例和完整网站，无法保证重新请求的历史与当时逐分相同。完整研究需有 `cache/history_deep/sh000300.json`、个股日线、股票名录及补充数据。扩展研究先核对 extended 股票数，覆盖不齐时不宜加入截面 RPS。
 
-报告输出到 `cache/studies/<run>/`。检查各 summary.json 的 selected、reason、样本天数、复查表现和实际参数。采用新批次时先完成 `front.study` 导出，再将 `config/research.json` 的 run 和全部 versions 一起改到对应版本，重新构建网站。不要用单策略批次替代全站批次。调整日期切分时同时更新审计和前端的年度标记，本轮专项复核固定为 2026 年。
+报告输出到 `cache/studies/<run>/`。检查各 summary.json 的 selected、reason、样本天数、复查表现和实际参数。采用新批次时先完成 `front.study` 导出，再将 `config/research.json` 的 run 和全部 versions 一起改到对应版本，重新构建网站。单策略批次可在 overrides 按策略名指定。更新主批次时同时检查旧的覆盖项及共用行情的依赖。
+
+当前虎捕追加实验使用以下命令导出。跨批次复用价格先校验日线指纹与分片是否存在，保留提供行情的主批次。
+
+```bash
+python -m front.study tiger-r3-20261215 --price-run main-r2-20261215 --out ../LMStocker_front
+```
+
+调整日期切分时同时更新审计和前端的年度标记，本轮专项复核固定为 2026 年。
 
 ## 历史补算与竞价
 
