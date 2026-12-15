@@ -10,7 +10,7 @@ import numpy as np
 from .research_signals import WEAK, PULSE
 
 HORIZONS = (1, 3, 5, 10, 20)
-PERIODS = {"train": ("", "2025-07-01"), "validation": ("2025-07-01", "2026-01-01"),
+PERIODS = {"early": ("", "2023-08-25"), "train": ("2023-08-25", "2025-07-01"), "validation": ("2025-07-01", "2026-01-01"),
            "test": ("2026-01-01", "9999"), "all": ("", "9999")}
 COST = .10  # 双边合计，百分点
 
@@ -95,7 +95,7 @@ def version_report(db, key, cfg, prices, calendar, memo):
         if pair not in memo:
             memo[pair] = trajectory(prices, calendar, code, day, key == WEAK)
         rows.append(dict(day=day, code=code, score=score, rank=rank, **memo[pair]))
-    train = [r["score"] for r in rows if r["day"] < PERIODS["train"][1]]
+    train = [r["score"] for r in rows if PERIODS["train"][0] <= r["day"] < PERIODS["train"][1]]
     lo, hi = np.quantile(train, [.3, .7]).tolist() if train else (0., 0.)
     periods = {}
     for label, (start, end) in PERIODS.items():
@@ -118,12 +118,16 @@ def choose(versions):
         return all(metric(v, p)["days"] >= 30 for p in ("train", "validation"))
     if not enough(base):
         return base, "基线训练或验证不足 30 个信号日，保留基线"
+    parts = ("train", "validation")
     qualified = [v for v in others if enough(v) and all(
-        objective(v, p) > objective(base, p) and metric(v, p)["daily_excess"] > 0
-        for p in ("train", "validation"))]
+        objective(v, p) > objective(base, p) and
+        metric(v, p)["trough"] >= metric(base, p)["trough"] for p in parts)]
     if not qualified:
-        return base, "没有同时通过训练与验证的候选，保留基线"
-    return max(qualified, key=lambda v: objective(v, "validation")), "两段前三名日均超额为正，且计入下探后均优于基线"
+        return base, "没有同时改善两段风险调整结果的方案，保留基线"
+    positive = [v for v in qualified if all(metric(v, p)["daily_excess"] > 0 for p in parts)]
+    winner = max(positive or qualified, key=lambda v: min(objective(v, p)-objective(base, p) for p in parts))
+    reason = "两段均改善下探和风险调整表现"
+    return winner, reason + ("，前三名日均超额均为正" if positive else "，仅作风险优化，超额未稳定转正")
 
 
 def write_json(path, data):

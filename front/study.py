@@ -1,0 +1,63 @@
+"""将一次冻结研究导出为按需读取的静态分片。"""
+import argparse
+import gzip
+import json
+import sqlite3
+import zlib
+from collections import defaultdict
+from pathlib import Path
+
+from src.analysis.factor_report import write_json
+from src.data.observations import CACHE
+
+
+def pack(path, obj):
+    body = json.dumps(obj, allow_nan=False, ensure_ascii=False, separators=(",", ":")).encode()
+    path.parent.mkdir(exist_ok=True, parents=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_bytes(gzip.compress(body, compresslevel=5, mtime=0))
+    tmp.replace(path)
+
+
+def export(run, out):
+    root = CACHE / "studies" / run
+    out = out / "data" / "studies" / run
+    if not (root / "names.json").exists():
+        raise ValueError("研究未完成或缺少名称映射")
+    db = sqlite3.connect(root.parent / (run + ".sqlite3"))
+    quotes = defaultdict(dict)
+    for code, blob in db.execute("SELECT code,body FROM prices"):
+        dates, op, high, low, close, volume = json.loads(zlib.decompress(blob))
+        if code == "index":
+            write_json(out / "index.json", {"dates": dates, "close": close, "name": "沪深300"})
+        else:
+            quotes[code[-2:]][code] = [dates, op, high, low, close, volume]
+    for shard, data in quotes.items():
+        pack(out / "quotes" / (shard + ".bin"), data)
+    names = json.loads((root / "names.json").read_text())
+    for summary in root.glob("*/summary.json"):
+        key = summary.parent.name
+        result = json.loads(summary.read_text())
+        for version in result["versions"]:
+            tag = version["tag"]
+            for year in version["years"]:
+                file = f"{tag}-{year}"
+                rows = json.loads((summary.parent / (file + ".json")).read_text())
+                details = {(day, c): json.loads(d) for day, c, d in db.execute(
+                    "SELECT day,code,details FROM signals WHERE strategy=? AND version=? AND day BETWEEN ? AND ?",
+                    (key, tag, year+"-01-01", year+"-12-31"))}
+                for row in rows:
+                    row["name"] = names.get(row["code"], "")
+                    row["values"] = details[row["day"], row["code"]]
+                pack(out / key / (file + ".bin"), rows)
+        write_json(out / key / "summary.json", result)
+    db.close()
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("run")
+    ap.add_argument("--out", type=Path, default=Path("../LMStocker_front"))
+    args = ap.parse_args()
+    export(args.run, args.out)
+

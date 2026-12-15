@@ -99,6 +99,56 @@ VARIANTS = {
 }
 
 
+# 第二轮假设先登记再观察早期复核段。所有量价特征以信号决策时点为界。
+for key, params, days in (
+    (CAP, dict(retest_volume_mult=1.), 1),
+    (TIGER, dict(min_avg_turnover=1e8), 1),
+    (RAIL, dict(max_drawdown_20d=.15), 1),
+    (REGIME, dict(signal_threshold=8.), 1),
+    (BOTTOM, dict(min_days_after=5, bottom_pos_max=.7, vol_mult=2.5), 10),
+    (WEAK, dict(volume_mode="gap"), 1),
+    (PROB, dict(threshold=49., floor=40.), 1),
+):
+    VARIANTS[key].extend([
+        Variant("R2a", "抑制过热，按 20 日涨幅、当日量比与波动排序", params, "cool", days),
+        Variant("R2b", "回落确认，进一步限制 5 日涨幅及放量", params, "reset", days),
+    ])
+
+
+def heat_score(key, s, h, strict):
+    i = s.signal_index - int(key == WEAK)
+    if i < 60:
+        return None
+    c = h.closes
+    r5, r20, r60 = [float(c[i]/c[i-w]-1) for w in (5, 20, 60)]
+    volatility = float(np.std(c[i-19:i+1]/c[i-20:i]-1))
+    volume = float(h.volumes[i]/max(1., h.volumes[i-20:i].mean()))
+    # 双虎以放量突破为必要形态，限制 B/A 量比，不对 B 日施加缩量要求。
+    breakout = key in (TIGER, CAP)
+    ratio = s.values["vol_ratio"] if breakout else volume
+    max_rise = {RAIL: .35, REGIME: .20, WEAK: .25, PROB: .10}.get(key, .25)
+    if r20 > max_rise or r60 > (1. if key == RAIL else .6) or ratio > (2.5 if breakout else 2.):
+        return None
+    if strict and (r5 > (.15 if breakout else .06) or ratio > (2. if breakout else 1.1)):
+        return None
+    if key == WEAK and (s.values["limit_up_10d"] > 3 or s.values["open_up_pct"] > 5):
+        return None
+    if key == BOTTOM:
+        window = h.lows[s.values["board_index"]+1:i+1]
+        if min(window[-2:]) <= min(window[:len(window)//2]):
+            return None
+    # 比例均有界。分数只用于同一形态内部排序。
+    def unit(x):
+        return min(1., max(0., float(x)))
+    fit = {PROB: (s.score-45)/12, RAIL: (s.score-180)/20,
+           REGIME: s.score/16, WEAK: 1-abs(s.values.get("open_up_pct", 2)-2)/3,
+           BOTTOM: s.values.get("sustain_ratio", 0)/3}.get(key, .5)
+    s.values.update(r5=round(100*r5, 2), r20=round(100*r20, 2), r60=round(100*r60, 2),
+                    vol20=round(volume, 2), sigma20=round(100*volatility, 2), shape_score=s.score)
+    return (25*unit(fit) + 25*unit(1-r20/max_rise) + 20*unit(1.5-ratio/1.5)
+            + 15*unit(1-r5/.2) + 15*unit(1-volatility/.065))
+
+
 def regime_events(code, h, bench, cfg):
     """向量化筛掉不过线的日期，用原函数复核边界并输出相同字段。"""
     if bench is None or len(h.dates) <= cfg.min_history_days:
@@ -191,11 +241,10 @@ def weak_score(gap, boards, ratio):
 
 def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction=None):
     cfg = version.config(key)
-    if key == PROB:
-        return conditional_signals(code, h, bench, cfg)
     if key == PULSE:
         return intraday_events(code, h, minutes, cfg)
-    detect = {CAP: capture, TIGER: tiger, BOTTOM: bottom,
+    detect = {PROB: lambda c, history, config: conditional_signals(c, history, bench, config),
+              CAP: capture, TIGER: tiger, BOTTOM: bottom,
               RAIL: partial(railroad, rps_lookup=lookup),
               WEAK: partial(weak, auction=auction),
               REGIME: lambda c, history, config: regime_events(c, history, bench, config)}[key]
@@ -211,7 +260,10 @@ def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction
         i = s.signal_index
         if i - last < version.cooldown or h.volumes[i if key != WEAK else i-1] <= 0:
             continue
-        score = quality(s, h, version.style)
+        if version.style in ("cool", "reset"):
+            score = heat_score(key, s, h, version.style == "reset")
+        else:
+            score = quality(s, h, version.style)
         if score is None or not np.isfinite(score):
             continue
         last = i
