@@ -232,11 +232,15 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
   function records(host, rows, run, horizon='5',cuts=[]) {
     const searchBox=search('代码、名称或信号日期');
     const order=select('明细排序',[['day','最近信号'],['score','高分优先'],['worst','跌幅最大'],['best','涨幅最大']],run?'score':'day');
-    const scope=select('筛选范围',run ? [['all','所有命中'],['first','每日榜首'],['top','每日前三'],...(cuts.length?[1,2,3,4,5].map(g=>['g'+g,'档 '+g]):[]),['loss','前三名亏损'],['pending','未到期或无报价']] :
+    const scope=select('筛选范围',run ? [['all','所有命中'],['first','每日榜首'],['top','每日前三'],['loss','前三名亏损'],['pending','未到期或无报价']] :
       [['all','全部来源'],['daily','当日记录'],['auction_live','竞价'],['replay','回放'],['legacy','旧版']],'all');
+    const band=select('评分档位',[['all','全部分数段'],...[5,4,3,2,1].map(g=>['g'+g,'档 '+g+(g===5?' · 最高':'')])],'all');
     const bar=make('div','toolbar'), body=make('div'), pager=make('div','toolbar pager');
+    const sample=make('p','caption ledger-stats');
+    sample.setAttribute('aria-live','polite');
     bar.append(searchBox,order,scope);
-    host.replaceChildren(bar,body,pager);
+    if(run && cuts.length) bar.append(band);
+    host.replaceChildren(bar,...(run?[sample]:[]),body,pager);
     const grade=r=>1+cuts.filter(x=>r.score>x).length;
     const value=r=>run ? r[horizon]?.[1] : r.latest;
     const labels=run ? ['信号日','股票','当日排名','得分','参考开盘','观察至','期末','超额','上冲','下探','走势'] :
@@ -246,7 +250,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
       const term=searchBox.value.trim().toLowerCase();
       const shown=rows.filter(r=>{
         if (![r.name,r.code,r.day].join(' ').toLowerCase().includes(term)) return false;
-        if(scope.value.startsWith('g')) return grade(r)===Number(scope.value.slice(1));
+        if(band.value!=='all' && grade(r)!==Number(band.value.slice(1))) return false;
         switch(scope.value) {
           case 'first':return r.rank===1;
           case 'all':return true;
@@ -256,6 +260,16 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
           default:return scope.value===r.source;
         }
       });
+      if (run) {
+        const complete=shown.filter(r=>Number.isFinite(value(r)));
+        const days=new Set(complete.map(r=>r.day)).size;
+        const returns=complete.map(value).sort((a,b)=>a-b), k=returns.length;
+        const median=k?(returns[Math.floor((k-1)/2)]+returns[Math.floor(k/2)])/2:null;
+        const wins=returns.filter(x=>x>0).length;
+        const detail='有效 '+days+' 日 · 已到期 '+k+' / '+shown.length+' 笔';
+        sample.innerHTML=detail+(!k || scope.value==='loss'?'':' · 扣费胜率 <b>'+num(100*wins/k)+'%</b>'+
+          ' · 中位数 '+pc(median)+(days<30?' · 样本不足':''));
+      }
       if (order.value==='score') shown.sort((a,b)=>b.score-a.score);
       if (['best','worst'].includes(order.value)) {
         const sign=order.value==='best'?-1:1;
