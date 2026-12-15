@@ -105,6 +105,9 @@ def main():
         log.info('本次排除分钟级策略: %s（用 --include-minute 可包含）', exclude)
     results.append(('重建前端', run('重建前端静态站', cmd, timeout=1800)))
 
+    if not results[-1][1]:
+        log.error("站点构建失败，停止发布与发送")
+        return 1
     if args.deploy:
         results.append(('部署Cloudflare', _deploy()))
 

@@ -69,13 +69,15 @@ def jsonable(obj):
         return {k: jsonable(v) for k, v in obj.items()}
     if isinstance(obj, (list, tuple)):
         return [jsonable(v) for v in obj]
+    if isinstance(obj, np.bool_):
+        return bool(obj)
     if isinstance(obj, (np.integer,)):
         return int(obj)
     if isinstance(obj, (np.floating,)):
         v = float(obj)
-        return None if (v != v) else v
+        return None if not np.isfinite(v) else v
     if isinstance(obj, float):
-        return None if (obj != obj) else obj
+        return None if not np.isfinite(obj) else obj
     if isinstance(obj, np.ndarray):
         return [jsonable(v) for v in obj.tolist()]
     return obj
@@ -119,7 +121,7 @@ def stock_marks(name: str, vals: Dict, hist, row: Optional[Dict] = None) -> Dict
         if date:
             marks.append({'date': str(date)[:10], 'label': label, 'kind': kind})
 
-    if name == 'tiger_capture':
+    if name in ('tiger_capture', 'tiger_strategy'):
         a = v.get('a_date') or r.get('a_date')
         b = v.get('b_date') or r.get('signal_date_b') or r.get('signal_date_') or r.get('signal_date')
 
@@ -134,10 +136,10 @@ def stock_marks(name: str, vals: Dict, hist, row: Optional[Dict] = None) -> Dict
         add(b or last, 'B板(信号)' + _vol_tag(b or last))
     elif name == 'railroad_strategy':
         add(last, '信号')
-    elif name == 'market_regime_strategy':
+    elif name in ('market_regime_strategy', 'conditional_strength'):
         add(last, '信号')
     elif name == 'weak_to_strong':
-        add(last, '竞价信号')
+        add(last, '高开信号')
         yc = v.get('y_close')
         if isinstance(yc, (int, float)):
             lines.append({'label': '昨日收盘', 'value': round(float(yc), 3)})
@@ -239,6 +241,8 @@ class BuildContext:
         self.history_map = history_map
         self.bench_closes = bench_closes
         self.bench_dates = list(bench_dates or [])
+        self.data_date = max((history_map[c].dates[-1] for c in self.universe_codes
+                              if c in history_map and history_map[c].dates), default=None)
         self.minute_map = minute_map
         self.code2name = code2name
         self.chart_top = chart_top
@@ -288,25 +292,17 @@ class BaseGenerator:
         out = []
         for code in self.ctx.universe_codes:
             hist = self.ctx.history_map.get(code)
-            if hist is None:
+            if hist is None or not hist.dates or hist.dates[-1] != self.ctx.data_date:
                 continue
-            try:
-                r = s.compute(code, hist, self.ctx.bench_closes)
-            except Exception:
-                r = None
+            r = s.compute(code, hist, self.ctx.bench_closes)
             if r is not None:
                 out.append(r)
-        out.sort(key=lambda r: r.score, reverse=True)
+        out.sort(key=lambda r: (-r.score, r.code))
         return out
 
     def build_selection(self, allow_fallback: bool = True) -> Dict:
         results = self.compute_selection()
-        if not results:
-            if not allow_fallback:
-                return {'strategy': self.name, 'display': self.display, 'scan_date': None,
-                        'count': 0, 'stocks': [], 'kind': 'selection', 'note': '当日无信号'}
-            return self._selection_from_history()
-        top = results[:self.ctx.chart_top]
+        top = results
         stocks = []
         from front.charts import kline_payload
         for i, r in enumerate(top):
@@ -321,66 +317,19 @@ class BaseGenerator:
                 'detail': r.detail or '',
                 'values': {k: jsonable(v) for k, v in list(vals.items())[:24]},
                 'kline': kline_payload(hist, days=self.ctx.kline_days,
-                                       ma_periods=getattr(self, 'ma_periods', None)),
+                                       ma_periods=getattr(self, 'ma_periods', None)) if i < self.ctx.chart_top else None,
                 'intraday': [],
                 **stock_marks(self.name, vals, hist),
             })
         return {
             'strategy': self.name,
             'display': self.display,
-            'scan_date': None,
+            'scan_date': self.ctx.data_date,
             'count': len(results),
             'stocks': stocks,
             'kind': 'selection',
             'benchmark': self._bench_payload(),
         }
-
-    def _selection_from_history(self) -> Dict:
-        """当前无实时信号时，回退展示回测里最近的历史信号。"""
-        from front.charts import kline_payload
-        src = self.load_backtest_source()
-        if not src:
-            return {'strategy': self.name, 'display': self.display, 'scan_date': None,
-                    'count': 0, 'stocks': [], 'kind': 'selection',
-                    'note': '当前无实时信号，且无回测数据可回退'}
-        _sp, columns, rows = src
-        dated = []
-        for row in rows:
-            d = row.get('signal_date') or row.get('signal_date_b') or row.get('buy_date') or ''
-            if d:
-                dated.append((d, row))
-        uni = set(self.ctx.universe_codes)
-        dated = [(d, row) for d, row in dated if str(row.get('code', '')).zfill(6) in uni]
-        dated.sort(key=lambda x: x[0], reverse=True)
-        seen, picked = set(), []
-        for d, row in dated:
-            key = (str(row.get('code', '')).zfill(6), d)
-            if key in seen:
-                continue
-            seen.add(key)
-            picked.append((d, row))
-            if len(picked) >= self.ctx.chart_top:
-                break
-        stocks = []
-        for i, (d, row) in enumerate(picked):
-            code = str(row.get('code', '')).zfill(6)
-            hist = self.ctx.history_map.get(code)
-            rv = row.get('ret_pct') or row.get('forward_return_pct') or ''
-            stocks.append({
-                'rank': i + 1, 'code': code, 'name': row.get('name', ''),
-                'price': round(float(np.asarray(hist.closes)[-1]), 2) if hist is not None and len(hist.closes) else 0.0,
-                'score': None, 'detail': '历史信号日 %s · 回测收益 %s%%' % (d, rv),
-                'values': {k: jsonable(v) for k, v in list((row or {}).items())[:24]},
-                'kline': kline_payload(hist, days=self.ctx.kline_days,
-                                       ma_periods=getattr(self, 'ma_periods', None)),
-                'intraday': [], 'is_historical': True,
-                **stock_marks(self.name, row or {}, hist, row=row),
-            })
-        return {'strategy': self.name, 'display': self.display,
-                'scan_date': picked[0][0] if picked else None, 'count': len(stocks),
-                'stocks': stocks, 'kind': 'selection', 'is_historical': True,
-                'benchmark': self._bench_payload(),
-                'note': '当前无实时信号，以下为该策略回测中最近的历史信号（仅供参考，非今日选股）'}
 
     # ---------- 回测 ----------
     def load_backtest_source(self):
@@ -412,13 +361,8 @@ class BaseGenerator:
             trades_path = stats_path.replace('_stats.json', '_trades.csv')
             tag = 'test'
         columns, rows = read_csv_rows(trades_path, limit=400)
-        def _ret(row):
-            try:
-                return float(row.get('ret_pct') or row.get('forward_return_pct') or -1e9)
-            except Exception:
-                return -1e9
         from front.charts import kline_window_payload
-        ranked = sorted(rows, key=_ret, reverse=True)
+        ranked = sorted(rows, key=lambda r: float(r.get("score") or 0), reverse=True)
         # 前 N 行（按收益降序）生成「围绕交易日期」的 K 线窗口，用于展示买卖点。
         # 注意不能再用「最近 120 天」——历史交易的日期会落在窗口之外。
         for row in rows:
@@ -465,7 +409,7 @@ class BaseGenerator:
             'versions': versions,
             'stats': best['stats'],
             'columns': best['columns'],
-            'rows': best['rows'],
+            'rows': [],  # 逐笔只存一次，见 versions
             'benchmark': self._bench_payload(),
             'kind': 'backtest',
         }

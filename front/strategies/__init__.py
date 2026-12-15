@@ -10,9 +10,24 @@ from .bottom_volume_board import BottomVolumeBoardGenerator
 from .ref_strategies import build_ref_generators
 
 
+from .base import BaseGenerator
+
+
+class ConditionalGenerator(BaseGenerator):
+    name = "conditional_strength"
+    display = "三态条件强度"
+
+
+class TigerGenerator(BaseGenerator):
+    name = "tiger_strategy"
+    display = "泰格二次突破"
+
+
 # 顺序 = 侧边栏顺序
 GENERATOR_CLASSES = [
+    ConditionalGenerator,
     TigerCaptureGenerator,
+    TigerGenerator,
     RailroadGenerator,
     MarketRegimeGenerator,
     WeakToStrongGenerator,

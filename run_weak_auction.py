@@ -290,7 +290,10 @@ def main():
             'prev_auction_days': len(prev_vols),
             'c5': c5, 'c10': c10, 'price': q.get('price') or q['open'],
         })
-    picks.sort(key=lambda x: (-x['c10'], -x['open_up_pct']))
+    from src.analysis.research_signals import weak_score
+    for pick in picks:
+        pick["score"] = weak_score(pick["open_up_pct"], pick["c10"], pick["vol_ratio"])
+    picks.sort(key=lambda x: (-x["score"], x["code"]))
     log.info('竞价信号 %d 只（竞价量比≥%.1f，前N日竞价均量样本 %s）', len(picks), cfg.vol_ratio,
              ','.join(str(p['prev_auction_days']) for p in picks[:5]))
 
@@ -310,7 +313,7 @@ def main():
             kp['volume'] = list(kp['volume']) + [None]
         stocks.append({
             'rank': i + 1, 'code': p['code'], 'name': p['name'],
-            'price': round(float(p['open']), 2), 'score': float(p['c10']),
+            'price': round(float(p['open']), 2), 'score': p['score'],
             'detail': '弱转强(竞价): 高开+%.2f%% 量比%.2fx 近5日涨停%d次/近10日%d次' % (
                 p['open_up_pct'], p['vol_ratio'], p['c5'], p['c10']),
             'values': {
@@ -365,6 +368,8 @@ def main():
         if s.get('name') == 'weak_to_strong':
             s['selection_count'] = len(stocks)
             s['selection_date'] = today
+            s['source'] = sel['source']
+            s['version'] = sel['version']
             s['history_dates'] = hist_dates[:10]
             s['history_total'] = len(hist_dates)
     with open(site_path, 'w', encoding='utf-8') as f:

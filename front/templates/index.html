@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>量化策略选股</title>
+<title>主板研究台</title>
 <!-- 构建标记: 见 assets/style.css 的 ?v= 参数 -->
 <link rel="stylesheet" href="assets/style.css?v=__V__">
 <style>
@@ -14,19 +14,19 @@
 <body>
 <div id="app">
   <aside id="sidebar">
-    <div class="brand"><span class="dot"></span>量化策略选股</div>
+    <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path fill="none" stroke="#53e4bd" stroke-width="3" d="M3 20V6m7 14v-8m7 8V3m6 17v-6"/></svg>主板研究台</div>
     <nav id="nav"></nav>
     <div class="foot" id="foot"></div>
   </aside>
   <main id="main"><div class="loading">加载中…</div></main>
 </div>
-<div id="modal" class="modal">
+<div id="modal" class="modal" role="dialog" aria-modal="true" aria-label="信号走势">
   <div class="modal-inner">
     <button class="modal-close" id="modal-close" aria-label="关闭">×</button>
     <div id="modal-body"></div>
   </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<script src="assets/vendor/echarts.min.js"></script>
 <script src="assets/app.js?v=__V__"></script>
 </body>
 </html>

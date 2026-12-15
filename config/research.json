@@ -1,0 +1,13 @@
+{
+  "run": "main-r2-20261215",
+  "versions": {
+    "bottom_volume_board": "v3a",
+    "conditional_strength": "R2a",
+    "market_regime_strategy": "R2b",
+    "offensive_intraday": "v3",
+    "railroad_strategy": "v3a",
+    "tiger_capture": "v4",
+    "tiger_strategy": "v2",
+    "weak_to_strong": "R2a"
+  }
+}

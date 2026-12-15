@@ -14,7 +14,10 @@
 import os
 import json
 import glob
-from collections import Counter
+from collections import Counter, defaultdict
+from pathlib import Path
+from src.analysis.factor_report import write_json
+from src.data.history_fetcher import local_history
 from datetime import datetime
 from typing import Dict, List, Optional
 
@@ -83,7 +86,36 @@ def _breadth(history_map, days: int) -> Dict[str, Dict]:
     return out
 
 
-def build_market_payload(out_dir: str, days: int = 30, history_map=None) -> Optional[Dict]:
+def sector_strength(history_map, themes, day, calendar):
+    groups = defaultdict(list)
+    if not calendar or calendar[-1] != day:
+        return []
+    for code, h in history_map.items():
+        if code not in themes or h.dates[-1] != day or len(h.dates) < 2:
+            continue
+        prices = dict(zip(h.dates[-21:], h.closes[-21:]))
+        returns = [float(h.closes[-1]/prices[calendar[-n-1]]-1)*100
+                   if len(calendar) > n and calendar[-n-1] in prices else None for n in (1,5,20)]
+        if returns[0] is None:
+            continue
+        info = themes[code]
+        groups["行业", info["industry"]].append(returns)
+        for tag in info["concepts"]:
+            groups["板块", tag].append(returns)
+    rows = []
+    for (kind, name), observations in groups.items():
+        if len(observations) < 5:
+            continue
+        row = dict(kind=kind, name=name, count=len(observations),
+                   breadth=round(100*sum(o[0]>0 for o in observations)/len(observations),1))
+        for n, col in zip((1,5,20), zip(*observations)):
+            valid = [v for v in col if v is not None]
+            row[str(n)] = round(float(np.mean(valid)), 2) if valid else None
+        rows.append(row)
+    return sorted(rows, key=lambda r: -r["1"])
+
+
+def build_market_payload(out_dir: str, days: int = 30, history_map=None, themes=None) -> Optional[Dict]:
     if not os.path.isdir(CACHE):
         return None
     # 数据日期（最后一根日K）——过滤掉晚于它的市场数据（例如凌晨会多抓到当日尚未收盘的池子）
@@ -131,6 +163,7 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None) -> Opti
     # 最新一期 多周期概念排行
     concept_periods = {}
     crs = sorted(glob.glob(os.path.join(CACHE, 'concept_rank_*.json')))
+    crs = [p for p in crs if not data_date or (_load(p) or {}).get("date", "9999") <= data_date]
     if crs:
         d = _load(crs[-1]) or {}
         ps = d.get('periods') or {}
@@ -149,25 +182,22 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None) -> Opti
     # 资金流（最新一期）
     fund = {}
     ffs = sorted(glob.glob(os.path.join(CACHE, 'fund_flow_*.json')))
+    ffs = [p for p in ffs if not data_date or (_load(p) or {}).get("date", "9999") <= data_date]
     if ffs:
         d = _load(ffs[-1]) or {}
         fund = {'date': d.get('date', ''), 'rows': (d.get('rows') or [])[:20]}
 
-    # 指数日线（K线）— 东财失败则新浪（仅 OHLC，无成交额）
-    try:
-        from src.data.market_data import fetch_index_daily
-        index = fetch_index_daily('sh000300', days) or []
-    except Exception:
-        index = []
-    # 成交额兜底：本地累积的全市场成交额
-    amt_hist = (_load(os.path.join(CACHE, 'amount_history.json')) or {}).get('rows') or {}
-    for x in index:
-        if not x.get('amount'):
-            a = amt_hist.get(x['date'])
-            if a:
-                x['amount'] = a
-    if index and not index[-1].get('amount') and amt_hist:
-        index[-1]['amount'] = amt_hist[max(amt_hist.keys())]
+    idx = local_history("sh000300", days)
+    amt_hist = (_load(os.path.join(CACHE, "amount_history.json")) or {}).get("rows") or {}
+    index = []
+    if idx:
+        for i, d in enumerate(idx.dates):
+            if d <= data_date:
+                index.append(dict(date=d, open=float(idx.opens[i]), close=float(idx.closes[i]),
+                                  high=float(idx.highs[i]), low=float(idx.lows[i]), volume=float(idx.volumes[i]),
+                                  amount=amt_hist.get(d)))
+    themes = themes or {}
+    sectors = sector_strength(history_map or {}, themes, data_date, [r["date"] for r in index])
 
     # 市场宽度（涨跌家数、赚钱效应指数）
     breadth = _breadth(history_map, days)
@@ -184,7 +214,8 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None) -> Opti
         'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
         'data_date': data_date,
         'index_name': '沪深300',
-        'index': index,
+        'index': index, 'breadth': breadth, 'sectors': sectors,
+        'themes_date': max((v["as_of"] for v in themes.values()), default=None),
         'limit_stats': limit_stats,
         'hot_industries': hot_industries,
         'hot_concepts': hot_concepts,
@@ -192,6 +223,5 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None) -> Opti
         'fund_flow': fund,
     }
     os.makedirs(os.path.join(out_dir, 'data'), exist_ok=True)
-    with open(os.path.join(out_dir, 'data', 'market.json'), 'w', encoding='utf-8') as f:
-        json.dump(payload, f, ensure_ascii=False)
+    write_json(Path(out_dir)/"data"/"market.json", payload)
     return payload

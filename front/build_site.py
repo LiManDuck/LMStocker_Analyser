@@ -14,7 +14,7 @@ import os
 import sys
 import json
 import shutil
-import asyncio
+from pathlib import Path
 import argparse
 import logging
 from datetime import datetime
@@ -33,9 +33,13 @@ try:
 except Exception:
     pass
 
+from front import desk
+from src.analysis.factor_report import write_json
+from src.analysis.research_signals import VARIANTS
+from src.data.history_fetcher import local_history, benchmark_series
+from config.stock_universe import symbol_for_code
 from front.strategies import GENERATORS, GENERATOR_CLASSES
-from front.strategies.base import (BuildContext, resolve_backtest_stats,
-                                   backtest_trades_path, read_csv_rows)
+from front.strategies.base import BuildContext
 from front.charts import render_kline  # noqa: F401
 
 logger = logging.getLogger('front')
@@ -61,37 +65,19 @@ def load_history(codes, count=320, max_concurrent=20, force=False):
     return fetch_deep_history_sync(codes, max_concurrent=max_concurrent, count=count, force=force)
 
 
-def load_benchmark(benchmark='csi300', count=320):
-    """返回 (closes, dates)。dates 用于前端 K 线叠加指数走势。"""
-    from src.data.history_fetcher import fetch_benchmark_history_sync
+def load_benchmark(benchmark='csi300', count=800, force=False, offline=False):
+    import numpy as np
     from src.analysis.strategies.registry import _resolve_benchmark
-    sym = _resolve_benchmark(benchmark)
-    closes = fetch_benchmark_history_sync(sym, count)
-    dates = []
-    try:
-        p = os.path.join(ROOT, 'cache', 'history_deep', sym + '.json')
-        with open(p, 'r', encoding='utf-8') as f:
-            dates = json.load(f).get('dates') or []
-    except Exception:
-        dates = []
-    return closes, dates
-
-
-def load_minute_map(codes):
-    from src.data.minute_fetcher import load_minute_days
-    out = {}
-    for c in codes:
-        d = load_minute_days(c, '1')
-        if d:
-            out[c] = d
-    return out
+    by_date = benchmark_series(_resolve_benchmark(benchmark), count, force, offline)
+    return (np.asarray(list(by_date.values())) if by_date else None), list(by_date)
 
 
 def ensure_templates(out_dir):
     tpl = os.path.join(ROOT, 'front', 'templates')
     assets = os.path.join(out_dir, 'assets')
     os.makedirs(assets, exist_ok=True)
-    ver = datetime.now().strftime('%Y%m%d%H%M')
+    shutil.copytree(os.path.join(tpl, 'vendor'), os.path.join(assets, 'vendor'), dirs_exist_ok=True)
+    ver = datetime.now().strftime('%Y%m%d%H%M%S')
     pairs = [('index.html', os.path.join(out_dir, 'index.html')),
              ('app.js', os.path.join(assets, 'app.js')),
              ('style.css', os.path.join(assets, 'style.css'))]
@@ -112,7 +98,7 @@ def main():
     ap.add_argument('--limit', type=int, default=None, help='限制股票数(调试)')
     ap.add_argument('--out', default='/Users/a1-6/code/LMStocker_front', help='输出目录')
     ap.add_argument('--top', type=int, default=60, help='每策略选股展示+出图数量')
-    ap.add_argument('--backtest-top', type=int, default=120, help='回测结果出图数量(按收益降序、按股票去重)')
+    ap.add_argument('--backtest-top', type=int, default=120, help='回测结果出图数量(按评分降序)')
     ap.add_argument('--kline-days', type=int, default=120, help='K线展示天数')
     ap.add_argument('--history-display', type=int, default=10, help='选股历史展示天数(不删除旧数据)')
     ap.add_argument('--exclude', default='', help='逗号分隔：本次排除的策略(如 minute 依赖的 offensive_intraday)')
@@ -120,6 +106,8 @@ def main():
                     help='无条件重拉全部日线（日更用；不做“是否足够新”的判断）')
     ap.add_argument('--history-count', type=int, default=800,
                     help='读取的日K根数（回测 K 线窗口需要覆盖较早的历史交易日期）')
+    ap.add_argument('--offline', action='store_true', help='离线构建')
+    ap.add_argument('--replay-days', type=int, default=0, help='补最近 N 日主策略历史，不改已有日期')
     ap.add_argument('--skip-selection', action='store_true')
     ap.add_argument('--skip-backtest', action='store_true')
     ap.add_argument('--benchmark', default='csi300')
@@ -152,46 +140,23 @@ def main():
     logger.info('股票池: %d 只', len(codes))
 
     t_hist = datetime.now()
-    history_map = load_history(codes, count=args.history_count, force=args.force_history)
+    if args.offline:
+        history_map = {c: h for c in codes if (h := local_history(symbol_for_code(c), args.history_count))}
+    else:
+        history_map = load_history(codes, count=args.history_count, force=args.force_history)
+    if not history_map:
+        raise ValueError('没有可用的主板日线，取消构建')
     logger.info('深历史: %d/%d 只%s (%.0fs)', len(history_map), len(codes),
                 ' [全量重拉]' if args.force_history else ' [按需]',
                 (datetime.now() - t_hist).total_seconds())
 
-    # 补充「回测涉及但不在股票池」的代码历史（兜底历史信号也要能画K线）
-    extra = set()
-    for _name in names:
-        sp = resolve_backtest_stats(GENERATORS[_name], ROOT)
-        if not sp:
-            continue
-        try:
-            _cols, _rows = read_csv_rows(backtest_trades_path(sp), limit=400)
-        except Exception:
-            continue
-        for _r in _rows:
-            _c = str(_r.get('code', '')).zfill(6)
-            if _c and _c not in history_map:
-                extra.add(_c)
-    if extra and not args.skip_backtest:
-        logger.info('补充回测代码历史: %d 只', len(extra))
-        history_map.update(load_history(sorted(extra), count=args.history_count))
-        logger.info('深历史(含补充): %d 只', len(history_map))
-
-    # 数据日期 = 全部股票历史里最后一根K线的最大日期（真实行情截止日）
-    data_dates = []
-    for _c, _h in history_map.items():
-        _d = list(getattr(_h, 'dates', None) or []) if _h is not None else []
-        if _d:
-            data_dates.append(str(_d[-1]))
-    data_date = max(data_dates) if data_dates else datetime.now().strftime('%Y-%m-%d')
-
-    bench_closes, bench_dates = load_benchmark(args.benchmark, count=args.history_count)
-
+    data_date = max(h.dates[-1] for h in history_map.values() if h.dates)
+    bench_closes, bench_dates = load_benchmark(args.benchmark, args.history_count,
+                                                args.force_history, args.offline)
+    if not args.offline and (not bench_dates or bench_dates[-1] < data_date) and not args.force_history:
+        bench_closes, bench_dates = load_benchmark(args.benchmark, args.history_count, force=True)
+    ranking_pool = history_map
     minute_map = {}
-    if 'offensive_intraday' in names:
-        minute_map = load_minute_map(list(history_map.keys()))
-        logger.info('分钟数据: %d 只', len(minute_map))
-
-    ranking_pool = {c: history_map[c] for c in codes if c in history_map}
     # 火车轨 / 参考 RpsBreakout 需 RPS 注入
     from src.analysis.strategies.registry import get_strategy
     rps_targets = [n for n in names if n in ('railroad_strategy', 'ref_rps_breakout')]
@@ -233,83 +198,78 @@ def main():
             old_site = {}
     old_map = {s['name']: s for s in old_site.get('strategies', [])}
 
-    results = []
+    research_keys = [k for k in names if k in VARIANTS]
+    if not args.skip_selection and set(research_keys) & {"conditional_strength", "market_regime_strategy"}:
+        if not bench_dates or data_date not in bench_dates:
+            raise ValueError(f"基准未覆盖 {data_date}，暂停发布以免错配")
+    data_root = Path(data_dir)
+    active = desk.read(Path(ROOT) / "config" / "research.json")
+    run = active.get("run")
+    study = data_root / "studies" / (run or "")
+    selections, themes = desk.select(ctx, [] if args.skip_selection else research_keys,
+                                     data_date, args.replay_days)
+    quote_codes = set()
     for name in names:
         cls = GENERATORS[name]
         gen = cls(ctx)
-        sdir = os.path.join(data_dir, name)
-        os.makedirs(sdir, exist_ok=True)
-        meta = {'name': name, 'display': cls.display}
-
+        directory = data_root / name
+        meta = dict(old_map.get(name, {}), name=name, display=cls.display)
         if not args.skip_selection:
-            try:
-                sel = gen.build_selection()
-                sel['generated_at'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                json.dump(sel, open(os.path.join(sdir, 'selection.json'), 'w', encoding='utf-8'),
-                          ensure_ascii=False)
-                meta['selection_count'] = sel.get('count', 0)
-                meta['selection_date'] = sel.get('scan_date')
-                # 历史保留：按天存一份（**不删除旧数据**，前端只展示最近 N 天）
-                # 用「数据日期」（最后一根K线日期）命名，保证同一天数据不重复存
-                scan_day = data_date
-                hist_dir = os.path.join(sdir, 'history')
-                os.makedirs(hist_dir, exist_ok=True)
-                json.dump(sel, open(os.path.join(hist_dir, '%s.json' % scan_day), 'w', encoding='utf-8'),
-                          ensure_ascii=False)
-                hist_days_all = sorted([f[:-5] for f in os.listdir(hist_dir) if f.endswith('.json')], reverse=True)
-                meta['history_dates'] = hist_days_all[:args.history_display]
-                meta['history_total'] = len(hist_days_all)
-                # 选股变化图数据：最近 N 天 × 代码 命中矩阵
-                last_n = hist_days_all[:args.history_display]
-                matrix = {}
-                for d in last_n:
-                    try:
-                        hd = json.load(open(os.path.join(hist_dir, '%s.json' % d), encoding='utf-8'))
-                    except Exception:
-                        continue
-                    for st in (hd.get('stocks') or []):
-                        c = str(st.get('code', '')).zfill(6)
-                        if not c:
-                            continue
-                        rec = matrix.setdefault(c, {'code': c, 'name': st.get('name', ''), 'hits': {}})
-                        rec['hits'][d] = 1
-                codes_sorted = sorted(matrix.values(), key=lambda x: (-len(x['hits']), x['code']))
-                with open(os.path.join(sdir, 'changes.json'), 'w', encoding='utf-8') as f:
-                    json.dump({'dates': last_n, 'codes': codes_sorted[:200]}, f, ensure_ascii=False)
-                logger.info('[%s] 选股 %d 只 (历史共 %d 天, 展示 %d 天)', name, sel.get('count', 0),
-                            len(hist_days_all), len(last_n))
-            except Exception as e:
-                logger.exception('[%s] 选股生成失败: %s', name, e)
-                meta['selection_count'] = 0
-
+            if name in selections:
+                daily = selections[name]
+                for d, payload in daily.items():
+                    if d != data_date:
+                        desk.archive(directory, payload, d)
+                sel = daily[data_date]
+                sel.update(display=cls.display, benchmark=gen._bench_payload())
+            else:
+                sel = gen.build_selection(allow_fallback=False)
+                for stock in sel["stocks"]:
+                    stock.update(themes.get(stock["code"], {}))
+                sel.update(source="daily", themes=desk.aggregate(sel["stocks"]))
+            sel["generated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            desk.archive(directory, sel, data_date)
+            if name == "weak_to_strong":
+                live = desk.read(directory/"history"/(data_date+".json"))
+                if live.get("source") == "auction_live":
+                    sel = live
+            write_json(directory / "selection.json", sel)
+            quote_codes.update(s["code"] for s in sel["stocks"] if not s.get("kline"))
+            kept, codes_used = desk.follow(directory, ctx, bench_dates, args.history_display, data_date)
+            quote_codes.update(codes_used)
+            meta.update(selection_count=sel["count"], selection_date=sel["scan_date"],
+                        history_dates=kept, history_total=len(kept), tracking=True,
+                        version=sel.get("version"), source=sel.get("source"))
+            logger.info("[%s] 选股 %d 只，历史 %d 天", name, sel["count"], len(kept))
         if not args.skip_backtest:
-            try:
+            if name in VARIANTS:
+                summary = desk.read(study/name/"summary.json") if run else {}
+                meta.update(study=run if summary else None, has_backtest=bool(summary))
+                meta.pop("backtest_stats", None)
+                if summary:
+                    v = next(v for v in summary["versions"] if v["tag"] == summary["selected"])
+                    meta["research"] = dict(tag=v["tag"], reason=summary["reason"],
+                                            top=v["periods"]["test"]["top"]["5"],
+                                            base=summary["versions"][0]["periods"]["test"]["top"]["5"])
+            else:
                 bt = gen.build_backtest()
-                json.dump(bt, open(os.path.join(sdir, 'backtest.json'), 'w', encoding='utf-8'),
-                          ensure_ascii=False)
-                meta['has_backtest'] = bool(bt.get('available'))
-                if bt.get('stats'):
-                    meta['backtest_stats'] = bt['stats']
-                logger.info('[%s] 回测 %s (行数 %d)', name, '可用' if bt.get('available') else '无',
-                            len(bt.get('rows') or []))
-            except Exception as e:
-                logger.exception('[%s] 回测生成失败: %s', name, e)
-                meta['has_backtest'] = False
-
-        merged = dict(old_map.get(name, {}))
-        merged.update(meta)
-        old_map[name] = merged
+                write_json(directory/"backtest.json", bt)
+                meta.update(has_backtest=bool(bt.get("available")), backtest_stats=bt.get("stats", {}))
+        old_map[name] = meta
+    if not args.skip_selection:
+        desk.write_quotes(data_root, quote_codes, ctx)
 
     # 大盘视图
     try:
         from front.market import build_market_payload
-        mk = build_market_payload(out_dir, days=30, history_map=ranking_pool)
+        mk = build_market_payload(out_dir, days=60, history_map=ranking_pool, themes=themes)
         if mk:
             logger.info('大盘视图: 指数K线 %d 日, 涨跌停统计 %d 日, 热门行业 %d 日, 热门概念 %d 日',
                         len(mk.get('index') or []), len(mk.get('limit_stats') or []),
                         len(mk.get('hot_industries') or {}), len(mk.get('hot_concepts') or {}))
     except Exception as e:
-        logger.warning('大盘视图构建失败: %s', e)
+        logger.exception('大盘视图构建失败: %s', e)
+        raise
 
     # 侧边栏顺序：按 GENERATOR_CLASSES 排序；已从注册表移除的旧策略不再展示
     order = {c.name: i for i, c in enumerate(GENERATOR_CLASSES)}
@@ -319,7 +279,8 @@ def main():
             'data_date': data_date,
             'universe': args.universe, 'strategies': strategies}
     logger.info('数据日期(K线最后一天): %s', data_date)
-    json.dump(site, open(site_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    site.update(coverage=sum(h.dates[-1] == data_date for h in history_map.values()), pool=len(codes))
+    write_json(Path(site_path), site)
 
     ensure_templates(out_dir)
     logger.info('站点构建完成: %s', out_dir)
