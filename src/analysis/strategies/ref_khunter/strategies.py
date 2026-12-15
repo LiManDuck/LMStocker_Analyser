@@ -181,14 +181,14 @@ class RefNewStockDrawdown(_BaseRef):
     description = '上市以来K线≤120根 + 自上市最高价回撤≥50% + K线≥20根 + 股价1~500'
     lookback_days = 20
 
-    def _cond(self, hist, i):
+    def _cond(self, hist, i, cmax=None):
         c, o, h, l, v, d = self.hist(hist)
         n = i + 1  # 截至信号日的 K 线根数
         if n < 20 or n > 120:
             return None
         if not (1.0 <= c[i] <= 500.0):
             return None
-        high_max = float(np.max(h[:i + 1]))
+        high_max = float(cmax[i]) if cmax is not None else float(np.max(h[:i + 1]))
         if high_max <= 0:
             return None
         dd = c[i] / high_max - 1.0
@@ -209,8 +209,9 @@ class RefNewStockDrawdown(_BaseRef):
     def generate_signals(self, code, history, benchmark_closes=None):
         out = []
         n = len(history.closes)
+        _cmax = np.maximum.accumulate(np.asarray(history.highs, dtype=float))
         for i in range(20, n):
-            v = self._cond(history, i)
+            v = self._cond(history, i, _cmax)
             if v is None:
                 continue
             out.append(StrategySignal(code=code, signal_date=str(history.dates[i]),
@@ -225,14 +226,14 @@ class Ref2560(_BaseRef):
     description = '收盘上穿MA25 + 5日均量线上穿60日均量线 + 收盘>MA10 + 涨幅≥5% + 量≥5日均量1.5倍'
     lookback_days = 61
 
-    def _cond(self, hist, i):
+    def _cond(self, hist, i, ind=None):
         c, o, h, l, v, d = self.hist(hist)
         if i < 60:
             return None
-        ma25 = _ma(c, 25)
-        ma10 = _ma(c, 10)
-        vma5 = _ma(v, 5)
-        vma60 = _ma(v, 60)
+        if ind is None:
+            ma25, ma10, vma5, vma60 = _ma(c, 25), _ma(c, 10), _ma(v, 5), _ma(v, 60)
+        else:
+            ma25, ma10, vma5, vma60 = ind
         if not (c[i] > ma25[i] and c[i - 1] <= ma25[i - 1]):
             return None
         if not (vma5[i] > vma60[i] and vma5[i - 1] <= vma60[i - 1]):
@@ -261,8 +262,11 @@ class Ref2560(_BaseRef):
     def generate_signals(self, code, history, benchmark_closes=None):
         out = []
         n = len(history.closes)
+        _c = np.asarray(history.closes, dtype=float)
+        _v = np.asarray(history.volumes, dtype=float)
+        _ind = (_ma(_c, 25), _ma(_c, 10), _ma(_v, 5), _ma(_v, 60))
         for i in range(self.lookback_days, n):
-            v = self._cond(history, i)
+            v = self._cond(history, i, _ind)
             if v is None:
                 continue
             out.append(StrategySignal(code=code, signal_date=str(history.dates[i]),
@@ -294,10 +298,13 @@ class RefMultiGoldenCross(_BaseRef):
         vol_ma = np.array([np.mean(v[max(0, i - 4):i + 1]) if i >= 0 else np.nan for i in range(n)])
         return ma_s, ma_l, k, dd, dif, dea, vol_ma, dig
 
-    def _check_at(self, hist, i):
+    def _check_at(self, hist, i, ind=None):
         c, o, h, l, v, d = self.hist(hist)
         n = len(c)
-        ma_s, ma_l, K, D, DIF, DEA, vma, J = self._indicators(hist)
+        if ind is None:
+            ma_s, ma_l, K, D, DIF, DEA, vma, J = self._indicators(hist)
+        else:
+            ma_s, ma_l, K, D, DIF, DEA, vma, J = ind
         if i < 2 or i >= n:
             return None
         lookback = min(3, i + 1)
@@ -341,8 +348,9 @@ class RefMultiGoldenCross(_BaseRef):
     def generate_signals(self, code, history, benchmark_closes=None):
         out = []
         n = len(history.closes)
+        _ind = self._indicators(history)
         for i in range(self.lookback_days, n):
-            v = self._check_at(history, i)
+            v = self._check_at(history, i, _ind)
             if v is None:
                 continue
             out.append(StrategySignal(code=code, signal_date=str(history.dates[i]),
@@ -425,14 +433,14 @@ class RefGoldenTriangle(_BaseRef):
     description = 'C点MA10上穿MA20；A点MA5上穿MA10、B点MA5上穿MA20（C点前3日内）；C点涨幅≥1%且量比≥1.1；均线多头且MA60向上'
     lookback_days = 30
 
-    def _cond(self, hist, i):
+    def _cond(self, hist, i, mas=None):
         c, o, h, l, v, d = self.hist(hist)
         if i < 60:
             return None
-        s5 = _ma(c, 5)
-        s10 = _ma(c, 10)
-        s20 = _ma(c, 20)
-        s60 = _ma(c, 60)
+        if mas is None:
+            s5, s10, s20, s60 = _ma(c, 5), _ma(c, 10), _ma(c, 20), _ma(c, 60)
+        else:
+            s5, s10, s20, s60 = mas
         if np.isnan(s60[i]) or np.isnan(s60[i - 1]):
             return None
         # C点：MA10 上穿 MA20（当天）
@@ -486,8 +494,10 @@ class RefGoldenTriangle(_BaseRef):
     def generate_signals(self, code, history, benchmark_closes=None):
         out = []
         n = len(history.closes)
+        _c = np.asarray(history.closes, dtype=float)
+        _mas = (_ma(_c, 5), _ma(_c, 10), _ma(_c, 20), _ma(_c, 60))
         for i in range(self.lookback_days, n):
-            v = self._cond(history, i)
+            v = self._cond(history, i, _mas)
             if v is None:
                 continue
             out.append(StrategySignal(code=code, signal_date=str(history.dates[i]),
@@ -775,7 +785,7 @@ class RefOversoldRebound(_BaseRef):
     description = '排除次新(>120根) + 现价较120日高点腰斩(≥50%) + 反弹≤30% + 今日阳线涨>1%且放量1.3倍 + MACD底背离 + (底分型/九转/启明星)之一'
     lookback_days = 120
 
-    def _cond(self, hist, i):
+    def _cond(self, hist, i, ctx=None):
         c, o, h, l, v, d = self.hist(hist)
         if i + 1 <= 120:
             return None
@@ -802,7 +812,10 @@ class RefOversoldRebound(_BaseRef):
         if vr < 1.3:
             return None
         # MACD 底背离（窗口20）
-        dif, dea, macd = _macd_arrays(c[:i + 1])
+        if ctx is None:
+            dif, dea, macd = _macd_arrays(c[:i + 1])
+        else:
+            dif, dea, macd = ctx[0], ctx[1], ctx[2]
         win_low = l[i - 19:i + 1]
         win_macd = macd[i - 19:i + 1]
         min_low_idx = int(np.argmin(win_low))
@@ -814,7 +827,10 @@ class RefOversoldRebound(_BaseRef):
                 and h[i - 1] < h[i] and h[i - 1] < h[i - 2] and c[i] > o[i]):
             features.append('底分型')
         # 九转：今日完成 buy countdown 9
-        ev = _td_buy_events(c[:i + 1])
+        if ctx is None:
+            ev = _td_buy_events(c[:i + 1])
+        else:
+            ev = [(idx, typ) for idx, typ in ctx[3] if idx <= i]
         if ev and ev[-1][0] == i and ev[-1][1] == 'buy_countdown':
             features.append('低位九转')
         # 启明星（宽松）
@@ -842,8 +858,10 @@ class RefOversoldRebound(_BaseRef):
     def generate_signals(self, code, history, benchmark_closes=None):
         out = []
         n = len(history.closes)
+        _c = np.asarray(history.closes, dtype=float)
+        _ctx = (*_macd_arrays(_c), _td_buy_events(_c))
         for i in range(self.lookback_days, n):
-            v = self._cond(history, i)
+            v = self._cond(history, i, _ctx)
             if v is None:
                 continue
             out.append(StrategySignal(code=code, signal_date=str(history.dates[i]),
@@ -935,7 +953,7 @@ class RefImmortalGuidance(_BaseRef):
     description = '近20日趋势向上(R²≥0.5) + 前1~3日出现长上影信号日(冲高≥8%、上影≥4%、量比≥1.5、多头均线) + 今日收盘≥上影线50%位置且收盘>MA5'
     lookback_days = 24
 
-    def _cond(self, hist, i):
+    def _cond(self, hist, i, mas=None):
         c, o, h, l, v, d = self.hist(hist)
         if i < 20:
             return None
@@ -949,13 +967,14 @@ class RefImmortalGuidance(_BaseRef):
         r2 = 1.0 - ss_res / ss_tot if ss_tot > 0 else 0.0
         if not (slope > 0 and r2 >= 0.5):
             return None
-        ma5 = _ma_all(c, 5)
+        if mas is None:
+            ma5, ma10, ma20 = _ma_all(c, 5), _ma_all(c, 10), _ma_all(c, 20)
+        else:
+            ma5, ma10, ma20 = mas
         if not (c[i] >= ma5[i]):
             return None
         if v[i] <= 0:
             return None
-        ma10 = _ma_all(c, 10)
-        ma20 = _ma_all(c, 20)
         for off in (1, 2, 3):
             j = i - off
             if j < 1:
@@ -997,8 +1016,10 @@ class RefImmortalGuidance(_BaseRef):
     def generate_signals(self, code, history, benchmark_closes=None):
         out = []
         n = len(history.closes)
+        _c = np.asarray(history.closes, dtype=float)
+        _mas = (_ma_all(_c, 5), _ma_all(_c, 10), _ma_all(_c, 20))
         for i in range(self.lookback_days, n):
-            v = self._cond(history, i)
+            v = self._cond(history, i, _mas)
             if v is None:
                 continue
             out.append(StrategySignal(code=code, signal_date=str(history.dates[i]),
