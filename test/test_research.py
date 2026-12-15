@@ -160,6 +160,53 @@ class ResearchTests(unittest.TestCase):
         self.assertIsNone(results[1][2])
         self.assertEqual(front_grades(rows,[],'01','07',['01']),[])
 
+    def test_auction_publication_uses_quote_clock(self):
+        import run_weak_auction as auction
+        h = hist([10.]*36+[11.,10.8])
+        h.opens = h.closes.copy()
+        h.opens[-1] = 11.
+        h.dates = np.busday_offset('2026-12-15',np.arange(1-len(h),1)).astype(str).tolist()
+        q = dict(name='模拟',prev_close=10.8,open=11.1,volume=200,time='20261216092503')
+        prev = [(d.replace('-',''),100) for d in h.dates[-5:]]
+        # 历史接口在报价后返回 09:30 代理量。盘前信号只能使用报价中的 200 手。
+        info = {'600001':dict(prev=prev,today=50)}
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)/'data'
+            root.mkdir()
+            site = root/'site.json'
+            site.write_text(json.dumps(dict(strategies=[dict(name='weak_to_strong')])))
+            archive = root/'weak_to_strong/history/2026-12-16.json'
+            path = root/'observations.db'
+            with (
+                patch('sys.argv',['auction','--out',temp]),
+                patch('front.build_site.load_universe',return_value=[dict(code='600001',name='模拟')]),
+                patch('front.build_site.load_benchmark',return_value=(None,[])),
+                patch('src.data.history_fetcher.local_history',return_value=h),
+                patch('src.data.observations.database',side_effect=lambda:database(path)),
+                patch.object(auction,'_today_bj',return_value='20261216'),
+                patch.object(auction,'_tencent_quotes',return_value={'600001':q}),
+                patch.object(auction,'_auction_ratio_map',return_value=info),
+                patch.object(auction,'deploy') as publish
+            ):
+                self.assertEqual(auction.main(),0)
+                before = archive.read_bytes()
+                stock = json.loads(before)['stocks'][0]
+                self.assertEqual(stock['values']['volume_source'],'盘前快照')
+                self.assertEqual(stock['values']['vol_ratio'],2)
+                self.assertEqual(stock['kline']['dates'][-1],'2026-12-16')
+                self.assertEqual(json.loads(site.read_text())['strategies'][0]['selection_count'],1)
+                with database(path) as conn:
+                    self.assertEqual(conn.execute('SELECT clock,hands,source FROM auction_open').fetchall(),
+                                     [('092503',200.,'snapshot')])
+                q['time']='20261215092503'
+                self.assertEqual(auction.main(),1)
+                self.assertEqual(archive.read_bytes(),before)
+                q['time']='20261216093100'
+                self.assertEqual(auction.main(),0)
+                self.assertEqual(json.loads(archive.read_bytes())['count'],0)
+                self.assertEqual(next((root/'weak_to_strong/archive').glob('*.json')).read_bytes(),before)
+                publish.assert_not_called()
+
     def test_daily_argv_and_deploy_block(self):
         import run_daily_update as daily
         with patch('sys.argv',['daily','--skip-history','--skip-snapshot','--skip-market','--deploy']), \

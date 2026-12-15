@@ -5,7 +5,7 @@
 数据依赖（本策略专用，全部走腾讯，避开东财盘前 push2 限流）：
   1) 日K历史（腾讯 fqkline 缓存 cache/history_deep/）——「前期涨停次数」「昨日绿线」；
   2) 9:25 实时行情（腾讯 qt.gtimg.cn 批量接口）——「今开」「昨收」（开盘/昨收即 9:25 竞价结果价）；
-  3) 首笔量代理（腾讯 day/query 的 09:30 那一根）——「量比 = 今日竞价量 / 前 N 日竞价均量」。
+  3) 首笔量代理（腾讯 day/query 的 09:30 那一根）——「量比 = 当前盘前量或今日首笔量 / 前 N 日首笔均量」。
 
 用法：
   python run_weak_auction.py               # 选股并写前端 data（不部署）
@@ -13,7 +13,7 @@
   python run_weak_auction.py --dry-run     # 只打印，不写文件
 
 时效依赖报价及历史首笔量可用性。早盘成交量和 09:30 首笔量均保留来源，不能保证在连续竞价前完成。
-说明：实盘「爆量」用「当日 09:30 竞价量 / 前 N 日竞价均量」；日线独立研究使用昨日成交量，见 docs/spec。
+按首次有效报价的时间选择量源。日线独立研究使用昨日成交量，见 docs/spec。
 """
 import os
 import sys
@@ -97,7 +97,8 @@ def _tencent_quotes(codes):
             def f(idx):
                 try:
                     v = parts[idx]
-                    return None if v in ('', None) else float(v)
+                    number = float(v)
+                    return number if np.isfinite(number) else None
                 except Exception:
                     return None
             out[code] = {
@@ -108,11 +109,10 @@ def _tencent_quotes(codes):
 
 
 def _auction_volumes(code, today_yyyymmdd):
-    """腾讯 day/query：返回 {'today': 今日 09:30 竞价量, 'prev': [(日期, 09:30 竞价量), ...]}。
+    """腾讯 day/query 返回今日与之前的 09:30 首笔量代理。
 
     腾讯 day/query 固定返回最近 5 个交易日（今天 + 前 4 日）；取 09:30 首笔量（手）作代理。
     """
-    import requests
     sym = ('sh' if code.startswith('6') else 'sz') + code
     url = 'https://web.ifzq.gtimg.cn/appstock/app/day/query?code=' + sym
     out = {'today': None, 'prev': []}
@@ -137,6 +137,8 @@ def _auction_volumes(code, today_yyyymmdd):
             continue
         try:
             vol = float(first[2])
+            if not np.isfinite(vol) or vol <= 0:
+                continue
         except Exception:
             continue
         if ds == str(today_yyyymmdd):
@@ -148,7 +150,7 @@ def _auction_volumes(code, today_yyyymmdd):
 
 
 def _auction_ratio_map(candidates, cfg):
-    """对 candidates [(code, quote, ...)] 并发取历史竞价量，返回 {code: vr}。"""
+    """按代码并行取回当日与历史首笔量。"""
     def one(code):
         return code, _auction_volumes(code, _today_bj())
     res = {}
@@ -273,12 +275,10 @@ def main():
         if not all(samples[-2:]):
             continue
         prev_vols = [v for v in samples if v and v > 0]
-        # 优先用 day/query 的今日 09:30 竞价量；9:25 当时该行未生成时用实时行情成交量
-        volume_source = '09:30 首笔代理'
-        today_vol = info.get('today')
-        if not today_vol and q['time'][8:14] < '093000':
-            today_vol = q.get('volume')
-            volume_source = '盘前快照'
+        # 历史请求可能跨过 09:30。按报价时钟选量源，禁止把随后到达的首笔量写进盘前信号。
+        preopen = q['time'][8:14] < '093000'
+        volume_source = '盘前快照' if preopen else '09:30 首笔代理'
+        today_vol = q.get('volume') if preopen else info.get('today')
         if today_vol is None or today_vol <= 0 or len(prev_vols) < 2:
             continue
         avg_vol = sum(prev_vols) / len(prev_vols)
@@ -313,7 +313,7 @@ def main():
         h = hist_map.get(p['code'])
         kp = kline_payload(h, days=120) if h is not None else None
         if kp:
-            # 追加今日竞价一根（open=竞价价，volume=快照成交量）
+            # 追加今日竞价一根（只画竞价价，盘口数量不能作为全天量）
             kp = dict(kp)
             kp['dates'] = list(kp['dates']) + [today]
             kp['open'] = list(kp['open']) + [round(p['open'], 3)]
@@ -383,7 +383,7 @@ def main():
     matrix = {}
     for d in last_n:
         try:
-            hd = json.load(open(os.path.join(hdir, d + '.json'), encoding='utf-8'))
+            hd = json.loads((hdir / (d + '.json')).read_text(encoding='utf-8'))
         except Exception:
             continue
         for st in (hd.get('stocks') or []):
