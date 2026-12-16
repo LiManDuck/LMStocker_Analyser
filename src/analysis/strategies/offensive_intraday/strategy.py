@@ -14,11 +14,11 @@ class OffensiveIntraday(Strategy):
         self.config = OffensiveIntradayConfig(**self.params)
 
     def generate_signals(self, code, history, benchmark_closes=None):
-        from ...research_signals import intraday_events
+        from ...research_signals import active_versions, events
         from src.data.observations import database, minute_series
         with database() as db:
             minutes = minute_series(db, code, history.dates[-1])
-        return intraday_events(code, history, minutes, self.config)
+        return events(self.name,active_versions([self.name])[self.name],code,history,minutes=minutes)
 
     def compute(self, code, history, benchmark_closes=None):
         from ...research_signals import describe

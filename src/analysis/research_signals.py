@@ -40,6 +40,9 @@ class Variant:
     cooldown: int = 1
 
     def config(self, key):
+        if self.style=='short':
+            from .strategies.offensive_intraday.short import CONFIGS
+            return CONFIGS[self.tag]
         base = get_strategy(key).config
         return replace(base, **self.params)
 
@@ -287,6 +290,9 @@ def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction
         parent = next(v for v in VARIANTS[key] if v.tag == BASE[key])
         rows = events(key,parent,code,h,bench,lookup,minutes,auction,legs)
         return [r for s in rows if (r:=rerank(key,version.tag,s,h,bench)) is not None]
+    if key == PULSE and version.style=='short':
+        from .strategies.offensive_intraday.short import signals
+        return signals(code,h,minutes,version.tag)
     cfg = version.config(key)
     if key == PULSE:
         return intraday_events(code, h, minutes, cfg)
@@ -342,7 +348,17 @@ def local_events(strategy, version, code, history, benchmark, recent=False):
 def active_versions(keys):
     config = Path(__file__).resolve().parents[2]/"config"/"research.json"
     configured = json.loads(config.read_text())["versions"]
-    return {k: next(v for v in VARIANTS[k] if v.tag == configured[k]) for k in keys if k in VARIANTS}
+    from .strategies.offensive_intraday.short import TESTS
+    selected = {}
+    for k in keys:
+        if k not in VARIANTS:
+            continue
+        tag = configured[k]
+        if k == PULSE and tag in TESTS:
+            selected[k] = Variant(tag, TESTS[tag][0], style='short')
+        else:
+            selected[k] = next(v for v in VARIANTS[k] if v.tag == tag)
+    return selected
 
 
 def describe(key, v):
@@ -364,6 +380,10 @@ def describe(key, v):
         return (f"指数 {v['fall_start']}–{v['trough']} 跌 {v['index_drop']}%，个股 {v['stock_hold']:+.2f}% · "
                 f"{v['confirm']} 止跌确认 · {v['attack']}–{v['finish']} 拉升 {v['attack_gain']}% · "
                 f"斜率 {v['attack_slope']}%/分 · 量比 {v['attack_volume']}")
+    if key == PULSE and 'turnover' in v:
+        return (f"近三日 {v['prior_cnt']} / {v['prev_cnt']} / {v['last_cnt']} 次 · "
+                f"强度 {v['prev_force']:.1f} → {v['last_force']:.1f} · 流通 {v['float_cap']:.1f} 亿 · "
+                f"换手 {v['turnover']:.2f}%（股本 {v['float_asof']}）· 前置量 {v['warm5']:.2f} 倍")
     if key == PULSE:
         return f"{v['cnt']} 次脉冲 · 末日 {v['last_cnt']} 次 / {v['last_score']:.1f} 分 · 最大拉升 {v['max_zf']}% · 回落 {v['pullback']}% · 窗口 {v['zf_3d']:+.2f}%"
     return ""

@@ -271,10 +271,15 @@ def main():
                 if summary:
                     v = next(v for v in summary["versions"] if v["tag"] == active["versions"][name])
                     meta["cuts"] = v.get("cuts",[])
-                    meta["research"] = dict(first=v["periods"]["test"].get("reliability",{}).get("first",{}),
-                                            tag=v["tag"], candidate=summary["selected"], reason=summary["reason"],
-                                            top=v["periods"]["test"]["top"]["5"],
-                                            base=summary["versions"][0]["periods"]["test"]["top"]["5"])
+                    if summary.get('pulse_short'):
+                        part = v["periods"]["test"]
+                        meta["research"] = dict(first=part['first'],top=part['three'],tag=v["tag"],short=True,
+                                                candidate=summary["selected"], reason=summary["reason"])
+                    else:
+                        meta["research"] = dict(first=v["periods"]["test"].get("reliability",{}).get("first",{}),
+                                                tag=v["tag"], candidate=summary["selected"], reason=summary["reason"],
+                                                top=v["periods"]["test"]["top"]["5"],
+                                                base=summary["versions"][0]["periods"]["test"]["top"]["5"])
             else:
                 bt = gen.build_backtest()
                 write_json(directory/"backtest.json", bt)
@@ -325,6 +330,9 @@ def main():
         if item['reference'] and not item.get('version'):
             item['version'] = '归档原版（未标号）'
         item['conditions'] = notes.get(key,'')
+        recent = active.get('recent_runs',{}).get(key)
+        if recent and (data_root/'studies'/recent/key/'summary.json').is_file():
+            item['recent_study'] = recent
         sample = active.get('sample_runs',{}).get(key)
         if sample and (data_root/'studies'/sample/key/'summary.json').is_file():
             item['sample_study'] = sample

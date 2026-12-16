@@ -92,6 +92,62 @@ class Minute(unittest.TestCase):
                         ('601857','610101'),('600001',''),('688001','610101')]:
             self.assertFalse(eligible(code,sw,cfg))
 
+    def test_small_cap_turnover_and_strength(self):
+        from src.analysis.strategies.offensive_intraday.short import CONFIGS,score
+        v=dict(last_force=77,prev_force=65,prev_cnt=1,last_cnt=2,turnover=4.5,relative=1.8,
+               float_cap=60,retention=.51,warm5=1.3,warm15=1.,flat=False)
+        self.assertIsNotNone(score(v,CONFIGS['T3']))
+        self.assertIsNone(score(dict(v,last_force=64),CONFIGS['S2']))
+        self.assertIsNone(score(dict(v,float_cap=81),CONFIGS['T9']))
+        self.assertIsNone(score(dict(v,prev_cnt=0),CONFIGS['T9']))
+        self.assertIsNone(score(dict(v,last_cnt=1),CONFIGS['T9']))
+        self.assertGreater(score(v,CONFIGS['T9']),score(dict(v,turnover=9),CONFIGS['T9']))
+        self.assertIsNone(score(v,CONFIGS['S4']))
+        self.assertIsNotNone(score(v,CONFIGS['S3']))
+        self.assertIsNotNone(score(dict(v,prev_cnt=2,last_cnt=0,flat=True),CONFIGS['S6']))
+        for t in (5,8,8.01):
+            flags=[score(dict(v,turnover=t),CONFIGS[k]) is not None for k in ('T8','T4')]
+            self.assertEqual(sum(flags),1)
+
+    def test_next_three_limit(self):
+        from run_pulse_study import observe,segment
+        raw={d:[10,10.2,9.9,10,200,10,2,0,1,3] for d in 'abc'}
+        raw['a'][1]=11
+        r=observe(list('abc'),raw,{})
+        self.assertEqual((r['first_hit'],r['seal'],r['exit']['date'],r['sellable_hit']),(1,0,'b',False))
+        self.assertTrue(r['exit']['delayed'])
+        raw['a'][0]=11
+        r=observe(list('abc'),raw,{})
+        self.assertTrue(r['first_hit'])
+        self.assertNotIn('start',r)
+        raw['a'][:2]=[10,10.2]
+        raw['c'][1]=raw['c'][3]=11
+        r=observe(list('abc'),raw,{})
+        self.assertEqual((r['first_hit'],r['seal'],r['exit']['date']),(3,3,'c'))
+        sample=[dict(r,day='0',rank=1,turnover=4,score=50)]
+        self.assertEqual(segment(sample,[],'','c')['three']['n'],0)
+        self.assertEqual(segment(sample,[],'','d')['three']['hit'],100)
+        raw['b'][7]=1
+        self.assertNotIn('first_hit',observe(list('abc'),raw,{}))
+
+    def test_prewindow_volume_and_no_lookahead(self):
+        from src.analysis.strategies.offensive_intraday.short import features
+        dates=[f'2026-01-{d:02d}' for d in range(1,42)]
+        bars={d:bar() for d in dates[37:40]}
+        bars[dates[39]]['close'][40:]=102.
+        bars[dates[39]]['volume'][40]=1000.
+        raw={d:[10,10.2,9.9,10,1e7,10,2,0,1,3] for d in dates}
+        h=SimpleNamespace(dates=dates,volumes=np.ones(41),closes=np.ones(41)*10,
+                          highs=np.ones(41)*10,lows=np.ones(41)*10)
+        h.volumes[32:37]=2
+        h.volumes[37:40]=100
+        _,v=next(features('600001',h,bars,raw))
+        self.assertEqual((v['warm5'],v['float_cap'],v['turnover']),(2.,50.,2.))
+        raw[dates[-1]][6]=.1
+        self.assertEqual(next(features('600001',h,bars,raw))[1],v)
+        raw[dates[39]][6]=.1
+        self.assertFalse(list(features('600001',h,bars,raw)))
+
     def test_archive(self):
         import pandas as pd
         frame=pd.DataFrame(dict(timestamp=pd.to_datetime(['2026-01-05 09:31','2026-01-05 09:32']),

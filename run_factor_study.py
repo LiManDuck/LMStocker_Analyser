@@ -38,6 +38,8 @@ def snapshot(path, keys, extended=False, compare_active=False):
     variants = {k: VARIANTS[k] for k in keys}
     if compare_active:
         active = active_versions(keys)
+        if any(v.style=='short' for v in active.values()):
+            raise ValueError('小票三日触板请单独运行 run_pulse_study.py，固定持有比较请显式指定日线策略')
         variants = {k: [v for v in group if v in (group[0], active[k])]
                     for k, group in variants.items()}
     stocks = {r["code"]: r["name"] for r in get_strategy_stocks(as_dataframe=False)}

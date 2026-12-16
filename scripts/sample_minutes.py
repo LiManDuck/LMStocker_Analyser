@@ -9,13 +9,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from src.data.minute_archive import archive, ingest
+from src.data.minute_archive import STOCK, FUND, archive, ingest
 import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT/'cache/minute_validation'
-STOCK = 'neigezhu/china-a-share-1min-ohlcv/resolve/ba589a11534825044fe5a6b84838f50ba8d8d188/data/stock_1m'
-FUND = 'neigezhu/china-etf-1min-ohlcv/resolve/4b7e48c1e8265cc7d25baee55879dd5bbb24f74d/data/etf_1m'
 
 
 def download(code, host='huggingface.co'):

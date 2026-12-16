@@ -164,6 +164,9 @@ def build(archives=False,only=None):
         directory.mkdir(exist_ok=True,parents=True)
         runs = sorted((directory/'results').glob('*/')) if archives else [directory/'results'/run]
         extra=CONFIG.get('sample_runs',{}).get(k)
+        recent=CONFIG.get('recent_runs',{}).get(k)
+        if recent and not archives:
+            runs.append(directory/'results'/recent)
         if extra and not archives:
             runs.append(directory/'results'/extra)
         for folder in runs:
@@ -179,7 +182,11 @@ def build(archives=False,only=None):
                     continue
                 if run.startswith('rank-p5-') and not v['tag'].startswith('P'):
                     continue
-                render(k,title,info,v,directory,calendars[run])
+                if info.get('pulse_short'):
+                    from scripts.short_results import render_short
+                    render_short(info,v,folder)
+                else:
+                    render(k,title,info,v,directory,calendars[run])
             print(k,run,flush=True)
 
 

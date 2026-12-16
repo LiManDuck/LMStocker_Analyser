@@ -69,7 +69,14 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
   function overview(site) {
     const root = make('section','overview');
     root.innerHTML = '<div class="page-head"><div><h1>策略对照</h1><div class="sub">沪深主板 · 日线截至 ' + esc(site.data_date) + ' · 2026 年复查段</div></div></div>';
-    const list = site.strategies.filter(s => s.research && !s.reference);
+    const list = site.strategies.filter(s => s.research && !s.reference && !s.research.short);
+    for(const s of site.strategies.filter(s=>s.research?.short)){
+      const a=s.research;
+      root.append(make('div','panel','<div class="chart-title">小票分时 · 信号后三日触板率</div>'+
+        table(['策略','版本','榜首触板','前三触板','前三封板','前三有效日','可卖期触板','退出胜率','净收益中位数'],
+          [tr([menuLink(s.name,s.display,'study'),esc(a.tag),pc(a.first.hit),pc(a.top.hit),pc(a.top.seal),
+               a.top.days,pc(a.top.after),pc(a.top.win),pc(a.top.median)])])));
+    }
     root.append(make('p','caption','先按原始得分取榜首和前三，停牌或开盘近涨停不补位。逐笔统计扣费后正收益占比，观察至参考开盘后第 5 个交易日收盘。'));
     root.append(make('div','panel',table(['策略','最新选股','研究版本','有效日','榜首胜率','前三胜率','前三中位数','前三下十分位','复查结论','复盘'],
       list.map(s => {
@@ -143,7 +150,9 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     const options=(data.themes || []).map(t=>[t.name,t.kind+' · '+t.name+' ('+t.count+')']);
     const theme=select('所属板块',[['','全部板块'],...options],'');
     const count=make('span','toolbar-note');
-    row.append(query,sort,theme,count);
+    const small=data.strategy==='offensive_intraday' && stocks.some(s=>s.values?.turnover!=null);
+    const turn=select('换手上限',[['100','全部换手'],['5','换手 ≤ 5%'],['8','换手 ≤ 8%']],'100');
+    row.append(query,sort,theme,...(small?[turn]:[]),count);
     main.append(row);
     const repeated=(data.themes||[]).filter(t=>t.count>1);
     for(const kind of ['行业','板块']) {
@@ -167,7 +176,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
       const term=query.value.trim().toLowerCase();
       const shown=stocks.filter(s=>{
         const fields=[s.industry,...(s.concepts||[])];
-        return (!theme.value || fields.includes(theme.value)) &&
+        return (!small||s.values.turnover<=Number(turn.value)) && (!theme.value || fields.includes(theme.value)) &&
           [s.code,s.name,...fields].join(' ').toLowerCase().includes(term);
       });
       if (sort.value!=='rank') shown.sort((a,b)=>String(a[sort.value]||'').localeCompare(String(b[sort.value]||''),'zh'));
@@ -222,7 +231,10 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
       body.replaceChildren(chart);
       if (row.values) {
         const v=row.values;
-        const fields={resist:'抗跌',attack:'横盘进攻',follow:'上涨跟随',resist_n:'下跌样本',attack_n:'横盘样本',follow_n:'上涨样本',
+        const fields={last_force:'末日强度',prev_force:'昨日强度',float_cap:'流通市值（亿）',turnover:'换手 %',
+          relative:'相对换手',warm5:'前置 5 日量倍数',warm15:'前置 15 日量倍数',last_cnt:'末日次数',prev_cnt:'昨日次数',
+          attack_gain:'拉升 %',attack_slope:'斜率 %/分',index_drop:'指数跌幅 %',attack_excess:'超额 %',
+          resist:'抗跌',attack:'横盘进攻',follow:'上涨跟随',resist_n:'下跌样本',attack_n:'横盘样本',follow_n:'上涨样本',
           shape_score:'原始强度',r5:'近 5 日涨幅 %',r20:'近 20 日涨幅 %',r60:'近 60 日涨幅 %',sigma20:'20 日波动 %',
           vol20:'20 日量比',rps120:'RPS120',rps250:'RPS250',max_drawdown_20d:'20 日回撤 %',ma20_gap:'均线乖离 %',
           vol_ratio:'量比',bottom_pos:'首板位置',sustain_ratio:'维持倍数',open_up_pct:'高开 %',cnt:'脉冲数',
@@ -357,6 +369,8 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
   }
 
   const paramLabel={
+    pattern:'形态',cap:'流通市值上限（亿）',warm_days:'前置放量天数',min_warm:'启用放量时的倍数下限',
+    turn_max:'换手上限 %',relative_max:'相对换手上限',retain:'末次脉冲保留',turnover_score:'低换手加分',
     window_days:'观察日数',window:'窗口',lookback:'回看天数',min_pulses:'窗口最少脉冲',min_last_pulses:'末日最少脉冲',
     min_active_days:'最少进攻天数',last_weight:'末日权重',close_retention:'收盘保留比例',strict_clock:'缺分钟重置',
     pulse_min_pct:'脉冲涨幅下限 %',pulse_lookback:'脉冲回看分钟',pulse_vol_mult:'脉冲量倍数',period:'分钟周期',
@@ -438,23 +452,110 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
   }
 
 
+  async function shortStudy(root,meta,data,prefix,controls,version,period) {
+    const summary=make('div'),ledger=make('section','ledger panel');
+    root.append(controls,summary,ledger);
+    let request=0;
+    const ci=g=>g.ci?g.ci.map(x=>fmt(x)+'%').join(' – '):'—';
+    const line=(name,g)=>tr([esc(name),g.days,g.n,g.hits,pc(g.hit),ci(g),pc(g.seal),pc(g.failed),g.timing.join(' / '),
+      g.blocked,g.bought,pc(g.after),g.closed,pc(g.win),pc(g.median),pc(g.stop),g.days<30?'样本不足':'']);
+    const cols=['分组','日数','笔数','触板笔数','触板率','Wilson 95%','封板率','触板未封','首触 D+1 / 2 / 3','开盘涨停','已买入','可卖期触板','已退出','净胜率','净中位数','止损占比','提示'];
+    async function draw(){
+      const token=++request;
+      const tag=version.value,p=period.value,v=data.versions.find(x=>x.tag===tag);
+      const s=v.periods[p],g=s.three,[from,to]=data.periods[p];
+      const groups=s.grades.map((b,i)=>{
+        const range=(i?fmt(v.cuts[i-1])+' < ':'')+'分'+(i<4?' ≤ '+fmt(v.cuts[i]):'');
+        return line('档 '+(i+1)+' · '+range,b)+line('档 '+(i+1)+' · 原前三',s.front_grades[i]);
+      });
+      const compare=data.versions.map(o=>{
+        const a=o.periods[p],b=a.three;
+        return tr(['<button class="btn" data-tag="'+esc(o.tag)+'">'+esc(o.tag)+'</button>',
+          '<div class="rule-brief">'+esc(o.note)+'</div>',a.signals,b.days,b.n,pc(a.first.hit),pc(b.hit),pc(b.seal),
+          pc(b.after),pc(b.win),pc(b.median),pc(b.stop)],o===v?'selected':'');
+      });
+      summary.innerHTML='<p class="note">三日触板研究 · '+data.stocks+' 只主板历史抽样内排名 · '+esc(data.start)+' 至 '+esc(data.end)+
+        '。信号后第 1–3 个交易日中，最高价触及涨停即命中。只计完整三日，收盘封住另列。样本池与当日选股覆盖不同。</p>'+
+        '<div class="cards">'+metric('榜首触板率',pc(s.first.hit))+metric('前三触板率',pc(g.hit))+
+        metric('前三封板率',pc(g.seal))+metric('前三触板 / 有效',g.hits+' / '+g.n)+
+        metric('前三可卖期触板率',pc(g.after))+metric('前三退出净中位数',pc(g.median))+'</div>'+
+        '<div class="panel"><div class="chart-title">三日触板 · '+esc(tag)+' · '+esc(v.note)+'</div>'+
+        table(cols,[line('榜首',s.first),line('前三',g),line('全部',s.all)])+
+        '<p class="caption">开盘涨停计入形态，模拟交易不补位。可卖期触板指已买入股票在第 2 或第 3 日触板。次日开盘买入，首触涨停或相对买价跌超 5% 退出，买入当天触发顺延。未触发在第 3 日收盘结束，往返扣 0.10%。触板未封为三日内未有一次收盘封板。</p></div>'+
+        '<div class="panel"><div class="chart-title">参数版本对比 · 先看触板，再看能否兑现</div>'+
+        table(['版本','条件差异','信号','前三日数','前三笔数','榜首触板','前三触板','前三封板','可卖期触板','退出胜率','净中位数','止损占比'],compare)+'</div>'+
+        versionPanel(meta,data,v,o=>esc(o.note))+
+        '<div class="panel"><div class="chart-title">按信号日换手率分组 · 全部候选</div>'+
+        table(cols,s.turnover.map((t,i)=>line(['≤3%','3%–5%','5%–8%','>8%'][i],t)))+
+        '<p class="caption">各区间含上限。换手率为成交股数除以流通股数，单凭换手无法区分吸筹与出货。</p></div>'+
+        '<div class="panel"><div class="chart-title">强度分档 · 固定训练分位</div>'+table(cols,groups)+
+        '<p class="caption">各档不重新排名。区间为逐笔 Wilson 95%，未校正同日相关。少于 30 个有效日仅供观察。2026 年为已查看的复查段。</p></div>'+
+        '<h2>逐笔信号与三日结果</h2>';
+      summary.onclick=e=>{const b=e.target.closest('[data-tag]');if(b){version.value=b.dataset.tag;draw();}};
+      ledger.textContent='加载分时信号…';
+      try {
+        const chunks=await Promise.all(v.years.filter(y=>y+'-12-31'>=from && y+'-01-01'<to).map(y=>unpack(prefix+tag+'-'+y+'.bin')));
+        if(token!==request)return;
+        const rows=chunks.flat().filter(r=>r.day>=from&&r.day<to).map(r=>r.end>=to?
+          {...r,first_hit:null,seal:null,exit:null,start:null,price:null,status:'跨段'}:r);
+        const box=search('股票、日期或代码'), scope=select('筛选范围',[['all','所有信号'],['top','原前三'],['first','原榜首'],['hit','三日触板'],['miss','未触板']],'all');
+        const band=select('评分档位',[['all','全部档位'],...[5,4,3,2,1].map(i=>[String(i),'档 '+i])],'all');
+        const bar=make('div','toolbar'),body=make('div'),pager=make('div','toolbar pager');
+        bar.append(box,scope,band);
+        ledger.replaceChildren(bar,body,pager);
+        let page=0;
+        const grade=r=>1+v.cuts.filter(x=>r.score>x).length;
+        const day=x=>x?'D+'+x:(x===0?'未命中':'—');
+        function show(){
+          const hits=rows.filter(r=>(r.day+r.name+r.code).includes(box.value.trim())&&
+            (band.value==='all'||grade(r)===Number(band.value))&&
+            ({all:true,first:r.rank===1,top:r.rank<=3,hit:r.first_hit>0,miss:r.first_hit===0})[scope.value]);
+          const visible=hits.slice(page*30,page*30+30);
+          body.innerHTML=table(['日期','名称 / 代码','排名','强度 / 档','三日脉冲数','昨日 → 今日强度','换手','流通亿','首次触板','首次封板','次日开盘','退出 / 价格','净收益','走势'],
+            visible.map((r,i)=>{
+              const a=r.values;
+              return tr([esc(r.day),esc(r.name)+' '+esc(r.code),r.rank,fmt(r.score)+' / '+grade(r),
+                [a.prior_cnt,a.prev_cnt,a.last_cnt].join(' / '),fmt(a.prev_force)+' → '+fmt(a.last_force),fmt(r.turnover)+'%',fmt(r.cap),
+                day(r.first_hit),day(r.seal),fmt(r.price),r.exit?esc(r.exit.date+' '+r.exit.reason+(r.exit.delayed?' 延后':''))+' / '+fmt(r.exit.price):esc(r.status),
+                pc(r.exit?.net),'<button class="btn" data-row="'+i+'">K 线</button>']);
+            }));
+          body.onclick=e=>{const btn=e.target.closest('[data-row]');if(btn)inspect(visible[btn.dataset.row],data.price_run||data.run);};
+          const prev=make('button','btn','上一页'),next=make('button','btn','下一页');
+          prev.disabled=!page; next.disabled=(page+1)*30>=hits.length;
+          prev.onclick=()=>{page--;show();};next.onclick=()=>{page++;show();};
+          pager.replaceChildren(make('span','caption',hits.length+' 条 · 第 '+(page+1)+' 页'),prev,next);
+        }
+        bar.oninput=()=>{page=0;show();};show();
+      } catch(e) {if(token===request)ledger.textContent=e.message;}
+    }
+    controls.oninput=draw;
+    await draw();
+  }
+
   async function study(meta,run=meta.study) {
     const root=routeHeader(meta,'study');
     const prefix='data/studies/'+run+'/'+meta.name+'/';
     const data=await fetchJson(prefix+'summary.json');
     const controls=make('div','toolbar');
-    const current=meta.research?.tag;
+    const current=run===meta.study?meta.research?.tag:null;
     const title=v=>v.tag+(v.tag===current?' · 主版本':v.tag===data.selected?' · 研究选择':'');
     const version=select('参数版本',data.versions.map(v=>[v.tag,title(v)]),data.versions.some(v=>v.tag===current)?current:data.selected);
     const period=select('样本期',Object.entries(years).filter(([k])=>k!=='early'||data.extended),'test');
     const horizon=select('观察期',[1,3,5,10,20].map(n=>[n,n+' 日']),'5');
     if(meta.sample_study) {
-      const sample=select('数据样本',[[meta.study,'近期主板 · 真实指数'],[meta.sample_study,'历史抽样 · ETF 代理']],run);
+      const choices=meta.recent_study?
+        [[meta.study,'小票三日触板 · 历史抽样'],[meta.recent_study,'旧版对照 · 近期主板'],[meta.sample_study,'旧版对照 · 历史抽样']]:
+        [[meta.study,'近期主板 · 真实指数'],[meta.sample_study,'历史抽样 · ETF 代理']];
+      const sample=select('数据样本',choices,run);
       sample.oninput=e=>{
         e.stopPropagation();
         study(meta,sample.value).catch(err=>{ $('main').textContent=err.message; });
       };
       controls.append(sample);
+    }
+    if (data.pulse_short) {
+      controls.append(version,period);
+      return shortStudy(root,meta,data,prefix,controls,version,period);
     }
     controls.append(version,period,horizon);
     const summary=make('div'), ledger=make('div','ledger panel');
@@ -487,7 +588,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         table(['版本','条件差异','信号','有效','前三信号日','前三胜率','前三中位数','前三下十分位','前三上冲','前三下探','前三日均超额'],compare)+
         '<p class="caption"><b>'+esc(v.tag)+'</b>　'+note(v)+'</p></div>'+
         (current && data.selected!==current ? '<p class="note">研究候选 '+esc(data.selected)+' 尚未替换 '+esc(current)+'。同日对照、高低档覆盖与跨期稳定性仍需核验。</p>':'')+
-        versionPanel(meta,data,v,note)+reliabilityPanel(v,sample)+exitPanel(sample)+
+        versionPanel(meta.recent_study?{...meta,conditions:'早期研究按收盘低于 50 元与窗口趋势过滤，不限流通盘。v3 原版与 v5 频率和末日加权仅供历史对照。'}:meta,data,v,note)+reliabilityPanel(v,sample)+exitPanel(sample)+
         '<details class="versions"><summary>'+(meta.reference?'':('主版本 '+esc(current)+' · '))+'研究选择 '+esc(data.selected)+' · '+esc(data.reason)+'</summary>'+
         '<p>按信号日取前三只，开盘近涨停、停牌、缺口及跨样本期的结果不补位。期末均值按信号计算，前三日均超额按日等权。上冲和下探相对开盘，包含开盘当天，不能视作卖出收益。</p>'+
         (data.versions.some(t=>t.tag==='P1') && !meta.reference ? '<p>P1 按形态、波动率和涨幅重排。P2 加波动与加速上限，P3 增加指数确认。P4 混合主版本评分，P5 加下行波动与收盘位置。以榜首、前三胜率和中位数优先，验证和训练均须通过。</p>':'')+

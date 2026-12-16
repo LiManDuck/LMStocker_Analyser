@@ -158,8 +158,7 @@ def report(path: Path, output: Path):
     if "minute_source" in meta:
         def minute_reader(code,d):
             if "510300" in meta["minute_source"]:
-                from scripts.sample_minutes import STOCK
-                from src.data.minute_archive import archive, historical_minutes
+                from src.data.minute_archive import archive, historical_minutes, STOCK
                 with archive() as source:
                     return historical_minutes(source,STOCK,code,d,d).get(d)
             from src.data.observations import database,minute_series

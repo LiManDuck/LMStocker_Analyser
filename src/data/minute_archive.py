@@ -73,3 +73,25 @@ def historical_minutes(db, source, symbol, first='', last='9999'):
         result[day]['times'] = [str(t).zfill(4) for t in data[:,0].astype(int).tolist()]
     return result
 
+
+STOCK = 'neigezhu/china-a-share-1min-ohlcv/resolve/ba589a11534825044fe5a6b84838f50ba8d8d188/data/stock_1m'
+FUND = 'neigezhu/china-etf-1min-ohlcv/resolve/4b7e48c1e8265cc7d25baee55879dd5bbb24f74d/data/etf_1m'
+
+
+DAILY_SOURCE = "9e5d9d7386f695f5b255b4d44adb435aec410c5df4276f8db44be111deed0d35"
+
+def load_minutes(symbol, first='', last='9999', source=None):
+    """按代码和交易日取历史原价分钟数据，无需联网或安装 pyarrow。"""
+    with archive() as db:
+        return historical_minutes(db,source or (FUND if symbol=='510300' else STOCK),
+                                  symbol,first,last)
+
+
+def raw_daily(db, code):
+    """索引为交易日，值为开高低收、成交股数、昨收参考、换手百分比、ST、交易状态、复权标志。"""
+    row=db.execute('SELECT body FROM daily_float WHERE symbol=? AND source=?',(code,DAILY_SOURCE)).fetchone()
+    if not row:
+        return {}
+    data=np.frombuffer(zlib.decompress(row[0]),dtype='<f8').reshape(-1,11)
+    days=[str(int(x)) for x in data[:,0]]
+    return {f'{d[:4]}-{d[4:6]}-{d[6:]}':r for d,r in zip(days,data[:,1:])}

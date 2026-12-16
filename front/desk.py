@@ -74,6 +74,10 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
                 for s in events(key, version, code, h, aligned, lookup, minutes, av.get(code), legs):
                     if s.signal_date not in dates:
                         continue
+                    if version.style=='short':
+                        ix = calendar.index(s.signal_date)
+                        if s.values['window_dates'].split(',') != calendar[max(0,ix-2):ix+1]:
+                            continue
                     v = jsonable(s.values)
                     stock = dict(code=code, name=ctx.code2name.get(code, ""), score=s.score,
                                  price=round(float(h.closes[s.signal_index]), 3),
@@ -104,6 +108,8 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
                             if key == REBOUND:
                                 stock["intraday"].append(intraday_payload(market[d], d+" 沪深300"))
                 note = version.note
+                if version.style=='short':
+                    note += '。仅估算流通市值不超过 80 亿，股本取信号日或此前 90 天内的可用记录。只跟踪未来三日触板，最早下一交易日买入'
                 if key.startswith("tiger"):
                     note = note.replace("当日量比", "B/A 量比")
                 if key == WEAK:

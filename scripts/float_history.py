@@ -5,10 +5,13 @@ import zlib
 import numpy as np
 
 from scripts.prepare_history import CACHE, SHA, tables
+from src.data.minute_archive import DAILY_SOURCE
 from src.data.minute_archive import archive
 
 
 def main():
+    if SHA != DAILY_SOURCE:
+        raise ValueError('请同步历史日线源指纹')
     path = CACHE/'sources/raw.tar'
     with path.open('rb') as f:
         if hashlib.file_digest(f,'sha256').hexdigest()!=SHA:
