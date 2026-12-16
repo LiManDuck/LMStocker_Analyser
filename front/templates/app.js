@@ -228,21 +228,6 @@
       series: series
     };
   }
-  function intradayOption(intra) {
-    var cats = intra.times.map(function (t) { return t.slice(0, 2) + ':' + t.slice(2); });
-    return {
-      animation: false,
-      tooltip: { trigger: 'axis' },
-      grid: { left: 46, right: 14, top: 16, bottom: 22 },
-      xAxis: { type: 'category', data: cats },
-      yAxis: { scale: true },
-      series: [
-        { type: 'line', data: intra.close, symbol: 'none', lineStyle: { color: '#2563eb', width: 1.2 }, areaStyle: { opacity: 0.08 } },
-        { type: 'line', data: intra.high, symbol: 'none', lineStyle: { color: '#e11d48', width: 0.8, opacity: 0.5 } },
-        { type: 'line', data: intra.low, symbol: 'none', lineStyle: { color: '#059669', width: 0.8, opacity: 0.5 } }
-      ]
-    };
-  }
   function ensureChart(div, opt) {
     if (!window.echarts || !opt) return null;
     var ch = window.echarts.getInstanceByDom(div);
@@ -287,7 +272,7 @@
       ['changes', '命中变化'],
       ...(meta.study ? [['study', '回测与版本']] : [['backtest', '历史回测']])
     ];
-    if(meta.research_only) tabs=tabs.filter(t=>t[0]==='study');
+    if(meta.research_only) tabs=tabs.filter(t=>t[0]!=='selection');
     tabs.forEach(function (t) {
       var b = document.createElement('button');
       b.className = 'tab' + (tab === t[0] ? ' active' : '');
@@ -307,64 +292,18 @@
   function expandChart(stock, payload, mode) {
     var box = document.createElement('div');
     box.className = 'expand-box';
-    if (!stock.kline) {
+    const key=activeName();
+    const row={...stock,day:stock.day||stock.signal_date||stock.signal_date_||stock.signal_date_b||payload.scan_date,
+      version:stock.version||payload.version,source:stock.source||payload.source};
+    if (!stock.kline || (payload.source==='auction_live' && site.data_date>=row.day)) {
       box.textContent='正在加载日线…';
-      desk.candles({...stock,day:stock.signal_date||stock.signal_date_||payload.scan_date})
-        .then(chart=>box.replaceChildren(chart)).catch(err=>{box.textContent=err.message;});
+      desk.candles(row).then(chart=>box.replaceChildren(chart)).catch(err=>{
+        if(stock.kline) strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,unpack:desk.unpack});
+        else box.textContent=err.message;
+      });
       return box;
     }
-    var marks, lines;
-    if (mode === 'backtest') {
-      marks = [];
-      var r = stock;
-      function add(d, l) { if (d) marks.push({ date: String(d).slice(0, 10), label: l }); }
-      if (r.a_date) add(r.a_date, 'A板');
-      if (r.signal_date_b) add(r.signal_date_b, 'B板');
-      if (!r.signal_date_b && (r.signal_date || r.signal_date_)) add(r.signal_date || r.signal_date_, '信号');
-      if (r.buy_date) add(r.buy_date, '买');
-      if (r.exit_date || r.sell_date) add(r.exit_date || r.sell_date, '卖');
-      if (r.f1_sell_date) add(r.f1_sell_date, '1日');
-      lines = [];
-      if (r.y_close) lines.push({ label: '昨收', value: Number(r.y_close) });
-    } else {
-      marks = stock.marks || [];
-      lines = stock.lines || [];
-    }
-    var title = stock.code + ' ' + (stock.name || '');
-    if (mode === 'backtest') {
-      var bits = [];
-      if (stock.buy_date) bits.push('买入 ' + stock.buy_date + '@' + num(stock.buy_price));
-      var sd = stock.exit_date || stock.sell_date;
-      if (sd) bits.push('卖出 ' + sd + '@' + num(stock.exit_price || stock.sell_price));
-      if (stock.ret_pct !== undefined && stock.ret_pct !== '') bits.push('收益 ' + pct(stock.ret_pct));
-      if (bits.length) title += ' · ' + bits.join(' ');
-    } else if (stock.detail) {
-      title += ' · ' + stock.detail;
-    }
-    var th = document.createElement('div');
-    th.className = 'expand-title';
-    th.textContent = title;
-    box.appendChild(th);
-    var cd = document.createElement('div');
-    cd.className = 'chart';
-    cd.style.height = '300px';
-    box.appendChild(cd);
-    setTimeout(function () {
-      ensureChart(cd, klineOption(stock.kline, { marks: marks, lines: lines, benchmark: payload.benchmark }));
-    }, 0);
-    if (stock.intraday && stock.intraday.length) {
-      stock.intraday.slice(0, 5).forEach(function (it) {
-        var lbl = document.createElement('div');
-        lbl.className = 'expand-sub';
-        lbl.textContent = it.date + ' 分时';
-        box.appendChild(lbl);
-        var id = document.createElement('div');
-        id.className = 'chart';
-        id.style.height = '180px';
-        box.appendChild(id);
-        setTimeout(function () { ensureChart(id, intradayOption(it)); }, 0);
-      });
-    }
+    strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,unpack:desk.unpack});
     return box;
   }
 
@@ -499,65 +438,6 @@
     main.appendChild(host);
   }
 
-  function renderHistoryPage(meta) {
-    var main = $('main');
-    main.innerHTML = '';
-    main.appendChild(renderPageHead(meta));
-    main.appendChild(renderTabs(meta, 'history'));
-    var dates = meta.history_dates || [];
-    if (!dates.length) {
-      var e = document.createElement('div');
-      e.className = 'panel';
-      e.innerHTML = '<div class="empty">暂无历史选股（每天运行一次会自动累积）</div>';
-      main.appendChild(e);
-      return;
-    }
-    var bar = document.createElement('div');
-    bar.className = 'date-bar';
-    bar.innerHTML = '<label>选股日期（近 ' + dates.length + ' 天）：</label>';
-    var sel = document.createElement('select');
-    dates.forEach(function (d) {
-      var o = document.createElement('option');
-      o.value = d; o.textContent = d;
-      sel.appendChild(o);
-    });
-    bar.appendChild(sel);
-    main.appendChild(bar);
-    var host = document.createElement('div');
-    main.appendChild(host);
-    function load(d) {
-      host.innerHTML = '<div class="loading">加载中…</div>';
-      fetchJson('data/' + meta.name + '/history/' + d + '.json').then(function (hd) {
-        if (sel.value!==d) return;
-        for(const stock of hd.stocks||[]) {
-          if (!stock.signal_date) stock.signal_date=d;
-        }
-        host.innerHTML = '';
-        if (hd.note) {
-          var nn = document.createElement('div'); nn.className = 'note'; nn.textContent = hd.note;
-          host.appendChild(nn);
-        }
-        const source=document.createElement('p');
-        source.className='caption';
-        source.textContent=(hd.version||'旧版')+' · '+(hd.source==='replay'||hd.recomputed?'历史回放':hd.source==='auction_live'?'竞价快照':'选股记录')+' · 已保存 '+(hd.stocks||[]).length+' / '+hd.count+' 只';
-        host.appendChild(source);
-        host.appendChild(expandAllBar(null));
-        var p = stockTable((hd.stocks || []), meta, hd, 'selection');
-        host.appendChild(p);
-        var t = host.querySelector('.toolbar');
-        if (t) {
-          t.querySelectorAll('button')[0].onclick = function () { p._toggleAll(true); };
-          t.querySelectorAll('button')[1].onclick = function () { p._toggleAll(false); };
-        }
-      }).catch(function (err) {
-        host.innerHTML = '<div class="panel"><div class="empty">加载失败：' + esc(err.message) + '</div></div>';
-      });
-    }
-    sel.onchange = function () { load(sel.value); };
-    load(sel.value);
-  }
-
-  /* ---------- 选股变化（图表） ---------- */
   function renderChanges(meta, data) {
     var main = $('main');
     main.innerHTML = '';
@@ -872,7 +752,7 @@
     }
     meta.data_date = meta.reference ? (meta.selection_date || '') : meta.data_date || (site && site.data_date);
     var rtab = parseRoute().tab;
-    if (meta.research_only) rtab='study';
+    if (meta.research_only && rtab==='selection') rtab='study';
     if (rtab==='tracking' || ((rtab==='study'||rtab==='backtest') && meta.study)) {
       (rtab==='tracking'?desk.tracking(meta):desk.study(meta)).catch(e=>{
         if(token===routeId) main.append(document.createTextNode(e.message));
@@ -882,7 +762,7 @@
     var tab = (rtab === 'backtest' || rtab === 'changes' || rtab === 'history') ? rtab : 'selection';
     main.innerHTML = '<div class="loading">加载中…</div>';
     if (tab === 'history') {
-      renderHistoryPage(meta);
+      desk.history(meta).catch(e=>{if(token===routeId)main.append(document.createTextNode(e.message));});
       return;
     }
     loadStrategyData(name, tab).then(function (data) {

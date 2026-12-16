@@ -92,6 +92,8 @@ def ensure_templates(out_dir):
     shutil.copytree(os.path.join(tpl, 'vendor'), os.path.join(assets, 'vendor'), dirs_exist_ok=True)
     ver = datetime.now().strftime('%Y%m%d%H%M%S')
     pairs = [('index.html', os.path.join(out_dir, 'index.html')),
+             ('patterns.js', os.path.join(assets, 'patterns.js')),
+             ('review.js', os.path.join(assets, 'review.js')),
              ('desk.js', os.path.join(assets, 'desk.js')),
              ('app.js', os.path.join(assets, 'app.js')),
              ('style.css', os.path.join(assets, 'style.css'))]

@@ -1,0 +1,280 @@
+/* 每个图按信号日期定位。只读信号时已有的字段，后续路径单独着色。 */
+function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,unpack}) {
+  const k=row.kline, v=row.values||row, code=row.code, version=row.version||'';
+  const date=row.day||k.dates.at(-1), i=k.dates.indexOf(date);
+  const red='#c63d50',green='#10836b',blue='#2262a8',gold='#b77515',purple='#7553a8',ink='#173452';
+  const el=(tag,style,html='')=>{
+    const node=document.createElement(tag);
+    node.className=style;
+    node.innerHTML=html;
+    return node;
+  };
+  if(i<0){box.textContent='日线未覆盖该信号日';return;}
+  box.replaceChildren();
+  box.className='expand-box strategy-chart';
+  box.dataset.strategy=key;
+  // 观察长度、均线、信号名。区间形态的起点按事件日期再扩展。
+  const presets={
+    tiger_capture:[18,[],'B 板确认'], tiger_strategy:[15,[20],'B 板放量'],
+    railroad_strategy:[42,[10,20,250],'强势回踩'], bottom_volume_board:[23,[10],'量能维持'],
+    weak_to_strong:[12,[],'高开确认'], offensive_intraday:[8,[],'进攻信号'],
+    index_rebound:[8,[],'企稳后启动'], conditional_strength:[30,[],'相对强势'],
+    market_regime_strategy:[30,[],'强度越线'],
+    ref_turtle_trade:[24,[],'突破前高'], ref_ma_volume:[24,[5,20],'均线放量'],
+    ref_high_tight_flag:[30,[10],'高位收紧'], ref_limit_up_shakeout:[9,[],'开板换手'],
+    ref_uptrend_limit_down:[26,[20,60],'趋势跌停'], ref_rps_breakout:[35,[20],'强势近高'],
+    ref_morning_star:[7,[5],'晨星确认'], ref_multi_party_cannon:[9,[20],'第三根阳线'],
+    ref_new_stock_drawdown:[40,[],'新股回撤'], ref_2560:[26,[10,25],'均线突破'],
+    ref_multi_golden_cross:[25,[5,20],'多重金叉'], ref_resistance_breakout:[32,[],'突破平台'],
+    ref_golden_triangle:[25,[5,10,20],'三角确认'], ref_limit_up_pullback:[12,[5],'回踩转强'],
+    ref_main_uptrend_dip_buy:[25,[5],'回撤突破'], ref_oversold_rebound:[30,[10],'超跌反弹'],
+    ref_low_stabilize:[22,[10],'低位企稳'], ref_immortal_guidance:[15,[],'上影确认'],
+    ref_leader:[10,[],'龙头信号'], astra_rotation:[22,[5],'行业轮动'],
+    astra_daily:[12,[5],'日线回撤'], astra_theme:[10,[],'题材扩散'],
+    astra_index:[22,[20],'宽度信号'], astra_repair:[12,[5],'分歧修复']
+  };
+  const [before,averages,signal]=presets[key]||[20,[5,20],'信号'];
+  const pulse=key==='offensive_intraday', rebound=key==='index_rebound', minute=pulse||rebound;
+  const relative=['conditional_strength','market_regime_strategy','astra_index','astra_rotation','astra_repair'].includes(key);
+  const days=v.window_dates?.split(',')||[];
+  const entries=[],levels=[],info=[];
+  let begin=Math.max(0,i-before), area=null;
+  function mark(at,name,color=blue,position='above',value=null) {
+    if(at<0||at>=k.dates.length)return;
+    entries.push({at,name,color,position,value});
+  }
+  function range(at,label) {
+    if(at>=0&&at<i) {
+      area=[at,i,label];
+      begin=Math.max(0,at-5);
+      mark(at,label,gold);
+    }
+  }
+  function level(value,name) {
+    if(Number.isFinite(value)&&value>0) levels.push({value,name});
+  }
+  function fact(name,value,unit='',digits=2) {
+    if(value==null||value===''||typeof value==='boolean')return;
+    info.push([name,(typeof value==='number'?num(value,digits):String(value))+unit]);
+  }
+  const priceAt=(date,field)=>k[field][k.dates.indexOf(date)];
+  if(key.startsWith('tiger')) {
+    range(k.dates.indexOf(v.a_date||row.a_date),'A 板');
+    level(priceAt(v.a_date,'open'),'A 板开盘');
+    fact('两板间隔',v.interval??(area?i-area[0]:null),' 日',0);
+    fact('B / A 成交量',v.vol_ratio,' 倍');
+    fact('盘中破位',v.break_pct,'%');
+  } else if(key==='bottom_volume_board') {
+    range(k.dates.indexOf(v.board_date),'放量首板');
+    level(priceAt(v.board_date,'open'),'首板开盘');
+    fact('首板放量',v.vol_ratio,' 倍');fact('维持量比',v.sustain_ratio,' 倍');
+    fact('整理',v.days_after,' 日',0);fact('低点抬升',v.lift,'%');
+  } else if(key==='weak_to_strong') {
+    level(k.close[i-1],'昨收');
+    mark(i-1,'昨日收盘',gold,'below',k.close[i-1]);
+    for(let j=Math.max(1,i-10);j<i-1;j++) {
+      if(k.close[j]>=k.close[j-1]*1.095)mark(j,'近板',purple);
+    }
+    fact('昨收',v.y_close??k.close[i-1]);fact(row.source==='auction_live'?'竞价':'开盘',k.open[i]);
+    fact('高开',v.open_up_pct,'%');fact(v.auction_volume!=null?'竞价量比':'昨日量比',v.vol_ratio,' 倍');
+    if(row.source==='auction_live')fact('竞价量',v.auction_volume,' 手',0);
+  } else if(key==='railroad_strategy') {
+    area=[Math.max(0,i-19),i,'20 日回撤窗口'];
+    fact('RPS120',v.rps120);fact('RPS250',v.rps250);
+    fact('MA20 乖离',v.ma20_gap,'%');fact('20 日最大回撤',v.max_drawdown_20d,'%');
+  } else if(key==='conditional_strength') {
+    fact('统计窗口',v.window,' 日',0);
+    for(const [f,t] of [['resist','抗跌'],['attack','横盘进攻'],['follow','上涨跟随']])
+      fact(t,v[f],v[f+'_n']!=null?' / '+v[f+'_n']+' 日':'');
+  } else if(key==='market_regime_strategy') {
+    fact('下跌 / 震荡 / 上涨',[v.n_down,v.n_sideways,v.n_up].join(' / '),' 个窗口');
+    fact('平均超额',v.avg_excess_pct,'%');fact('强度',v.score_pct);
+  } else if(pulse) {
+    range(k.dates.indexOf(days[0]),'观察开始');
+    fact('昨日 → 今日强度',[v.prev_force,v.last_force].map(x=>num(x,1)||'—').join(' → '));
+    fact('进攻',v.cnt,' 次',0);fact('流通市值',v.float_cap,' 亿');fact('换手',v.turnover,'%');
+  } else if(rebound) {
+    fact('指数下跌',v.index_drop,'%');fact('同期个股',v.stock_hold,'%');
+    fact('随后拉升',v.attack_gain,'%');fact('斜率',v.attack_slope,'% / 分',3);
+  } else if(key.startsWith('astra_')) {
+    const factors={astra_rotation:['行业相对强度','五日涨幅','二十日涨幅'],astra_daily:['三日涨幅','量比','日内涨幅'],
+      astra_index:['主板宽度','RSRS','波动率'],astra_theme:['同业近板家数','近板占比','五日涨幅'],
+      astra_repair:['行业相对强度','日内涨幅','主板宽度']};
+    for(const f of factors[key])fact(f,v[f],['RSRS','量比','同业近板家数','近板占比'].includes(f)?'':'%');
+    if(key==='astra_daily')range(i-3,'三日前');
+  } else {
+    if(v.lu_date)range(k.dates.indexOf(v.lu_date),'前次涨停');
+    if(['ref_morning_star','ref_multi_party_cannon'].includes(key))range(i-2,'首日');
+    if(key==='ref_high_tight_flag')area=[Math.max(0,i-9),i,'近 10 日整理'];
+    if(key==='ref_immortal_guidance'&&v.days>0)range(i-v.days,'上影线');
+    for(const [f,t] of Object.entries({high_20:'前 20 日高',roll_high:'区间高点',platform_high:'压力',platform_low:'支撑',
+      r_price:'突破位',half_price:'半分位',y_close:'昨收',high_max:'上市高点'}))level(v[f],t);
+    for(const [f,t] of Object.entries({vol_ratio:'量比',rps120:'RPS120',rise_pct:'涨幅',third_rise:'第三日涨幅',
+      drawdown_pct:'回撤 %',pullback_days:'回踩日数',pullback_pct:'回调 %',decline_pct:'下跌 %',range_pct:'平台振幅 %',
+      K:'K',D:'D',upper_shadow:'上影线',vol_growth_pct:'增量 %',amount_yi:'成交额（亿）',momentum:'动量',amp10:'10 日振幅'}))fact(t,v[f]);
+    if(Array.isArray(v.features))fact('特征',v.features.join(' · '));
+  }
+  mark(i,signal,blue,'above',key==='weak_to_strong'?k.open[i]:null);
+  const entry=k.dates.indexOf(row.start||row.buy_date);
+  if(entry>i)mark(entry,'次日开盘',green,'below',k.open[entry]);
+  const endDay=row.short?row.exit?.date:row[row.horizon]?.[0]||row.exit_date||row.sell_date;
+  const exit=k.dates.indexOf(endDay);
+  if(exit>i)mark(exit,row.short?row.exit.reason:'观察截止',purple,'above',row.short?row.exit.price:k.close[exit]);
+  if(row.short&&row.first_hit>0)fact('首次触板','D+'+row.first_hit);
+  if(row.short&&row.exit)fact('退出净收益',row.exit.net,'%');
+  if(row.horizon)fact(row.horizon+' 日净收益',row[row.horizon]?.[1],'%');
+  const head=el('div','pattern-head','<strong>'+esc(row.name)+' <small>'+esc(code)+'</small></strong><span>'+
+    esc(date)+' · '+esc(version)+' · '+signal+'</span>');
+  box.append(head,el('div','pattern-facts',info.map(([f,t])=>'<span>'+esc(f)+' <b>'+esc(t)+'</b></span>').join('')));
+  if(minute) {
+    const holder=el('div','minute-focus','加载信号分钟线…');
+    box.append(holder);
+    loadMinutes(holder).catch(()=>{holder.textContent='该次信号缺分钟切片，仅展示已有日线。';});
+  }
+  const bar=el('div','toolbar pattern-bar'), alerts=el('div','event-strip'), legend=el('div','line-legend');
+  const graph=el('div','chart pattern-price'), caption=el('div','caption pattern-note');
+  const nearEnd=Math.min(k.dates.length,Math.max(i+(row.short||pulse?3:Number(row.horizon)||5),exit)+1);
+  box.append(bar,alerts,legend,graph,caption);
+  const windows=[['信号窗口',begin,nearEnd],['截至信号日',begin,i+1],['完整走势',0,k.dates.length]];
+  for(const [label,a,b] of windows) {
+    const button=el('button','btn',label);
+    button.onclick=()=>draw(a,b,button);
+    bar.append(button);
+  }
+  if(typeof v.detail==='string')box.append(el('p','caption',esc(v.detail)));
+  requestAnimationFrame(()=>{if(box.isConnected)bar.firstChild.click();});
+
+  function draw(start,end,button) {
+    for(const b of bar.children)b.classList.toggle('active',b===button);
+    const dates=k.dates.slice(start,end), length=dates.length;
+    const visible=entries.filter(p=>p.at>=start&&p.at<end).sort((a,b)=>a.at-b.at);
+    const lines=[];
+    const line=(name,values,color,type='solid')=>{
+      if(values.some(Number.isFinite)) lines.push({type:'line',name,data:values,showSymbol:false,
+        lineStyle:{color,width:1.55,type},itemStyle:{color},z:4});
+    };
+    averages.forEach((n,j)=>line('MA'+n,(k.ma?.[n]||computeMA(k.close,n)).slice(start,end),[gold,blue,purple][j]));
+    if(relative&&payload.benchmark?.dates) {
+      const ben=payload.benchmark, index=new Map(ben.dates.map((d,j)=>[d,ben.close[j]]));
+      const first=dates.findIndex(d=>index.get(d)>0);
+      if(first>=0)line('沪深 300 · 同起点',dates.map(d=>index.has(d)?index.get(d)/index.get(dates[first])*k.close[start+first]:null),gold,'dashed');
+    }
+    legend.innerHTML=lines.map(x=>'<span style="--c:'+x.lineStyle.color+'">'+x.name+'</span>').join('')+
+      levels.map(x=>'<span style="--c:'+gold+'">'+x.name+' '+num(x.value)+'</span>').join('')+
+      (area?'<span style="--c:#b5d0ee">'+esc(area[2])+' → 信号</span>':'');
+    alerts.replaceChildren();
+    visible.forEach(point=>{
+      const btn=el('button','event-tag',k.dates[point.at].slice(5)+' '+esc(point.name));
+      btn.style.setProperty('--c',point.color);
+      btn.onclick=()=>window.echarts.getInstanceByDom(graph)?.dispatchAction({type:'showTip',seriesIndex:0,dataIndex:point.at-start});
+      alerts.append(btn);
+    });
+    const candle=dates.map((d,j)=>[k.open,k.close,k.low,k.high].map(a=>a[start+j]));
+    const volume=dates.map((d,j)=>({value:k.volume[start+j],itemStyle:{color:candle[j][1]>=candle[j][0]?red:green,opacity:.62}}));
+    const shade=[];
+    if(area)shade.push([{xAxis:k.dates[area[0]],itemStyle:{color:'rgba(62,125,177,.075)'}},{xAxis:date}]);
+    if(end>i+1)shade.push([{xAxis:date,itemStyle:{color:'rgba(16,131,107,.055)'}},{xAxis:dates.at(-1)}]);
+    const axis={type:'category',data:dates,axisLine:{show:false},axisTick:{show:false},axisPointer:{label:{show:false}}};
+    const vertical={xAxis:date,lineStyle:{color:blue,width:1.4,type:'dashed'}};
+    const marker=visible.map((p,j)=>{
+      const top=p.position==='above', at=k.dates[p.at];
+      const name=p.at===i?'信号':p.name;
+      const edge=p.at-start<length*.1?'left':p.at-start>length*.88?'right':'center';
+      const label=p.at===i||p.at===area?.[0]&&i-p.at>length*.16;
+      return {name,coord:[at,p.value??(top?k.high:k.low)[p.at]],symbol:p.value==null?'triangle':'circle',
+        symbolRotate:top?180:0,symbolSize:p.at===i?12:9,symbolOffset:[0,p.value==null?(top?-7:7):0],
+        itemStyle:{color:p.color,borderColor:'#fff',borderWidth:1.2},
+        label:{show:label,formatter:name,position:top?'top':'bottom',align:edge,color:'#fff',fontSize:11,
+          backgroundColor:p.color,padding:[4,6],borderRadius:4}};
+    });
+    const formatVolume=x=>x==null?'—':Math.abs(x)>=1e8?num(x/1e8,1)+'亿':Math.abs(x)>=1e4?num(x/1e4,1)+'万':num(x,0);
+    const extent=({min,max})=>Math.max((max-min)*.22,max*.008);
+    ensureChart(graph,{
+      animation:false,axisPointer:{link:[{xAxisIndex:[0,1]}]},
+      grid:[{left:55,right:16,top:16,bottom:119},{left:55,right:16,height:58,bottom:49}],
+      tooltip:{trigger:'axis',confine:true,backgroundColor:ink,borderWidth:0,textStyle:{color:'#fff',fontSize:12},
+        formatter(params){
+          const j=params[0].dataIndex,t=start+j;
+          const change=k.close[t-1]?pct(100*(k.close[t]/k.close[t-1]-1)):'';
+          return '<b>'+dates[j]+'　'+change+'</b><br>开 '+num(k.open[t])+'　收 '+num(k.close[t])+
+            '<br>高 '+num(k.high[t])+'　低 '+num(k.low[t])+'<br>成交量 '+formatVolume(k.volume[t])+
+            lines.map(x=>'<br>'+x.name+'　'+(num(x.data[j])||'—')).join('')+
+            visible.filter(p=>p.at===t).map(p=>'<br>◆ '+esc(p.name)).join('');
+        }},
+      xAxis:[{...axis,axisLabel:{show:false}},{...axis,gridIndex:1,axisLabel:{color:'#687d90',hideOverlap:true,formatter:d=>d.slice(5)}}],
+      yAxis:[{scale:true,splitNumber:4,min:o=>o.min-extent(o),max:o=>o.max+extent(o),
+        axisLabel:{color:'#687d90',formatter:x=>num(x)},splitLine:{lineStyle:{color:'#e7edf2'}}},
+        {gridIndex:1,min:0,splitNumber:1,axisLabel:{formatter:formatVolume,color:'#687d90',fontSize:10},splitLine:{show:false}}],
+      dataZoom:[{type:'inside',xAxisIndex:[0,1],zoomOnMouseWheel:'ctrl',moveOnMouseWheel:false},
+        {type:'slider',xAxisIndex:[0,1],height:14,bottom:4,brushSelect:false,showDetail:false,borderColor:'transparent',fillerColor:'#c4dcf088'}],
+      series:[{name:'日线',type:'candlestick',data:candle,barMaxWidth:24,
+        itemStyle:{color:red,color0:green,borderColor:red,borderColor0:green},
+        markArea:{silent:true,data:shade},markPoint:{data:marker,silent:true},
+        markLine:{symbol:'none',silent:true,label:{show:false},data:[vertical,...levels.map(l=>({yAxis:l.value,lineStyle:{color:gold,type:'dashed'}}))]}},
+        ...lines,{name:'成交量',type:'bar',xAxisIndex:1,yAxisIndex:1,data:volume,barMaxWidth:24,
+          markLine:{symbol:'none',silent:true,label:{show:false},data:[vertical]}}]
+    });
+    caption.textContent=dates[0]+' 至 '+dates.at(-1)+' · '+length+' 根日线 · '+(end>i+1?'浅绿区为信号后走势。':'')+
+      (row.source==='auction_live'&&k.volume[i]==null?'末根仅含竞价报价，尚无全天成交量。':'')+
+      (row.start?'次日开盘为回测起点。':'信号当日不可买入。');
+  }
+
+  async function loadMinutes(host) {
+    const data=await unpack('data/minute_paths/'+(row.minuteSet||'recent')+'/'+code.slice(-2)+'.bin');
+    if(!days.length)throw Error('missing interval');
+    const clock=t=>String(t).slice(0,2)+':'+String(t).slice(2);
+    const bar=el('div','toolbar'), chart=el('div','chart minute-chart'), details=el('div','event-strip');
+    host.replaceChildren(bar,chart,details);
+    const profile=/^(v5|S\d|T\d)/.test(version)?'strict':['v4a','v4b'].includes(version)?version:'v3';
+    const indexName=row.minuteSet==='sample'?'510300 代理':'沪深 300';
+    const paths=days.map(d=>data[code+'@'+d+(rebound?'@'+v.trough+'@'+v.attack:'')]);
+    if(!paths.some(Boolean))throw Error('missing data');
+    const marks=j=>paths[j]?.marks?.[profile]||[];
+    if(pulse) {
+      days.forEach((d,j)=>{
+        const b=el('button','btn',d.slice(5)+' · '+(paths[j]?marks(j).length+' 次':'缺失'));
+        b.disabled=!paths[j];
+        b.onclick=()=>show(j);
+        bar.append(b);
+      });
+    } else bar.append(el('b','',esc(indexName)+' 跌段 → 企稳 → 个股拉升'));
+    host.append(el('div','caption',pulse?'以首条分钟价为零。橙点为独立脉冲，点时间可查 3 分钟涨幅和当分钟量比。非事件区间每 5 根抽样。':
+      '以跌段起点同归零。灰区为指数下跌，蓝线为确认时刻，橙区为个股拉升。'));
+    const last=paths.findLastIndex((path,j)=>path&&marks(j).length);
+    requestAnimationFrame(()=>{if(host.isConnected)show(last>=0?last:paths.findLastIndex(Boolean));});
+    function show(j) {
+      const path=paths[j], events=marks(j);
+      if(pulse)Array.from(bar.children).forEach((b,x)=>b.classList.toggle('active',x===j));
+      const trigger=(t,label,color)=>{
+        const b=el('button','event-tag',clock(t)+' '+esc(label));
+        b.style.setProperty('--c',color);
+        b.onclick=()=>window.echarts.getInstanceByDom(chart)?.dispatchAction({type:'showTip',seriesIndex:0,dataIndex:path.times.indexOf(t)});
+        details.append(b);
+      };
+      details.replaceChildren();
+      if(pulse) {
+        events.forEach(([t,gain,ratio])=>trigger(t,pct(gain)+' · '+num(ratio)+' 倍',gold));
+        if(!events.length)details.textContent='当日无独立脉冲';
+      } else {
+        trigger(v.fall_start,'跌段起点',ink);trigger(v.trough,'低点',ink);trigger(v.confirm,'确认',blue);
+        trigger(v.attack,'启动',gold);trigger(v.finish,'结束',gold);
+      }
+      const points=pulse?events.map(e=>e[0]):[v.attack,v.finish];
+      const series=[{name:'个股',type:'line',data:path.pct,symbol:'none',lineStyle:{color:blue,width:2.2},itemStyle:{color:blue},
+        markPoint:{symbol:'circle',symbolSize:10,label:{show:false},itemStyle:{color:'#e19a27',borderColor:'#fff',borderWidth:1.6},
+          data:points.map(t=>({coord:[t,path.pct[path.times.indexOf(t)]]}))},
+        markLine:{silent:true,label:{show:false},symbol:'none',data:[{yAxis:0,lineStyle:{color:'#98adbd'}},
+          ...(rebound?[{xAxis:v.confirm,lineStyle:{color:blue}}]:[])]}}];
+      if(rebound) {
+        series[0].markArea={silent:true,data:[
+          [{xAxis:v.fall_start,itemStyle:{color:'#71819625'}},{xAxis:v.trough}],
+          [{xAxis:v.attack,itemStyle:{color:'#edaa3426'}},{xAxis:v.finish}]]};
+        series.push({name:indexName,type:'line',data:path.index,symbol:'none',lineStyle:{color:'#718196',width:1.8},itemStyle:{color:'#718196'}});
+      }
+      ensureChart(chart,{animation:false,grid:{left:54,right:16,top:30,bottom:27},
+        tooltip:{trigger:'axis',confine:true,formatter:items=>clock(items[0].axisValue)+items.map(x=>'<br>'+x.marker+x.seriesName+' '+pct(x.value)).join('')},
+        legend:{show:rebound,top:0},xAxis:{type:'category',boundaryGap:false,data:path.times,axisLabel:{formatter:clock,hideOverlap:true}},
+        yAxis:{scale:true,splitNumber:4,axisLabel:{formatter:'{value}%'},splitLine:{lineStyle:{color:'#e7edf2'}}},series});
+    }
+  }
+}

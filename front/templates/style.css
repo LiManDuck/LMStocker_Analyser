@@ -221,3 +221,77 @@ td code { font-family:ui-monospace,monospace; }
 .rule-version .attributes span { max-width:100%; }
 .rule-version .attributes .changed { color:#69460b; background:#fff0c8; }
 .rule-version p:empty { display:none; }
+
+/* 分期与回放 */
+.switcher { display:inline-flex; flex-wrap:wrap; gap:2px; padding:3px; border-radius:9px; background:#edf2f6; }
+.switcher .btn { background:transparent; border:0; color:#546978; font-weight:550; }
+.switcher .btn[aria-pressed=true] { background:#fff; color:var(--brand); box-shadow:0 1px 4px #10243920; }
+.btn:disabled { opacity:.42; cursor:default; }
+.stock-link,.heat button { border:0; padding:0; font:inherit; background:none; color:var(--brand); cursor:pointer; }
+.stock-link { font-weight:600; }
+.stock-link:hover,.heat button:hover { text-decoration:underline; }
+.study-links { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr)); gap:8px; padding:12px 14px; }
+.study-links>div,.rotation-summary,.pattern-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.study-links>div { justify-content:space-between; background:#f2f7f8; padding:9px 12px; border-radius:7px; }
+.study-links a:first-child { font-size:14px; font-weight:600; }
+.study-links a+a { color:#4d6373; font-size:12px; }
+.study-directory summary { cursor:pointer; padding:9px 16px; border-top:1px solid var(--line); }
+.period-report .toolbar,.rotation .toolbar,.period-trades .toolbar { padding:0 14px; }
+.period-report .caption,.rotation .toolbar .caption { padding:0; }
+.period-report td,.period-report th { font-variant-numeric:tabular-nums; text-align:right; }
+.period-report tr>:first-child { text-align:left; position:sticky; left:0; background:#f4f8fa; }
+.mini-rate { display:inline-block; min-width:76px; padding:2px 6px; background:linear-gradient(to right,#d5ebe7 var(--ratio),#f2f5f7 var(--ratio)); border-radius:4px; font-weight:600; }
+.period-trades .tbl-wrap { max-height:350px; }
+.day-strip { display:flex; gap:6px; overflow-x:auto; }
+.day-strip .btn { flex:1; min-width:72px; font-variant-numeric:tabular-nums; padding:7px; }
+.day-strip b { display:block; }
+.ledger-stats { margin:0; }
+.ledger-stats .card { padding:10px 14px; }
+.ledger-stats .v { font-size:17px; }
+.rotation-summary { padding:9px 15px; background:#f3f7fa; font-size:13px; }
+.heat { position:relative; max-height:506px; }
+.heat table { border-collapse:separate; border-spacing:2px; font-variant-numeric:tabular-nums; }
+.heat td,.heat th { padding:0; border:0; border-radius:3px; text-align:center; background:#fff; }
+.heat th { position:sticky; top:0; background:#edf2f6; }
+.heat button { color:var(--ink); padding:7px 6px; width:100%; min-width:76px; font-size:12px; }
+.heat .active button { background:#234760; color:#fff; border-radius:3px; }
+.heat .focus { outline:1px solid #54798d; outline-offset:-1px; font-weight:650; }
+.heat .missing { color:#98a9b8; }
+.heat tr>:first-child { position:sticky; left:0; text-align:left; padding:5px 9px; background:#f5f8fa; z-index:2; }
+.heat thead tr>:first-child { z-index:3; }
+.heat tr:hover td { box-shadow:inset 0 0 0 1px #657b8c66; }
+
+/* 策略图 */
+.strategy-chart { white-space:normal; min-width:0; text-align:left; color:var(--ink); padding:12px 10px; background:#fff; border-radius:10px; font-variant-numeric:tabular-nums; }
+.expand-row .strategy-chart { contain:inline-size; }
+.pattern-head { padding-right:26px; font-size:13px; color:#4e647c; }
+.pattern-head strong { color:var(--ink); font-size:17px; }
+.pattern-facts,.event-strip,.line-legend { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:12px; }
+.pattern-facts { margin:10px 0; }
+.pattern-facts span { padding:5px 9px; background:#eef4f8; color:#455e6e; border-radius:6px; }
+.pattern-facts b { margin-left:4px; color:var(--ink); }
+.event-tag { color:var(--c); border:1px solid #dfe8ef; padding:4px 7px; background:white; border-radius:6px; cursor:pointer; font:inherit; }
+.event-tag:before { content:''; background:var(--c); width:7px; height:7px; border-radius:50%; display:inline-block; margin:0 5px 1px 0; }
+.event-tag:hover { border-color:var(--c); }
+.line-legend { gap:14px; margin-top:10px; color:#506376; }
+.line-legend span:before { content:''; display:inline-block; width:15px; border-top:3px solid var(--c); margin:0 5px 3px 0; }
+.pattern-price { height:388px; }
+.minute-focus { padding:2px 8px 10px; background:#f7fafc; border-radius:8px; margin:12px 0; }
+.minute-chart { height:222px; }
+.strategy-chart .caption { padding:0; margin-top:7px; }
+.pattern-bar .btn.active,.day-strip .btn.active { background:#1d5463; color:#fff; }
+@media (max-width:760px) {
+  .strategy-chart { padding:8px 3px; }
+  .pattern-head { gap:5px; }
+  .pattern-price { height:340px; }
+  .minute-chart { height:184px; }
+  .minute-focus { padding:2px 4px 8px; }
+  .pattern-facts span,.event-tag,.minute-focus .btn { padding:4px 6px; font-size:11px; }
+  .heat tr>:first-child { max-width:114px; white-space:normal; font-size:12px; }
+  .heat button { min-width:64px; font-size:11px; }
+  .rotation-summary { gap:6px 10px; }
+  .period-report td,.period-report th { padding:7px 8px; }
+  .day-strip .btn { min-width:60px; }
+  .stock-row td:last-child { background:#fff; position:sticky; right:0; box-shadow:-4px 0 8px #1b355310; }
+  .expand-row .strategy-chart { position:sticky; left:0; width:calc(100vw - 48px); }
+}

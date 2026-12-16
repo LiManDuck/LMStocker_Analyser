@@ -5,7 +5,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
   // 百分比先用胜场和样本数算至基点，避免摘要的三位小数再次舍入。
   const winPct=(wins,n)=>Math.floor((20000*wins+n)/(2*n))/100;
   const rate=g=>g?.n && Number.isInteger(g.wins)?winPct(g.wins,g.n):g?.win;
-  const tags = {daily:'收盘', auction_live:'竞价', replay:'回放', legacy:'旧版'};
+  const tags = {daily:'收盘', auction_live:'竞价', replay:'回放', frozen:'研究回放', legacy:'旧版'};
   const years = {train:'训练', validation:'验证', test:'2026 复查', all:'全期', early:'早期复核'};
   const cached = new Map();
 
@@ -66,9 +66,12 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     return "继续观察";
   }
 
+  const panels=createReview({make,select,search,table,tr,metric,menuLink,pc,fmt,num,pct,esc,tags,winPct,fetchJson,unpack,routeHeader,inspect});
+
   function overview(site) {
     const root = make('section','overview');
     root.innerHTML = '<div class="page-head"><div><h1>策略对照</h1><div class="sub">沪深主板 · 日线截至 ' + esc(site.data_date) + ' · 2026 年复查段</div></div></div>';
+    panels.directory(root,site);
     const list = site.strategies.filter(s => s.research && !s.reference && !s.research.short);
     for(const s of site.strategies.filter(s=>s.research?.short)){
       const a=s.research;
@@ -102,6 +105,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
       metric('上涨占比',b.up_ratio == null ? '—' : num(b.up_ratio,1)+'%') +
       metric('当日行情覆盖',(site.coverage ?? '—')+' <small>/ '+ (site.pool ?? '—') + '</small>'));
     root.append(stats);
+    panels.rotation(root,d.rotation);
     const promotion=(d.promotion||[]).slice(-15).reverse();
     if(promotion.length) {
       const group=make('section','panel','<div class="chart-title">昨日涨停股表现 · 主板</div>');
@@ -198,16 +202,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     const date=row.day||row.signal_date;
     const i=k.dates.indexOf(date);
     if (i<0) throw Error('当前行情未覆盖此信号日');
-    const start=Math.max(0,i-100), end=i+31;
-    const kline={};
-    for (const key of ['dates','open','high','low','close','volume']) kline[key]=k[key].slice(start,end);
-    if (run) kline.ma=Object.fromEntries([10,20,250].map(n=>[n,computeMA(k.close,n).slice(start,end)]));
-    else if (k.ma) kline.ma=Object.fromEntries(Object.entries(k.ma).map(([key,v])=>[key,v.slice(start,end)]));
-    const marks=[{date,label:'信号'}];
-    const anchor=row.values?.a_date || row.values?.board_date;
-    if (anchor) marks.unshift({date:anchor,label:'起点'});
-    if (row.start && row.start!==date) marks.push({date:row.start,label:'观察'});
-    return expandChart({...row,kline,marks,detail:row.detail||date+' · 得分 '+fmt(row.score)}, {benchmark},'selection');
+    return expandChart({...row,kline:k}, {benchmark},'selection');
   }
 
   let modalId=0;
@@ -226,7 +221,10 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     $('modal-close').focus();
     body.innerHTML='<div class="loading">加载行情…</div>';
     try {
-      const chart=await candles(row,run);
+      if(!run) row=await panels.restore(activeName(),row);
+      if(token!==modalId)return;
+      const chart=row.source==='auction_live'&&row.kline&&row.signal_close==null?
+        expandChart(row,{},'selection'):await candles(row,run);
       if(token!==modalId) return;
       body.replaceChildren(chart);
       if (row.values) {
@@ -251,22 +249,25 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     const searchBox=search('代码、名称或信号日期');
     const order=select('明细排序',[['day','最近信号'],['score','高分优先'],['worst','跌幅最大'],['best','涨幅最大']],run?'score':'day');
     const scope=select('筛选范围',run ? [['all','所有命中'],['first','每日榜首'],['top','每日前三'],['loss','前三名亏损'],['pending','未到期或无报价']] :
-      [['all','全部来源'],['daily','当日记录'],['auction_live','竞价'],['replay','回放'],['legacy','旧版']],'all');
+      [['all','所有来源'],['first','每日榜首'],['top','每日前三'],['frozen','研究回放'],['daily','收盘记录'],['auction_live','竞价'],['replay','回放'],['legacy','旧版']],'all');
     const band=select('评分档位',[['all','全部分数段'],...[5,4,3,2,1].map(g=>['g'+g,'档 '+g+(g===5?' · 最高':'')])],'all');
     const bar=make('div','toolbar'), body=make('div'), pager=make('div','toolbar pager');
     const sample=make('p','caption ledger-stats');
     sample.setAttribute('aria-live','polite');
     bar.append(searchBox,order,scope);
     if(run && cuts.length) bar.append(band);
-    host.replaceChildren(bar,...(run?[sample]:[]),body,pager);
+    const version=select('跟踪版本',[['','每天主记录'],...Array.from(new Set(rows.map(r=>r.version)),v=>[v,v])],'');
+    if(!run)bar.append(version);
+    host.replaceChildren(bar,sample,body,pager);
     const grade=r=>1+cuts.filter(x=>r.score>x).length;
     const value=r=>run ? r[horizon]?.[1] : r.latest;
     const labels=run ? ['信号日','股票','当日排名','得分','参考开盘','观察至','期末','超额','上冲','下探',...(dynamic?['触发日 / 原因','执行日 / 价格','动态净收益']:[]),'走势'] :
-      ['信号日','股票','来源','版本','得分','1 日','3 日','5 日','10 日','20 日','至今','走势'];
+      ['信号日','股票','名次','来源','版本','得分','最新收盘','至今','1 日','3 日','5 日','10 日','20 日','走势'];
     let page=0;
     function draw() {
       const term=searchBox.value.trim().toLowerCase();
       const shown=rows.filter(r=>{
+        if(!run && (version.value?r.version!==version.value:r.primary===false))return false;
         if (![r.name,r.code,r.day].join(' ').toLowerCase().includes(term)) return false;
         if(band.value!=='all' && grade(r)!==Number(band.value.slice(1))) return false;
         switch(scope.value) {
@@ -288,6 +289,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         sample.innerHTML=detail+(!k || scope.value==='loss'?'':' · 盈利 '+wins+' 笔 · 扣费胜率 <b>'+num(winPct(wins,k))+'%</b>'+
           ' · 中位数 '+pc(median)+(days<30?' · 样本不足':''));
       }
+      if (!run)sample.innerHTML='<div class="cards">'+panels.stats(shown)+'</div>';
       if (order.value==='score') shown.sort((a,b)=>b.score-a.score);
       if (['best','worst'].includes(order.value)) {
         const sign=order.value==='best'?-1:1;
@@ -295,14 +297,14 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
       }
       const selected=shown.slice(page*30,page*30+30);
       body.innerHTML=table(labels,selected.map((r,i)=>{
-        const whole=[esc(r.day),'<b>'+esc(r.name)+'</b> <small>'+esc(r.code)+'</small>'];
+        const whole=[run?esc(r.day):menuLink(activeName(),r.day,'history/'+r.day),'<b>'+esc(r.name)+'</b> <small>'+esc(r.code)+'</small>'];
         const item=r[horizon];
         const button='<button class="btn" data-row="'+i+'">K 线</button>';
         return run ? tr([...whole,r.rank,fmt(r.score)+(cuts.length?' · 档 '+grade(r):''),r.start?fmt(r.price):esc(r.status),esc(item?.[0] || r.status),
           ...[1,2,3,4].map(k=>pc(item?.[k])),...(dynamic?(r.exit?
           [esc(r.exit.trigger+' '+r.exit.clock+' '+r.exit.reason),esc(r.exit.date)+' / '+fmt(r.exit.price)+(r.exit.delayed?' · 延后':''),pc(r.exit.net)]:
           ['—','—','—']):[]),button]) :
-          tr([...whole,tags[r.source]||'历史',esc(r.version),fmt(r.score),...[1,3,5,10,20,'latest'].map(k=>pc(r[k])),button]);
+          tr([...whole,r.rank,tags[r.source]||'历史',esc(r.version),fmt(r.score),fmt(r.current_close),...['latest',1,3,5,10,20].map(k=>pc(r[k])),button]);
       }));
       body.onclick=e=>{const btn=e.target.closest('[data-row]'); if(btn) inspect(selected[btn.dataset.row],run);};
       const prev=make('button','btn','上一页'),next=make('button','btn','下一页');
@@ -454,7 +456,8 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
 
   async function shortStudy(root,meta,data,prefix,controls,version,period) {
     const summary=make('div'),ledger=make('section','ledger panel');
-    root.append(controls,summary,ledger);
+    const report=make('section','panel period-report');
+    root.append(controls,report,summary,ledger);
     let request=0;
     const ci=g=>g.ci?g.ci.map(x=>fmt(x)+'%').join(' – '):'—';
     const line=(name,g)=>tr([esc(name),g.days,g.n,g.hits,pc(g.hit),ci(g),pc(g.seal),pc(g.failed),g.timing.join(' / '),
@@ -492,12 +495,14 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         '<p class="caption">各档不重新排名。区间为逐笔 Wilson 95%，未校正同日相关。少于 30 个有效日仅供观察。2026 年为已查看的复查段。</p></div>'+
         '<h2>逐笔信号与三日结果</h2>';
       summary.onclick=e=>{const b=e.target.closest('[data-tag]');if(b){version.value=b.dataset.tag;draw();}};
-      ledger.textContent='加载分时信号…';
+      report.textContent=ledger.textContent='加载分时信号…';
       try {
         const chunks=await Promise.all(v.years.filter(y=>y+'-12-31'>=from && y+'-01-01'<to).map(y=>unpack(prefix+tag+'-'+y+'.bin')));
         if(token!==request)return;
         const rows=chunks.flat().filter(r=>r.day>=from&&r.day<to).map(r=>r.end>=to?
           {...r,first_hit:null,seal:null,exit:null,start:null,price:null,status:'跨段'}:r);
+        for(const row of rows){row.version=tag;row.short=true;row.minuteSet='sample';}
+        panels.report(report,meta,rows,data.price_run||data.run,tag,'3',true);
         const box=search('股票、日期或代码'), scope=select('筛选范围',[['all','所有信号'],['top','原前三'],['first','原榜首'],['hit','三日触板'],['miss','未触板']],'all');
         const band=select('评分档位',[['all','全部档位'],...[5,4,3,2,1].map(i=>[String(i),'档 '+i])],'all');
         const bar=make('div','toolbar'),body=make('div'),pager=make('div','toolbar pager');
@@ -526,7 +531,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
           pager.replaceChildren(make('span','caption',hits.length+' 条 · 第 '+(page+1)+' 页'),prev,next);
         }
         bar.oninput=()=>{page=0;show();};show();
-      } catch(e) {if(token===request)ledger.textContent=e.message;}
+      } catch(e) {if(token===request)report.textContent=ledger.textContent=e.message;}
     }
     controls.oninput=draw;
     await draw();
@@ -559,7 +564,8 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     }
     controls.append(version,period,horizon);
     const summary=make('div'), ledger=make('div','ledger panel');
-    root.append(controls,summary,ledger);
+    const report=make('section','panel period-report');
+    root.append(controls,report,summary,ledger);
     let request=0;
     async function draw() {
       const ticket=++request;
@@ -603,7 +609,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         (p==='test' && v.tag===data.diagnostics?.tag ? review(data.diagnostics) : '')+
         '<h2>逐笔走势 · '+esc(n)+' 日</h2>';
       summary.onclick=e=>{const b=e.target.closest('[data-tag]');if(b){version.value=b.dataset.tag;draw();}};
-      ledger.innerHTML='<div class="loading">加载信号明细…</div>';
+      report.textContent=ledger.textContent='加载信号明细…';
       try {
         const files=v.years.filter(y=>y+'-12-31'>=from && y+'-01-01'<to);
         const chunks=await Promise.all(files.map(y=>unpack(prefix+v.tag+'-'+y+'.bin')));
@@ -611,12 +617,18 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         const rows=chunks.flat().filter(r=>r.day>=from && r.day<to).map(r=>
           ({...r,...(r[n] && r[n][0]>=to?{[n]:null,status:'跨段'}:{}),
              ...(r.exit?.date>=to?{exit:null}:{})}));
+        for(const row of rows) {
+          row.version=v.tag;
+          row.horizon=n;
+          row.minuteSet=run===meta.sample_study?'sample':'recent';
+        }
+        panels.report(report,meta,rows,data.price_run||run,v.tag,n);
         records(ledger,rows,data.price_run || run,n,v.cuts||[],!!v.exit_rule);
-      } catch(err) {if (ticket===request) ledger.textContent=err.message;}
+      } catch(err) {if (ticket===request) report.textContent=ledger.textContent=err.message;}
     }
     controls.oninput=draw;
     await draw();
   }
 
-  return { overview, sectors, selectionTools, study, tracking, candles, close };
+  return { overview, sectors, selectionTools, study, tracking, candles, close, unpack, history:panels.history };
 }
