@@ -220,7 +220,8 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None, themes=
         d = _load(ffs[-1]) or {}
         fund = {'date': d.get('date', ''), 'rows': (d.get('rows') or [])[:20]}
 
-    idx = local_history("sh000300", days)
+    from .rotation import rotation
+    idx = local_history("sh000300", max(320,days))
     amt_hist = (_load(os.path.join(CACHE, "amount_history.json")) or {}).get("rows") or {}
     index = []
     if idx:
@@ -229,6 +230,8 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None, themes=
                 index.append(dict(date=d, open=float(idx.opens[i]), close=float(idx.closes[i]),
                                   high=float(idx.highs[i]), low=float(idx.lows[i]), volume=float(idx.volumes[i]),
                                   amount=amt_hist.get(d)))
+    rotations = rotation(history_map or {},[row["date"] for row in index])
+    index = index[-days:]
     themes = themes or {}
     sectors = sector_strength(history_map or {}, themes, data_date, [r["date"] for r in index])
 
@@ -247,7 +250,7 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None, themes=
         'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
         'data_date': data_date,
         'index_name': '沪深300',
-        'index': index, 'breadth': breadth, 'sectors': sectors,
+        'index': index, 'breadth': breadth, 'sectors': sectors, 'rotation': rotations,
         'promotion': limit_follow(rows, history_map or {}, [r["date"] for r in index]),
         'themes_date': max((v["as_of"] for v in themes.values()), default=None),
         'limit_stats': limit_stats,

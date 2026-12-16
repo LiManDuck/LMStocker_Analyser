@@ -92,6 +92,10 @@ def main():
     if not args.skip_market:
         results.append(('大盘/板块/概念', run('同步大盘/板块/概念', [PY, 'sync_market_data.py', '--days', '24'])))
 
+        # 概念指数按独立截止日展示，供应商超时仍可用既有缓存。
+        if not run('同步概念轮动', [PY, 'sync_rotation.py', '--workers', '3'], timeout=210):
+            log.warning('概念指数未完整更新，页面将保留最近有效日期')
+
     for kind in dict.fromkeys(args.observations or []):
         results.append((kind, run('同步 ' + kind, [PY, 'sync_observations.py', kind], timeout=3600)))
 
