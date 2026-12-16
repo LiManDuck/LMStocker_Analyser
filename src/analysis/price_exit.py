@@ -93,4 +93,3 @@ def exit_comparison(rows,end,cuts):
                 grades=[pair([r for r in matched if score_grade(r['score'],cuts)==i]) for i in range(1,6)] if cuts else [],
                 reasons=dict(Counter(r['exit']['reason'] for r in matched)),
                 delayed=sum(r['exit']['delayed'] for r in matched),unmatched=len(complete)-len(matched))
-

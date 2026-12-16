@@ -81,7 +81,7 @@ python -m front.build_site --strategies tiger_capture --universe main_board \
 - 东财 push2 会临时限流（5 分钟~更久）：先重试/回退，别在失败时密集重试。
 - 同花顺 `stock_fund_flow_concept_ths` 支持 即时/3日排行/5日排行/10日排行/20日排行。
 - 深交所名录 SSL 易断：重试 4 次 + 合并旧数据（绝不能覆盖成残缺列表）。
-- 分时默认不纳入日更。近期 bars 用 sh000300，历史分钟在 cache/minute_history.sqlite3，按来源、代码、日期隔离。用 scripts.sample_minutes 增量入库，历史样本与真实指数截面分开。按需运行 `sync_observations.py bars`、`boards`、`auction`。详见运行手册。
+- 分时默认不纳入日更。近期 bars 用 sh000300，历史分钟在 cache/minute_history.sqlite3，按来源、代码、日期隔离。用 scripts.sample_minutes 增量入库，历史样本与真实指数截面分开。按需运行 `sync_observations.py bars`、`boards`、`auction`。bars 同步当日股本估值，也可单跑 float，严禁跨日回填。详见运行手册。
 - `.env` 未配置 QQ SMTP 时日报会跳过发送，需设置 `EMAIL_ADDRESS` / `EMAIL_PASSWORD` / `TO_EMAIL`（模板见 `.env.example`）。
 - 弱转强竞价已改走腾讯 `qt.gtimg.cn`（实时行情）+ `day/query`（09:30 首笔量代理，不等于已验证的 09:25 竞价量），不再依赖东财盘前快照（易限流）。
 

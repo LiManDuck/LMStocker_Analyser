@@ -1,4 +1,4 @@
-"""手动增量同步主板概念、腾讯 09:30 首笔量代理和新浪 1 分钟线。"""
+"""手动增量同步主板概念、流通股本快照、腾讯 09:30 首笔量代理和新浪 1 分钟线。"""
 import argparse
 import json
 import logging
@@ -83,7 +83,7 @@ def sync(kind, codes, day, workers):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("kind", choices=["boards", "auction", "bars"])
+    ap.add_argument("kind", choices=["boards", "auction", "bars", "float"])
     ap.add_argument("--limit", type=int)
     ap.add_argument("--all-shares", action="store_true", help="采集股票名录全部市场，策略仍限主板")
     ap.add_argument("--workers", type=int, choices=range(1, 6), default=3)
@@ -93,6 +93,11 @@ if __name__ == "__main__":
     # 均匀遍历沪深，避免部分下载时全部落在同一代码区间。
     codes.sort(key=lambda c: c[::-1])
     selected = codes[:args.limit]
+    if args.kind in ("bars","float"):
+        from src.data.float_snapshot import collect
+        count=collect(selected,datetime.now(ZoneInfo("Asia/Shanghai")).date().isoformat())
+        if args.kind=="float":
+            raise SystemExit(0 if count else 1)
     if args.kind=="bars":
         selected = ["sh000300", *selected]
     sync(args.kind, selected, datetime.now(ZoneInfo("Asia/Shanghai")).date().isoformat(), args.workers)

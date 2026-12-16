@@ -74,9 +74,9 @@ def master_shares(mtime):
     return data['updated_at'][:10],{r['code']:r.get('float_shares') for r in data['records']}
 
 
-def live_float(code,dates,raw):
+def live_float(code,dates,raw,snapshots=()):
     """仅用已公布的流通数量。冻结主表与原始日线均晚于信号时禁用。"""
-    choices=[]
+    choices=list(snapshots)
     master=CACHE/'stock_master.json'
     if master.exists():
         d,shares=master_shares(master.stat().st_mtime_ns)
@@ -87,17 +87,17 @@ def live_float(code,dates,raw):
             choices.append((d,r[4]*100/r[6]))
             break
     return {d:max(((t,n) for t,n in choices if t<=d and
-                   (date.fromisoformat(d)-date.fromisoformat(t)).days<=90),default=None) for d in dates}
+                   (date.fromisoformat(d)-date.fromisoformat(t)).days<=90),key=lambda x:x[0],default=None) for d in dates}
 
 
-def features(code,h,bars,raw):
+def features(code,h,bars,raw,snapshots=()):
     if not is_main_board_code(code) or len(bars)<3:
         return
     days=h.dates
     positions={d:i for i,d in enumerate(days)}
     force={d:day_force(b) for d,b in bars.items() if d in positions}
     last=max(raw,default='')
-    estimates=live_float(code,[d for d in force if d>last],raw) if max(force,default='')>last else {}
+    estimates=live_float(code,[d for d in force if d>last],raw,snapshots) if max(force,default='')>last else {}
     for d,z in force.items():
         i=positions[d]
         if i<22 or z is None:
@@ -177,7 +177,8 @@ def signals(code,h,bars,tag):
     with archive() as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='daily_float'").fetchone():
             raise ValueError('请先运行 python -m scripts.float_history')
+        from src.data.float_snapshot import shares_before
+        snapshots=shares_before(db,code,max(bars))
         raw=raw_daily(db,code)
-    return [StrategySignal(code,h.dates[i],i,s,v) for i,v in features(code,h,bars,raw)
+    return [StrategySignal(code,h.dates[i],i,s,v) for i,v in features(code,h,bars,raw,snapshots)
             if (s:=score(v,CONFIGS[tag])) is not None]
-

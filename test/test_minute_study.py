@@ -148,6 +148,24 @@ class Minute(unittest.TestCase):
         raw[dates[39]][6]=.1
         self.assertFalse(list(features('600001',h,bars,raw)))
 
+    def test_date_and_units_of_float_snapshot(self):
+        from src.data.float_snapshot import parse
+        from src.analysis.strategies.offensive_intraday.short import live_float
+        data=['']*46
+        for i,val in [(2,'600000'),(3,10),(6,300000),(30,'20261216113505'),(38,3),(44,100),(45,110)]:
+            data[i]=str(val)
+        quote=parse('~'.join(data),'2026-12-16',['600000'])
+        self.assertEqual(quote[3],1e9)
+        self.assertIsNone(parse('~'.join(data),'2026-12-15',['600000']))
+        data[38]='30'
+        self.assertIsNone(parse('~'.join(data),'2026-12-16',['600000']))
+        with patch('src.analysis.strategies.offensive_intraday.short.master_shares',return_value=('',{})):
+            days=['2026-12-15','2026-12-16','2027-03-20']
+            m=live_float('600000',days,{},[(quote[1],quote[3])])
+            self.assertIsNone(m[days[0]])
+            self.assertEqual(m[days[1]],('2026-12-16',1e9))
+            self.assertIsNone(m[days[2]])
+
     def test_archive(self):
         import pandas as pd
         frame=pd.DataFrame(dict(timestamp=pd.to_datetime(['2026-01-05 09:31','2026-01-05 09:32']),
@@ -162,4 +180,3 @@ class Minute(unittest.TestCase):
                 self.assertEqual(b['times'],['0931','0932'])
                 self.assertEqual(b['close'].tolist(),[11.,12.])
                 self.assertFalse(historical_minutes(db,'v','600001',first='2026-01-06'))
-

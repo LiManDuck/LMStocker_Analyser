@@ -33,4 +33,3 @@ def render_short(info,v,folder):
     lines+=['','## 冻结参数','',f"批次 `{info['run']}`，分钟和信号指纹 `{info['minute_digest']}`，未复权日线指纹 `{info['raw_digest']}`。",
             '','```json',json.dumps(v['config'],ensure_ascii=False,indent=2),'```','']
     (folder/(tag+'.md')).write_text('\n'.join(lines))
-

@@ -31,4 +31,3 @@ if __name__=='__main__':
     parser.add_argument('--source',default='rank-p5-20261216')
     args=parser.parse_args()
     run(args.run,args.source)
-

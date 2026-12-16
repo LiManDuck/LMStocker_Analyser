@@ -10,6 +10,8 @@ python run_daily_update.py
 
 # 收盘后另行积累板块、首笔量及分钟线，可重复运行
 python sync_observations.py boards --workers 3
+# 只取当天流通股本快照，bars 命令也会尝试采集
+python sync_observations.py float
 python sync_observations.py auction --workers 3
 python sync_observations.py bars --workers 3
 
