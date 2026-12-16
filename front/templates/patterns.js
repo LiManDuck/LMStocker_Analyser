@@ -80,12 +80,18 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     if(row.source==='auction_live')fact('竞价量',v.auction_volume,' 手',0);
   } else if(key==='railroad_strategy') {
     area=[Math.max(0,i-19),i,'20 日回撤窗口'];
+    const high=k.high.slice(area[0],i+1);
+    const peak=area[0]+high.indexOf(Math.max(...high));
+    const low=k.low.slice(peak,i+1);
+    const trough=peak+low.indexOf(Math.min(...low));
+    if(peak!==i)mark(peak,'20 日高点',gold);
+    mark(trough,'回撤低点',purple,'below');
     fact('RPS120',v.rps120);fact('RPS250',v.rps250);
     fact('MA20 乖离',v.ma20_gap,'%');fact('20 日最大回撤',v.max_drawdown_20d,'%');
   } else if(key==='conditional_strength') {
     fact('统计窗口',v.window,' 日',0);
     for(const [f,t] of [['resist','抗跌'],['attack','横盘进攻'],['follow','上涨跟随']])
-      fact(t,v[f],v[f+'_n']!=null?' / '+v[f+'_n']+' 日':'');
+      fact(t,v[f],v[f+'_n']!=null?'% / '+v[f+'_n']+' 日':'');
   } else if(key==='market_regime_strategy') {
     fact('下跌 / 震荡 / 上涨',[v.n_down,v.n_sideways,v.n_up].join(' / '),' 个窗口');
     fact('平均超额',v.avg_excess_pct,'%');fact('强度',v.score_pct);
@@ -100,7 +106,10 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     const factors={astra_rotation:['行业相对强度','五日涨幅','二十日涨幅'],astra_daily:['三日涨幅','量比','日内涨幅'],
       astra_index:['主板宽度','RSRS','波动率'],astra_theme:['同业近板家数','近板占比','五日涨幅'],
       astra_repair:['行业相对强度','日内涨幅','主板宽度']};
-    for(const f of factors[key])fact(f,v[f],['RSRS','量比','同业近板家数','近板占比'].includes(f)?'':'%');
+    for(const f of factors[key]) {
+      if(f==='近板占比'&&v[f]!=null)fact(f,100*v[f],'%');
+      else fact(f,v[f],['RSRS','量比','同业近板家数'].includes(f)?'':'%');
+    }
     if(key==='astra_daily')range(i-3,'三日前');
   } else {
     if(v.lu_date)range(k.dates.indexOf(v.lu_date),'前次涨停');
@@ -120,6 +129,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   const endDay=row.short?row.exit?.date:row[row.horizon]?.[0]||row.exit_date||row.sell_date;
   const exit=k.dates.indexOf(endDay);
   if(exit>i)mark(exit,row.short?row.exit.reason:'观察截止',purple,'above',row.short?row.exit.price:k.close[exit]);
+  const known=info.length;
   if(row.short&&row.first_hit>0)fact('首次触板','D+'+row.first_hit);
   if(row.short&&row.exit)fact('退出净收益',row.exit.net,'%');
   if(row.horizon)fact(row.horizon+' 日净收益',row[row.horizon]?.[1],'%');
@@ -147,6 +157,8 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   function draw(start,end,button) {
     for(const b of bar.children)b.classList.toggle('active',b===button);
     const dates=k.dates.slice(start,end), length=dates.length;
+    const facts=box.querySelector('.pattern-facts');
+    Array.from(facts.children).forEach((node,index)=>{node.hidden=index>=known&&end<=i+1;});
     const visible=entries.filter(p=>p.at>=start&&p.at<end).sort((a,b)=>a.at-b.at);
     const lines=[];
     const line=(name,values,color,type='solid')=>{
@@ -178,9 +190,9 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     const vertical={xAxis:date,lineStyle:{color:blue,width:1.4,type:'dashed'}};
     const marker=visible.map((p,j)=>{
       const top=p.position==='above', at=k.dates[p.at];
-      const name=p.at===i?'信号':p.name;
-      const edge=p.at-start<length*.1?'left':p.at-start>length*.88?'right':'center';
-      const label=p.at===i||p.at===area?.[0]&&i-p.at>length*.16;
+      const name=p.name;
+      const edge=p.at-start<length*.19?'left':p.at-start>length*.78?'right':'center';
+      const label=p.name===signal||(p.at===area?.[0]||p.name==='20 日高点')&&i-p.at>length*.19;
       return {name,coord:[at,p.value??(top?k.high:k.low)[p.at]],symbol:p.value==null?'triangle':'circle',
         symbolRotate:top?180:0,symbolSize:p.at===i?12:9,symbolOffset:[0,p.value==null?(top?-7:7):0],
         itemStyle:{color:p.color,borderColor:'#fff',borderWidth:1.2},
@@ -238,12 +250,22 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
         bar.append(b);
       });
     } else bar.append(el('b','',esc(indexName)+' 跌段 → 企稳 → 个股拉升'));
-    host.append(el('div','caption',pulse?'以首条分钟价为零。橙点为独立脉冲，点时间可查 3 分钟涨幅和当分钟量比。非事件区间每 5 根抽样。':
+    host.append(el('div','caption',pulse?'以首条分钟价为零。橙点为独立脉冲，点时间可查 3 分钟涨幅和当分钟量比。每格为一个交易分钟，午休不计。':
       '以跌段起点同归零。灰区为指数下跌，蓝线为确认时刻，橙区为个股拉升。'));
     const last=paths.findLastIndex((path,j)=>path&&marks(j).length);
     requestAnimationFrame(()=>{if(host.isConnected)show(last>=0?last:paths.findLastIndex(Boolean));});
     function show(j) {
-      const path=paths[j], events=marks(j);
+      const source=paths[j], events=marks(j);
+      // 缺报价不挤压时间轴，午休断开交易时钟。
+      const all=[];
+      for(let m=570;m<=900;m++){
+        if(m>690&&m<=780)continue;
+        const t=String(Math.floor(m/60)).padStart(2,'0')+String(m%60).padStart(2,'0');
+        if(t>=source.times[0]&&t<=source.times.at(-1))all.push(t);
+      }
+      const positions=new Map(source.times.map((t,i)=>[t,i]));
+      const align=values=>all.map(t=>values[positions.get(t)]??null);
+      const path=pulse?{times:all,pct:align(source.pct)}:source;
       if(pulse)Array.from(bar.children).forEach((b,x)=>b.classList.toggle('active',x===j));
       const trigger=(t,label,color)=>{
         const b=el('button','event-tag',clock(t)+' '+esc(label));

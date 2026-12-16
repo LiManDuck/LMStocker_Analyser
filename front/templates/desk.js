@@ -9,14 +9,28 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
   const years = {train:'训练', validation:'验证', test:'2026 复查', all:'全期', early:'早期复核'};
   const cached = new Map();
 
+  const loading=new Map();
   async function unpack(url) {
-    if (cached.has(url)) return cached.get(url);
-    const r = await fetch(url);
-    if (!r.ok) throw Error('未找到对应行情或分片');
-    const data = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
-    if (cached.size >= 5) cached.delete(cached.keys().next().value);
-    cached.set(url, data);
-    return data;
+    if(cached.has(url))return cached.get(url);
+    if(loading.has(url))return loading.get(url);
+    const task=(async()=>{
+      for(let attempt=0;attempt<2;attempt++){
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),20000);
+        try {
+          const r=await fetch(url,{signal:controller.signal,cache:attempt?'reload':'default'});
+          if(!r.ok)throw Error('行情或信号分片不可用');
+          const data=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
+          if(cached.size>=5)cached.delete(cached.keys().next().value);
+          cached.set(url,data);
+          return data;
+        } catch(err){
+          if(attempt)throw Error('行情或信号加载失败，请稍后重试');
+        } finally {clearTimeout(timer);}
+      }
+    })();
+    loading.set(url,task);
+    try{return await task;}finally{loading.delete(url);}
   }
 
   function make(tag, style='', html='') {
@@ -200,6 +214,11 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     ]);
     const k=run ? Object.fromEntries(['dates','open','high','low','close','volume'].map((key,i)=>[key,quotes[row.code][i]])) : quotes;
     const date=row.day||row.signal_date;
+    if(run) {
+      // 回测价格在样本段结束处截断，防止展开全图看到下一段的行情。
+      const cutoff=k.dates.findIndex(d=>d>=row.until);
+      if(cutoff>=0)for(const key of Object.keys(k))k[key]=k[key].slice(0,cutoff);
+    }
     const i=k.dates.indexOf(date);
     if (i<0) throw Error('当前行情未覆盖此信号日');
     return expandChart({...row,kline:k}, {benchmark},'selection');
@@ -501,7 +520,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         if(token!==request)return;
         const rows=chunks.flat().filter(r=>r.day>=from&&r.day<to).map(r=>r.end>=to?
           {...r,first_hit:null,seal:null,exit:null,start:null,price:null,status:'跨段'}:r);
-        for(const row of rows){row.version=tag;row.short=true;row.minuteSet='sample';}
+        for(const row of rows){row.version=tag;row.short=true;row.until=to;row.minuteSet='sample';}
         panels.report(report,meta,rows,data.price_run||data.run,tag,'3',true);
         const box=search('股票、日期或代码'), scope=select('筛选范围',[['all','所有信号'],['top','原前三'],['first','原榜首'],['hit','三日触板'],['miss','未触板']],'all');
         const band=select('评分档位',[['all','全部档位'],...[5,4,3,2,1].map(i=>[String(i),'档 '+i])],'all');
@@ -615,10 +634,11 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         const chunks=await Promise.all(files.map(y=>unpack(prefix+v.tag+'-'+y+'.bin')));
         if (request!==ticket) return;
         const rows=chunks.flat().filter(r=>r.day>=from && r.day<to).map(r=>
-          ({...r,...(r[n] && r[n][0]>=to?{[n]:null,status:'跨段'}:{}),
+          ({...r,...(r.start>=to?{start:null,price:null,status:'跨段'}:{}),...(r[n] && r[n][0]>=to?{[n]:null,status:'跨段'}:{}),
              ...(r.exit?.date>=to?{exit:null}:{})}));
         for(const row of rows) {
           row.version=v.tag;
+          row.until=to;
           row.horizon=n;
           row.minuteSet=run===meta.sample_study?'sample':'recent';
         }

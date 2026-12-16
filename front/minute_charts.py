@@ -28,7 +28,6 @@ def pulse_path(bar):
     gaps=[i for i in range(1,len(times)) if _clock(times[i])-_clock(times[i-1])!=1]
     lunch=[i for i in gaps if times[i-1]<'1200'<=times[i]]
     marks={}
-    keep=set(range(0,len(times),5))|{len(times)-1}
     for name,cfg in profiles.items():
         borders=gaps if cfg.strict_clock else lunch
         result=window_score(close,volume,bar['high'],bar['low'],cfg,borders)
@@ -38,10 +37,8 @@ def pulse_path(bar):
             avg=rolling_mean(volume[start:i+1],20)[-1]
             events.append([times[i],round(100*(float(close[i]/close[i-3])-1),2),
                            round(float(volume[i]/avg),2) if avg>0 else 0])
-            keep.update(range(max(0,i-4),min(len(times),i+4)))
         marks[name]=events
-    ix=sorted(keep)
-    return dict(times=[times[i] for i in ix],pct=np.round((close[ix]/close[0]-1)*100,3).tolist(),marks=marks)
+    return dict(times=times,pct=np.round((close/close[0]-1)*100,3).tolist(),marks=marks)
 
 
 def rebound_path(bar,index,values):
@@ -85,12 +82,21 @@ def export(directory,requested,history):
     return sum(map(len,buckets.values()))
 
 
-def live(directory,selections):
+def live(directory,selections,include_archives=False):
     requested=defaultdict(list)
     for key in (PULSE,REBOUND):
-        for day,sel in selections.get(key,{}).items():
-            for s in sel['stocks']:
-                requested[s['code']].append((key,day,s['values']))
+        if key not in selections:
+            continue
+        snapshots=list(selections[key].items())
+        if include_archives:
+            for path in (directory/key/'history').glob('????-??-??.json'):
+                snapshots.append((path.stem,json.loads(path.read_text())))
+        for day,sel in snapshots:
+            for s in sel.get('stocks',[]):
+                values=s.get('values') or {}
+                required=['window_dates'] if key==PULSE else ['fall_start','trough','attack','finish']
+                if all(values.get(f) for f in required):
+                    requested[s['code']].append((key,day,values))
     if requested:
         export(directory,requested,False)
 

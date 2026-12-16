@@ -240,7 +240,7 @@ def main():
                                      data_date, args.replay_days)
     if not args.limit and {'offensive_intraday', 'index_rebound'}.intersection(selections):
         from front.minute_charts import live as export_charts
-        export_charts(data_root, selections)
+        export_charts(data_root, selections, include_archives=bool(args.replay_days))
     quote_codes = set()
     for name in names:
         cls = GENERATORS[name]
