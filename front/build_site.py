@@ -38,6 +38,7 @@ from src.analysis.factor_report import write_json
 from src.analysis.research_signals import VARIANTS
 from src.data.history_fetcher import local_history, benchmark_series
 from config.stock_universe import symbol_for_code
+from front import replay
 from front.strategies import GENERATORS, GENERATOR_CLASSES, DAILY_NAMES, REFERENCE_SOURCES
 from front.strategies.base import BuildContext
 from front.charts import render_kline  # noqa: F401
@@ -121,12 +122,18 @@ def main():
                     help='读取的日K根数（回测 K 线窗口需要覆盖较早的历史交易日期）')
     ap.add_argument('--require-today', action='store_true', help='日更必须覆盖今天，旧行情不发布')
     ap.add_argument('--offline', action='store_true', help='离线构建')
+    ap.add_argument('--replay-reference-days', type=int, default=0,
+                    help='手动从各自冻结的前十分片导入参考与 Astra 历史，仅限完整主板')
     ap.add_argument('--replay-days', type=int, default=0, help='补最近 N 日主策略历史，不改已有日期')
     ap.add_argument('--skip-selection', action='store_true')
     ap.add_argument('--skip-backtest', action='store_true')
     ap.add_argument('--benchmark', default='csi300')
     args = ap.parse_args()
 
+    if args.replay_reference_days and (args.limit or args.skip_selection):
+        ap.error('参考回放需要完整行情和跟踪构建')
+    if min(args.replay_reference_days,args.replay_days)<0:
+        ap.error('历史回放天数不可为负')
     if args.strategies.strip().lower() == 'all':
         names = [c.name for c in GENERATOR_CLASSES]
     elif args.strategies.strip().lower() == 'daily':
@@ -229,6 +236,9 @@ def main():
     active = desk.read(Path(ROOT) / "config" / "research.json")
     selections, themes = desk.select(ctx, [] if args.skip_selection else research_keys,
                                      data_date, args.replay_days)
+    if not args.limit and {'offensive_intraday', 'index_rebound'}.intersection(selections):
+        from front.minute_charts import live as export_charts
+        export_charts(data_root, selections)
     quote_codes = set()
     for name in names:
         cls = GENERATORS[name]
@@ -238,9 +248,8 @@ def main():
         if not args.skip_selection:
             if name in selections:
                 daily = selections[name]
-                for d, payload in daily.items():
-                    if d != data_date:
-                        desk.archive(directory, payload, d)
+                if args.replay_days:
+                    replay.save(directory,{d: payload for d,payload in daily.items() if d!=data_date})
                 sel = daily[data_date]
                 sel.update(display=cls.display, benchmark=gen._bench_payload())
             else:
@@ -285,9 +294,6 @@ def main():
                 write_json(directory/"backtest.json", bt)
                 meta.update(has_backtest=bool(bt.get("available")), backtest_stats=bt.get("stats", {}))
         old_map[name] = meta
-    if not args.skip_selection:
-        desk.write_quotes(data_root, quote_codes, ctx)
-
     # 大盘视图
     try:
         from front.market import build_market_payload
@@ -311,13 +317,24 @@ def main():
         if not summary:
             continue
         if name in SOURCES:
-            old_map[name] = dict(name=name, display=SOURCES[name][0], research_only=True,
+            old_map[name] = dict(old_map.get(name,{}),name=name, display=SOURCES[name][0], research_only=True,
                                  version=summary["selected"], selection_date=summary["end"])
         item = old_map.setdefault(name,dict(name=name, display=GENERATORS[name].display
                                   if name in GENERATORS else SOURCES[name][0], research_only=True))
         item.update(study=run, has_backtest=True)
         selected = next(v for v in summary["versions"] if v["tag"]==summary["selected"])
         item['cuts'] = selected.get('cuts',[])
+        if args.replay_reference_days:
+            replay.import_study(data_root,name,summary,bench_dates,args.replay_reference_days,ctx)
+    if not args.skip_selection:
+        # 日更只延长旧信号的观察时间。不计算参考/按需分时的新候选。
+        for key,item in old_map.items():
+            if key in names or not (data_root/key/'replay.bin').exists() or args.limit:
+                continue
+            kept,used=desk.follow(data_root/key,ctx,bench_dates,args.history_display,data_date)
+            item.update(history_dates=kept,history_total=len(kept),tracking=True)
+            quote_codes.update(used)
+        desk.write_quotes(data_root, quote_codes, ctx)
     # 侧边栏顺序：按 GENERATOR_CLASSES 排序；已从注册表移除的旧策略不再展示
     order = {c.name: i for i, c in enumerate(GENERATOR_CLASSES)}
     order.update({key:len(order)+i for i,key in enumerate(SOURCES)})

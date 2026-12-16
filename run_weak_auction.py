@@ -185,7 +185,6 @@ def main():
     from src.data.observations import database
     from front.charts import kline_payload
     from front import desk
-    from config.stock_universe import is_main_board_code
     from src.analysis.factor_report import write_json
     from src.analysis.strategies.weak_to_strong.config import WeakToStrongConfig
     from src.analysis.strategies.weak_to_strong.signal import (
@@ -362,7 +361,6 @@ def main():
         return 0
 
     sdir = Path(args.out)/"data"/"weak_to_strong"
-    hdir = sdir/"history"
     site_path = sdir.parent/"site.json"
     site = desk.read(site_path)
     if not any(x.get("name") == "weak_to_strong" for x in site.get("strategies", [])):
@@ -370,7 +368,7 @@ def main():
         return 1
     desk.archive(sdir, sel, today)
     write_json(sdir/"selection.json", sel)
-    hist_dates = sorted([f[:-5] for f in os.listdir(hdir) if f.endswith('.json')], reverse=True)
+    hist_dates = desk.track_auction(sdir, sel)
     for s in site.get('strategies', []):
         if s.get('name') == 'weak_to_strong':
             s['selection_count'] = len(stocks)
@@ -379,21 +377,6 @@ def main():
             s['version'] = sel['version']
             s['history_dates'] = hist_dates
             s['history_total'] = len(hist_dates)
-    last_n = hist_dates[:10]
-    matrix = {}
-    for d in last_n:
-        try:
-            hd = json.loads((hdir / (d + '.json')).read_text(encoding='utf-8'))
-        except Exception:
-            continue
-        for st in (hd.get('stocks') or []):
-            if hd.get('is_historical') or not is_main_board_code(st.get("code")):
-                continue
-            c = str(st["code"]).zfill(6)
-            rec = matrix.setdefault(c, {'code': c, 'name': st.get('name', ''), 'hits': {}})
-            rec['hits'][d] = 1
-    codes_sorted = sorted(matrix.values(), key=lambda x: (-len(x['hits']), x['code']))
-    write_json(sdir/"changes.json", {"dates": last_n, "codes": codes_sorted})
     site['generated_at'] = sel['generated_at']
     write_json(site_path, site)
     log.info('已写入 %s（%d 只）', sdir, len(stocks))

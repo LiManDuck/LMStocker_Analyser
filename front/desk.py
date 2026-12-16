@@ -121,7 +121,12 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
                                                   or market[d]["times"][-1] != "1500")
                     if missing:
                         note += "沪深300分钟数据不完整，暂停筛选。"
-                    if (not minute_coverage[d] or missing) and d != day:
+                    # 早期只有个别股票的试采日不构成完整市场截面。
+                    width=3 if version.style=='short' else 1
+                    pos=calendar.index(d)
+                    span=calendar[max(0,pos-width+1):pos+1]
+                    thin=len(span)<width or any(minute_coverage[t]<.8*len(ctx.universe_codes) for t in span)
+                    if (thin or missing) and d != day:
                         del result[key][d]
                         continue
                 result[key][d] = dict(strategy=key, version=version.tag, scan_date=d, count=len(stocks),
@@ -156,28 +161,26 @@ def archive(directory, selection, day, replace=False):
 
 def follow(directory, ctx, calendar, display, day):
     """从快照日的复权收盘开始观察，缺失交易日不前移或补零。"""
-    files = sorted((directory/"history").glob("????-??-??.json"), reverse=True)
-    matrix, tracked, kept, quotes = {}, [], [], set()
+    from .replay import frames
+    matrix, tracked, kept, quotes, manifest = {}, [], [], set(), []
     grid = {d:i for i,d in enumerate(calendar)}
     prior = {(r["day"], r["code"], r.get("version"), r.get("source")): r
              for r in read(directory/"tracking.json").get("rows", [])}
-    for path in files:
-        d = path.stem
-        if d > day:
-            continue
-        payload = read(path)
-        if payload.get("is_historical") or (payload.get("scan_date") and payload["scan_date"] != d):
-            continue
-        kept.append(d)
-        for stock in payload.get("stocks", []):
+    for d,kind,payload in frames(directory,day):
+        primary = not kept or kept[-1]!=d
+        if primary:
+            kept.append(d)
+        manifest.append(dict(day=d,kind=kind,primary=primary,version=payload.get('version') or '旧版',
+                             count=len(payload.get('stocks',[])),source=payload.get('source') or 'legacy'))
+        for rank,stock in enumerate(payload.get("stocks", []),1):
             code = stock["code"]
             if not is_main_board_code(code) or stock.get("is_historical"):
                 continue
-            if len(kept) <= display:
+            if primary and len(kept) <= display:
                 rec = matrix.setdefault(code, dict(code=code, name=stock.get("name",""), hits={}))
                 rec["hits"][d] = 1
             row = dict(day=d, code=code, name=stock.get("name",""), score=stock.get("score"),
-                       rank=stock.get("rank"), version=payload.get("version", "旧版"),
+                       rank=stock.get("rank") or rank, kind=kind, primary=primary, version=payload.get("version") or "旧版",
                        source=payload.get("source", "replay" if payload.get("recomputed") else "legacy"))
             previous = prior.get((d, code, row["version"], row["source"]), {})
             # 已到期的观测独立于滚动行情缓存保存。最新涨跌只允许用当天收盘计算。
@@ -187,10 +190,14 @@ def follow(directory, ctx, calendar, display, day):
             if not h or d not in grid or d not in h.dates:
                 continue
             quotes.add(code)
+            row["available"]=True
             start = h.dates.index(d)
             base = h.closes[start]
             if base <= 0:
                 continue
+            row['signal_close']=round(float(base),3)
+            if h.dates[-1]==day and h.volumes[-1]>0:
+                row['current_close']=round(float(h.closes[-1]),3)
             for n in HORIZONS:
                 row.pop(str(n), None)
             for n in HORIZONS:
@@ -200,12 +207,36 @@ def follow(directory, ctx, calendar, display, day):
                 if h.dates[start+n] != calendar[i] or min(h.volumes[start:start+n+1]) <= 0:
                     break
                 row[str(n)] = round(float(h.closes[start+n]/base-1)*100, 2)
-            if h.dates[-1] == day and day > d:
+            if h.dates[-1] == day and day > d and h.volumes[-1]>0:
                 row["latest"] = round(float(h.closes[-1]/base-1)*100, 2)
-    write_json(directory/"tracking.json", dict(day=day, rows=tracked))
+    write_json(directory/"tracking.json", dict(day=day, rows=tracked,frames=manifest))
     codes = sorted(matrix.values(), key=lambda x: (-len(x["hits"]), x["code"]))
     write_json(directory/"changes.json", dict(dates=kept[:display], codes=codes))
     return kept, quotes
+
+
+def track_auction(directory, selection, display=30):
+    """收盘前保留上一次观察价格，只合并今天的原始竞价快照。"""
+    day=selection['scan_date']
+    previous=read(directory/'tracking.json')
+    manifest=[dict(day=day,kind='history',primary=True,version=selection['version'],
+                   source='auction_live',count=len(selection['stocks']))]
+    manifest.extend(f for f in previous.get('frames',[]) if f['day']<day)
+    rows=[dict(day=day,kind='history',primary=True,version=selection['version'],source='auction_live',
+               rank=s.get('rank') or rank,code=s['code'],name=s['name'],score=s.get('score'))
+          for rank,s in enumerate(selection['stocks'],1) if is_main_board_code(s['code'])]
+    rows.extend(r for r in previous.get('rows',[]) if r['day']<day)
+    dates=[f['day'] for f in manifest if f['primary']]
+    matrix={}
+    for row in rows:
+        if not row.get('primary',True) or row['day'] not in dates[:display]:
+            continue
+        code=row['code']
+        matrix.setdefault(code,dict(code=code,name=row['name'],hits={}))['hits'][row['day']]=1
+    codes=sorted(matrix.values(),key=lambda x:(-len(x['hits']),x['code']))
+    write_json(directory/'changes.json',dict(dates=dates[:display],codes=codes))
+    write_json(directory/'tracking.json',dict(day=previous.get('day','上个收盘日'),frames=manifest,rows=rows))
+    return dates
 
 
 def write_quotes(out, codes, ctx):
