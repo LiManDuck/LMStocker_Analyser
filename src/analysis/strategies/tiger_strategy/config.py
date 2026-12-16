@@ -80,7 +80,7 @@ class ReturnConfig:
     → 默认 buy_mode='b1_open'(B+1开盘买)、sell_mode='open'(卖出日开盘卖) = 开盘到开盘。
     forward_days=[1,2,3] 分别对应持有 1/2/3 个交易日后卖出。
     """
-    buy_mode: str = 'b1_open'               # 'b1_open'(B+1开盘) / 'b1_close'(B+1收盘) / 'b_close'(B收盘)
+    buy_mode: str = 'b1_open'               # 'b1_open'(B+1开盘) / 'b1_close'(B+1收盘)
     sell_mode: str = 'open'                 # 'open'(卖出日开盘) / 'close'(卖出日收盘)
     forward_days: List[int] = field(default_factory=lambda: [1, 2, 3])
     cost_bps: float = 5.0                   # 单边交易成本(bps)，往返扣 2×cost

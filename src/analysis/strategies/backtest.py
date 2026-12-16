@@ -114,7 +114,7 @@ class StrategyBacktester:
     def _backtest_one(self, strategy: Strategy, code: str,
                       history: StockHistory,
                       benchmark_closes=None) -> List[SignalTrade]:
-        from ..research_signals import WEAK, local_events
+        from ..research_signals import local_events
         version = getattr(self, "versions", {}).get(strategy.name)
         if version:
             signals = local_events(strategy, version, code, history, benchmark_closes)
@@ -129,7 +129,7 @@ class StrategyBacktester:
             b = sig.signal_index
             if b < 0 or b >= n:
                 continue
-            entry = b if strategy.name == WEAK else b + 1
+            entry = b + 1
             if entry >= n:
                 continue
             buy_price = float(history.opens[entry])

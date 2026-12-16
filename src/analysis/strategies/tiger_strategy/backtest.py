@@ -77,9 +77,8 @@ class TigerBacktester:
                 if buy_idx >= n:
                     continue
                 buy = float(closes[buy_idx])
-            else:  # b_close
-                buy_idx = b
-                buy = float(closes[b])
+            else:
+                raise ValueError("买入仅支持信号次日 b1_open 或 b1_close")
             if buy <= 0:
                 continue
             out.append({

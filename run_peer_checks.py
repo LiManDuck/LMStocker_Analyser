@@ -105,7 +105,7 @@ def check(db, panel, out):
                          ('三方可比首笔',true is not None and first>=1.5)]:
             if passed: groups[k].append((d,i,j))
     summary['auction'] = {k:dict(n=len(rows), days=len({d for d,_,_ in rows}),
-        **{'T'+str(n):performance([(d,y) for d,i,j in rows if np.isfinite(y:=future(panel.values,i,0,n)[j])])
+        **{'T'+str(n):performance([(d,y) for d,i,j in rows if np.isfinite(y:=future(panel.values,i,1,n)[j])])
            for n in (1,3,5)}) for k,rows in groups.items()}
     summary['auction']['verified_codes'] = len(real)
     write_json(out/'checks.json',summary)

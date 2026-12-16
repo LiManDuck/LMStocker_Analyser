@@ -7,7 +7,6 @@ from pathlib import Path
 
 import numpy as np
 
-from .research_signals import WEAK, PULSE
 from .reliability import reliability, rank_choice
 
 HORIZONS = (1, 3, 5, 10, 20)
@@ -24,11 +23,11 @@ def load_prices(db):
     return result
 
 
-def trajectory(prices, calendar, code, day, opening=False):
-    """按共同交易日历定位，缺口不顺延。开盘信号只作参考价观察。"""
+def trajectory(prices, calendar, code, day):
+    """按共同交易日历定位，缺口不顺延。含竞价在内，一律使用下一交易日开盘。"""
     index, mo, _, _, mc, _ = prices["index"]
     ix, op, hi, lo, close, volume = prices[code]
-    entry = index[day] + (0 if opening else 1)
+    entry = index[day] + 1
     if entry >= len(calendar):
         return {"status": "待开盘"}
     start = calendar[entry]
@@ -94,7 +93,7 @@ def version_report(db, key, cfg, prices, calendar, memo):
         date = day
         pair = (code, day)
         if pair not in memo:
-            memo[pair] = trajectory(prices, calendar, code, day, key == WEAK)
+            memo[pair] = trajectory(prices, calendar, code, day)
         rows.append(dict(day=day, code=code, score=score, rank=rank, **memo[pair]))
     train = [r["score"] for r in rows if PERIODS["train"][0] <= r["day"] < PERIODS["train"][1]]
     lo, hi = np.quantile(train, [.3, .7]).tolist() if train else (0., 0.)
@@ -145,6 +144,7 @@ def report(path: Path, output: Path):
     meta = {k: json.loads(v) for k,v in db.execute("SELECT * FROM meta")}
     prices = load_prices(db)
     calendar = list(prices["index"][0])
+    meta["entry_rule"] = "next_open"
     stocks = meta.pop("stocks")
     specs = meta.pop("versions")
     for key, variants in specs.items():

@@ -131,7 +131,7 @@ def main():
     parser.add_argument('--preset', default='default', choices=list(PRESETS.keys()),
                         help='参数预设；默认 default(陶博士2.0)')
     parser.add_argument('--buy-mode', default='b1_open',
-                        choices=['b1_open', 'b1_close', 'b_close'],
+                        choices=['b1_open', 'b1_close'],
                         help='买入时机；默认 b1_open(信号次日开盘)')
     parser.add_argument('--sell-mode', default='open', choices=['open', 'close'],
                         help='卖出价基准；默认 open')

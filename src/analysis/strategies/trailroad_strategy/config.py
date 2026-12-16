@@ -106,7 +106,7 @@ class ReturnConfig:
 
     买入/卖出时机 + 持有天数。
     """
-    buy_mode: str = 'b1_open'             # 'b1_open'(信号日次日开盘) / 'b1_close'(次日收盘) / 'b_close'(当日收盘)
+    buy_mode: str = 'b1_open'             # 'b1_open'(信号日次日开盘) / 'b1_close'(次日收盘)
     sell_mode: str = 'open'               # 'open'(卖出日开盘) / 'close'(卖出日收盘)
     forward_days: List[int] = field(default_factory=lambda: [1, 2, 3, 5, 10])
     cost_bps: float = 5.0                 # 单边交易成本(bps)，往返扣 2×cost

@@ -19,7 +19,7 @@ taiger_strategy 超参数搜索（阶段1 重做版）。
 另生成 频率-收益 散点图 frequency_vs_return.html（纯 HTML+SVG，无 matplotlib 依赖）。
 
 回测维度（params 中，非策略超参）：
-  - buy_mode: 'b1_open'(B+1开盘买入,默认) / 'b1_close'(B+1收盘买入) / 'b_close'(B收盘买入,对照)
+  - buy_mode: 'b1_open'(B+1开盘买入,默认) / 'b1_close'(B+1收盘买入)
   - trend_ma: None / 20 / 60 —— B日收盘须站上该均线才入选(趋势过滤)
 
 用法：
@@ -81,7 +81,7 @@ GRID_STAGE1 = {
 
 # 诊断：严格参数 + B日收盘买入(对照B+1)，隔离"第二天买入"本身的影响
 GRID_DIAG = {
-    'buy_mode': ['b_close'],                  # 对照组：B日收盘买入(非B+1)
+    'buy_mode': ['b1_open'],                  # 次日开盘对照
     'trend_ma': [None, 20],
     'price_change_pct': [8.0, 9.0, 10.0],
     'volume_mult': [2.0, 2.5],
@@ -106,7 +106,7 @@ GRID_BOTTOM = {
 
 # 放宽参数 + 底部前提：测底部过滤对"已知可用"的放宽策略是否有加持
 GRID_RELAXED_BOTTOM = {
-    'buy_mode': ['b_close', 'b1_close'],
+    'buy_mode': ['b1_close'],
     'trend_ma': [None],
     'price_change_pct': [6.0],
     'volume_mult': [1.2],
@@ -121,7 +121,7 @@ GRID_RELAXED_BOTTOM = {
 # 真实洗盘条件（阶段1第4轮）：在已标定最优(放宽+底部q0.6)上叠加"A→B间须实质回撤"。
 # 对照 washout_enabled=False(基线) vs True(开洗盘)，并扫回撤阈值 -2%/-3%/-5%。
 GRID_WASHOUT = {
-    'buy_mode': ['b1_close', 'b_close'],            # B+1收(最优) vs B收(对照)
+    'buy_mode': ['b1_close'],            # B+1收(最优)
     'trend_ma': [None],
     'price_change_pct': [6.0],
     'volume_mult': [1.2],
@@ -172,7 +172,7 @@ GRID_FULL = {
 
 # 增强：买入时机 × 趋势过滤 × 超参(聚焦甜点区)
 GRID_ENHANCED = {
-    'buy_mode': ['b_close', 'b1_open'],
+    'buy_mode': ['b1_open'],
     'trend_ma': [None, 20, 60],
     'price_change_pct': [5.0, 6.0, 7.0],
     'volume_mult': [1.2, 1.5],
@@ -183,7 +183,7 @@ GRID_ENHANCED = {
 
 # 全A股缩减网格(控时)
 GRID_ASHARE = {
-    'buy_mode': ['b_close', 'b1_open'],
+    'buy_mode': ['b1_open'],
     'trend_ma': [None, 20],
     'price_change_pct': [6.0, 7.0],
     'volume_mult': [1.2, 1.5],
@@ -210,11 +210,11 @@ def _compute_entries(params, history_map, bench):
     """枚举信号 → 趋势过滤 → 算买入日 buy_idx 与买入价。
 
     返回 entries: [(code, sig, buy_price, buy_idx)]。
-    buy_idx = b (b_close) 或 b+1 (b1_open / b1_close)，forward 相对它计算。
+    buy_idx = b+1 (b1_open / b1_close)，forward 相对它计算。
     """
     STRATEGY_PARAMS['tiger_strategy'] = params
     strat = TigerStrategy()
-    buy_mode = params.get('buy_mode', 'b_close')
+    buy_mode = params.get('buy_mode', 'b1_open')
     trend_ma = params.get('trend_ma', None)
     entry_confirm = params.get('entry_confirm', False)  # 入场确认：B+1 须站上 B 收盘才买
 
@@ -254,15 +254,13 @@ def _compute_entries(params, history_map, bench):
                 if buy_idx >= n:
                     continue
                 buy = float(closes[buy_idx])
-            else:  # b_close
-                buy_idx = b
-                buy = float(closes[b])
+            else:
+                raise ValueError('仅允许信号次日买入')
             if buy <= 0:
                 continue
             # 入场确认（实验F，执行端逻辑，不进策略常量）：
             #   b1_close: B+1 收盘须 > B 收盘（突破次日维持强势，过滤高开低走）
             #   b1_open : B+1 开盘须 > B 收盘（跳空确认）
-            #   b_close : 不适用（买入时无 B+1 信息），忽略
             if entry_confirm and buy_mode in ('b1_close', 'b1_open'):
                 if buy_mode == 'b1_close':
                     if closes[buy_idx] <= closes[b]:
@@ -281,7 +279,7 @@ def evaluate(params, history_map, bench, total_days):
     """
     entries = _compute_entries(params, history_map, bench)
     cost = COST_BPS / 1e4
-    buy_mode = params.get('buy_mode', 'b_close')
+    buy_mode = params.get('buy_mode', 'b1_open')
     trend_ma = params.get('trend_ma', None)
 
     sig_dates = set(sig.signal_date for _, sig, _, _ in entries)
@@ -355,7 +353,7 @@ def collect_best_trades(params, history_map, bench):
 
 
 def _fmt_buy(m):
-    return {'b_close': 'B收', 'b1_open': 'B1开', 'b1_close': 'B1收'}.get(m, m)
+    return {'b1_open': 'B1开', 'b1_close': 'B1收'}.get(m, m)
 
 
 def _fmt_trend(t):
@@ -525,7 +523,7 @@ def save_results(results, history_map, bench, grid_name, elapsed, universe):
     lines = []
     lines.append(f"# taiger_strategy 超参搜索排名（{grid_name} 网格，{len(results)} 组）\n")
     lines.append(f"- 股票池: {universe}  深历史: {HISTORY_COUNT} 日  成本: 双边 {COST_BPS}bps")
-    lines.append(f"- buy_mode: B收=B日收盘 / B1开=B+1日开盘 / B1收=B+1日收盘 (用户spec=第二天买入)")
+    lines.append(f"- buy_mode: B1开=B+1日开盘 / B1收=B+1日收盘 (用户spec=第二天买入)")
     lines.append(f"- trend_ma: B日收盘须站上该均线(趋势过滤)")
     lines.append(f"- forward 相对【买入日】计算: sell_idx=buy_idx+fwd (f1=买入次日, f2=后两天, f3=后三天)")
     lines.append(f"- 排序: forward=2 隔两天卖出均收 降序；用户允许低频(10-20天/信号可接受)\n")
@@ -576,7 +574,7 @@ def save_results(results, history_map, bench, grid_name, elapsed, universe):
         p = best['params']
         f1, f2d, f3d = best['forward']['1'], best['forward']['2'], best['forward']['3']
         sm.append("```python")
-        sm.append(f"buy_mode         = '{best['buy_mode']}'   # B1开=B+1开盘 / B1收=B+1收盘 / B收=B收盘")
+        sm.append(f"buy_mode         = '{best['buy_mode']}'   # B1开=B+1开盘 / B1收=B+1收盘")
         sm.append(f"trend_ma         = {best['trend_ma']}            # None/20/60 趋势过滤")
         sm.append(f"price_change_pct = {p['price_change_pct']}      # 放量大涨日 涨幅>该值(%)")
         sm.append(f"volume_mult      = {p['volume_mult']}       # 量 ≥ 该倍 × 前N日均量")

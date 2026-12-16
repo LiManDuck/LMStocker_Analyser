@@ -50,7 +50,7 @@ def write_trades_csv(ranked, stats, out_dir):
     with open(path, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
         header = ["code", "name", "signal_date", "limit_up_5d", "limit_up_10d",
-                  "open_up_pct", "vol_ratio", "y_close", "buy_price",
+                  "open_up_pct", "vol_ratio", "y_close", "buy_date", "buy_price",
                   "exit_date", "exit_price", "exit_reason", "holding_days",
                   "ret_pct", "max_gain_pct", "max_dd_pct"]
         header += ["fwd_%d_ret_pct" % T for T in stats.horizons]
@@ -58,7 +58,7 @@ def write_trades_csv(ranked, stats, out_dir):
         for t in ranked:
             row = [t.code, t.name, t.signal_date, t.limit_up_5d, t.limit_up_10d,
                    "%.2f" % t.open_up_pct, "%.2f" % t.vol_ratio, "%.4f" % t.y_close,
-                   "%.4f" % t.buy_price, t.exit_date, "%.4f" % t.exit_price, t.exit_reason,
+                   t.buy_date, "%.4f" % t.buy_price, t.exit_date, "%.4f" % t.exit_price, t.exit_reason,
                    t.holding_days, "%.4f" % t.ret_pct, "%.4f" % t.max_gain_pct, "%.4f" % t.max_dd_pct]
             for T in stats.horizons:
                 v = t.forward.get(T)
@@ -142,16 +142,16 @@ def write_report(ranked, stats, cfg, out_dir, total_codes, total_days, chart_lis
         "2. 已走弱：昨日收绿线（阴线 close < open）。",
         "3. 转强触发：今日高开 >= %.1f 个点，且昨日量比 >= %.1f。" % (cfg.open_up_pct, cfg.vol_ratio),
         "4. 剔除开盘即涨停（一字/竞价涨停，买不进）。",
-        "5. 买入：信号日开盘价；卖出：%s。" % ("固定持有 %d 个交易日" % cfg.max_hold_days if getattr(cfg, "exit_mode", "fixed_hold") == "fixed_hold" else "盘中跌-%.1f%%止损" % cfg.drop_exit_pct),
+        "5. 买入：信号次日开盘价；卖出：%s。" % ("固定持有 %d 个交易日" % cfg.max_hold_days if getattr(cfg, "exit_mode", "fixed_hold") == "fixed_hold" else "盘中跌-%.1f%%止损" % cfg.drop_exit_pct),
         "",
-        "> 历史研究使用昨日量/昨日之前%d日均量，当日开盘价仅作走势观察基准。" % cfg.vol_avg_days,
+        "> 历史研究使用昨日量/昨日之前%d日均量，当日开盘价仅用于筛选，收益从次日开盘起算。" % cfg.vol_avg_days,
         "",
         "## 配置",
         "~~~json",
         json.dumps(cfg.to_dict(), ensure_ascii=False, indent=2),
         "~~~",
         "",
-        "## 卖出统计（相对信号日开盘买入价）",
+        "## 卖出统计（相对信号次日开盘买入价）",
         "| 指标 | 数值 |",
         "|:--|--:|",
     ]
@@ -168,7 +168,7 @@ def write_report(ranked, stats, cfg, out_dir, total_codes, total_days, chart_lis
             "| 平均持有 / 中位持有(交易日) | %.1f / %.1f |" % (r.get("avg_holding_days", 0), r.get("median_holding_days", 0)),
             "| 夏普 | %.3f |" % r.get("sharpe", 0),
         ]
-    Ld += ["", "## 各观察期收盘涨幅（相对信号日开盘买入价）",
+    Ld += ["", "## 各观察期收盘涨幅（相对信号次日开盘买入价）",
           "| 观察期(交易日) | 有效 | 胜率 | 平均 | 中位 | 超+20% | 超+50% |",
           "|:--|--:|--:|--:|--:|--:|--:|"]
     for T in stats.horizons:
@@ -191,12 +191,12 @@ def write_report(ranked, stats, cfg, out_dir, total_codes, total_days, chart_lis
             "### %d. %s %s — 收益 %+.2f%%　持有 %d 日（%s）" % (i + 1, t.code, t.name, t.ret_pct, t.holding_days, reason),
             "",
             "- 信号日: %s　高开 %+.2f%%　量比 %.2fx　近5日涨停%d次/近10日%d次" % (t.signal_date, t.open_up_pct, t.vol_ratio, t.limit_up_5d, t.limit_up_10d),
-            "- 买入: %s 开盘价 %.2f　卖出: %s @ %.2f" % (t.signal_date, t.buy_price, t.exit_date, t.exit_price),
+            "- 买入: %s 开盘价 %.2f　卖出: %s @ %.2f" % (t.buy_date, t.buy_price, t.exit_date, t.exit_price),
             "",
             "![%s %s](%s)" % (t.code, t.name, img),
             "",
         ]
-    Ld += ["", "_注: 涨幅均相对信号日开盘价, 未扣交易成本; 仅供参考, 不构成投资建议._", ""]
+    Ld += ["", "_注: 涨幅均相对信号次日开盘价, 未扣交易成本; 仅供参考, 不构成投资建议._", ""]
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(Ld))
     return path

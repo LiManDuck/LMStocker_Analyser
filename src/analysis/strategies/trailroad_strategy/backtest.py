@@ -80,8 +80,7 @@ class RailroadBacktester:
                     continue
                 buy = float(closes[buy_idx])
             else:
-                buy_idx = b
-                buy = float(closes[b])
+                raise ValueError("买入仅支持信号次日 b1_open 或 b1_close")
             if buy <= 0:
                 continue
             out.append({

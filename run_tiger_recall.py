@@ -104,8 +104,8 @@ def main():
     parser.add_argument('--preset', default='spec', choices=list(PRESETS.keys()),
                         help='参数预设: spec(阶段2默认) / calibrated(阶段1标定最优)；默认 spec')
     parser.add_argument('--buy-mode', default='b1_open',
-                        choices=['b1_open', 'b1_close', 'b_close'],
-                        help='买入时机: b1_open(B+1开盘,默认) / b1_close(B+1收盘) / b_close(B收盘,对照)')
+                        choices=['b1_open', 'b1_close'],
+                        help='买入时机: b1_open(B+1开盘,默认) / b1_close(B+1收盘)')
     parser.add_argument('--sell-mode', default='open', choices=['open', 'close'],
                         help='卖出价基准: open(卖出日开盘,默认) / close(收盘)')
     parser.add_argument('--forward-days', default='1,2,3',

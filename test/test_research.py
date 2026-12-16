@@ -90,6 +90,22 @@ class ResearchTests(unittest.TestCase):
         p.values[150:]*=2
         self.assertEqual(a,run())
 
+    def test_every_signal_enters_next_session(self):
+        from src.analysis.factor_report import trajectory
+        from src.analysis.strategies.weak_to_strong.backtest import WeakToStrongBacktester
+        h=hist([10.,10.,10.3,10.4,11.])
+        grid={d:i for i,d in enumerate(h.dates)}
+        bars=(grid,h.opens,h.highs,h.lows,h.closes,h.volumes)
+        prices={'index':bars,'600001':bars}
+        rec=trajectory(prices,h.dates,'600001','1')
+        self.assertEqual((rec['start'],rec['price'],rec['1'][0]),('2',10.3,'3'))
+        self.assertNotIn('start',trajectory(prices,h.dates,'600001','4'))
+        signal=StrategySignal('600001','1',1,2,{})
+        with patch('src.analysis.strategies.weak_to_strong.backtest.find_signals',return_value=[signal]):
+            self.assertEqual(WeakToStrongBacktester()._entries('600001',h)[0]['buy_idx'],2)
+        h.volumes[2]=0
+        self.assertNotIn('start',trajectory(prices,h.dates,'600001','1'))
+
     def test_weak_no_same_day_close(self):
         h=hist([10.]*32)
         v=dict(open_up_pct=1.6,limit_up_10d=1)
