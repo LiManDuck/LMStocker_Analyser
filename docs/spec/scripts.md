@@ -5,7 +5,7 @@
 ## 日常入口
 
 ```bash
-# 主表、市场、重拉日线和站点。默认跳过进攻分时
+# 主表、市场、重拉日线和站点。默认跳过两项分时
 python run_daily_update.py
 
 # 收盘后另行积累板块、首笔量及分钟线，可重复运行
@@ -62,7 +62,7 @@ python run_recompute.py --strategies tiger_capture,railroad_strategy \
 python run_weak_auction.py --dry-run
 ```
 
-补算默认 `--days 10`，`all` 不含分钟策略，指定 offensive_intraday 时必须有分钟历史。`--force` 会替换普通历史，同日实时竞价保留。早盘脚本无当日有效报价时停止写入。去掉 `--dry-run` 会更新本地选股和导航，收盘构建补充跟踪。
+补算默认 `--days 10`，`all` 不含分钟策略，指定 offensive_intraday 或 index_rebound 时必须有分钟历史。`--force` 会替换普通历史，同日实时竞价保留。早盘脚本无当日有效报价时停止写入。去掉 `--dry-run` 会更新本地选股和导航，收盘构建补充跟踪。
 
 ## 旧入口与本机定时
 
@@ -73,7 +73,7 @@ python run_weak_auction.py --dry-run
 
 ## 第二轮更新
 
-见[完整脚本清单](../脚本索引.md)。日更调用 `--strategies daily`，默认七项，显式 `--include-minute` 可加进攻分时。参考组不选股、不重算、不写入日报。下班后采集使用 `--require-today`，行情不是上海当天日期会停止发布。指定 `--skip-history` 明确离线，日期核验由操作者负责。09:25 只读本地前收盘日线，报价迟到时在竞价窗口最多取四次，候选盘前量记入 auction_open.snapshot。清空结果和行情缺失分开，后者保留旧版。两条任务共用 scripts/publish_site.py，部署使用原环境，Node 目录加入 PATH，超时 600 秒。站点为[正式 Worker](https://tocker-front.limanduck.workers.dev/)。
+见[完整脚本清单](../脚本索引.md)。日更调用 `--strategies daily`，默认七项，显式 `--include-minute` 可加两项分时。参考组不选股、不重算、不写入日报。下班后采集使用 `--require-today`，行情不是上海当天日期会停止发布。指定 `--skip-history` 明确离线，日期核验由操作者负责。09:25 只读本地前收盘日线，报价迟到时在竞价窗口最多取四次，候选盘前量记入 auction_open.snapshot。清空结果和行情缺失分开，后者保留旧版。两条任务共用 scripts/publish_site.py，部署使用原环境，Node 目录加入 PATH，超时 600 秒。站点为[正式 Worker](https://tocker-front.limanduck.workers.dev/)。
 
 ### 人工研究命令
 
@@ -101,3 +101,28 @@ python -m unittest discover -s test -p 'test_*.py'
 ```
 
 `run_reference_study.py` 不加 `--listing-only` 时运行全部移植和三个旧动量策略。次新为 S2，其余为 S1。归档前检查 [策略总表](../strategies/README.md) 的逐版链接及文档差异。首次使用已存在编号的历史报告应只用 `--report-only`，不要用新行情改写原始版本。
+
+## 冻结分钟实验
+
+已有 `cache/minute_history.sqlite3` 时可跳过归档。以下是建库与重跑方法，需已有 `main-r2-20261215.sqlite3` 和 [历史日线源](data_sources.md#历史分钟档案)。示例使用新批次名，已有快照不会覆盖。近期研究限定 2026-12-04 至 12-15，修改日期或数据源时请另开批次。
+
+```sh
+python -m pip install -r scripts/requirements-research.txt
+python -m scripts.float_history
+python -m scripts.sample_minutes --count 160
+# 已经有下载文件时只做增量入库
+python -m scripts.sample_minutes --import-only
+python run_pulse_study.py --run pulse-check
+python run_minute_study.py --run minute-check --history
+python run_minute_study.py --run minute-latest-check
+python -m scripts.reprice_weak --run weak-next-check
+python -m front.study pulse-check --price-run main-r2-20261215
+```
+
+原始需求记录见[分时研究](../research/minute-20261216/README.md)。下载中断可重新执行，`--mirror` 使用相同提交号的镜像。分钟研究与小票实验均可先加 `--prepare` 增量预计算，不冻结不完整样本。以配置中的批次重建报告与选股时，在根目录执行以下命令。前端只读取已导出的研究，交易日不完整时不要覆盖生产选股。
+
+```sh
+python -m scripts.strategy_results --runs pulse-short-20261216 minute-history-20261216 minute-recent-20261216 weak-next-20261216
+python -m front.build_site --offline --strategies offensive_intraday,index_rebound --replay-days 8 --out ../LMStocker_front
+python -m front.build_site --offline --strategies daily --skip-selection --out ../LMStocker_front
+```

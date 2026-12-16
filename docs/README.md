@@ -6,7 +6,8 @@
 
 | 问题 | 入口 |
 |---|---|
-| 每个策略如何打分、何时改过、哪版在用 | [37 项策略说明](strategies/README.md)，按 core、astra、khunter、sequoia-x、legacy 分类。说明页按版本链接 `results/批次/版本.md` |
+| 分时如何入库、筛选和退出 | [分时权重、止跌后进攻与首板退出](research/minute-20261216/README.md) 和 [本地分钟库](spec/data_sources.md#历史分钟档案) |
+| 每个策略如何打分、何时改过、哪版在用 | [38 项策略说明](strategies/README.md)，按 core、astra、khunter、sequoia-x、legacy 分类。说明页按版本链接 `results/批次/版本.md` |
 | 排名靠前、分数又高的样本是否稳定 | [八项主策略 P1–P5](research/rank-p5-20261216/README.md) 和 [设计依据](research/rank-p5-20261216/design.md)。单版示例见[火车轨 P2](strategies/core/railroad_strategy/results/rank-p5-20261216/P2.md) |
 | 行业、日线、短线题材、指数和组合实验 | [Astra 实验](research/astra-20261216/README.md) 和 [预案](research/astra-20261216/design.md)，含独立历史复核、同业与竞价覆盖 |
 | 之前的选版依据与失效案例 | [主板专项](spec/factor_study.md)、[原版本表](research/main-r2-20261215/versions.csv) 和 [虎捕追加实验](research/tiger-r3-20261215/versions.csv) |

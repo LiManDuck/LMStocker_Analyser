@@ -1,0 +1,301 @@
+﻿strategy,version,selected,note,period,scope,horizon,signals,blocked,n,days,mean,median,excess,daily_excess,win,peak,trough,tail,hit,fail
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,test,horizons,1,136,0,136,4,2.376,1.935,2.285,1.055,84.559,5.373,-1.546,-1.731,41.176,5.147
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,test,horizons,3,136,0,114,2,5.733,5.155,5.766,4.729,92.982,8.009,-1.55,0.865,71.93,5.263
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,test,horizons,5,136,0,114,2,5.958,5.006,6.013,4.583,90.351,10.392,-1.711,0.791,85.965,7.018
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,test,horizons,10,136,0,0,0,,,,,,,,,,
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,test,horizons,20,136,0,0,0,,,,,,,,,,
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,test,top,1,136,0,12,4,1.078,1.192,0.821,0.821,75.0,4.719,-3.864,-4.949,25.0,41.667
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,test,top,3,136,0,6,2,1.61,1.031,1.39,1.39,50.0,7.498,-6.139,-10.492,50.0,50.0
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,test,top,5,136,0,6,2,0.192,-0.325,0.186,0.186,50.0,9.077,-6.974,-12.763,66.667,50.0
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,test,top,10,136,0,0,0,,,,,,,,,,
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,test,top,20,136,0,0,0,,,,,,,,,,
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,all,horizons,1,136,0,136,4,2.376,1.935,2.285,1.055,84.559,5.373,-1.546,-1.731,41.176,5.147
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,all,horizons,3,136,0,114,2,5.733,5.155,5.766,4.729,92.982,8.009,-1.55,0.865,71.93,5.263
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,all,horizons,5,136,0,114,2,5.958,5.006,6.013,4.583,90.351,10.392,-1.711,0.791,85.965,7.018
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,all,horizons,10,136,0,0,0,,,,,,,,,,
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,all,horizons,20,136,0,0,0,,,,,,,,,,
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,all,top,1,136,0,12,4,1.078,1.192,0.821,0.821,75.0,4.719,-3.864,-4.949,25.0,41.667
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,all,top,3,136,0,6,2,1.61,1.031,1.39,1.39,50.0,7.498,-6.139,-10.492,50.0,50.0
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,all,top,5,136,0,6,2,0.192,-0.325,0.186,0.186,50.0,9.077,-6.974,-12.763,66.667,50.0
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,all,top,10,136,0,0,0,,,,,,,,,,
+index_rebound,B1,True,五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%,all,top,20,136,0,0,0,,,,,,,,,,
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,test,horizons,1,66,0,66,4,2.627,1.741,2.543,1.815,89.394,5.714,-1.528,-0.766,45.455,7.576
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,test,horizons,3,66,0,58,2,5.557,5.569,5.592,3.945,93.103,8.172,-1.597,1.078,70.69,6.897
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,test,horizons,5,66,0,58,2,4.318,4.977,4.374,1.858,87.931,9.484,-1.865,-1.397,84.483,8.621
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,test,horizons,10,66,0,0,0,,,,,,,,,,
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,test,horizons,20,66,0,0,0,,,,,,,,,,
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,test,top,1,66,0,10,4,-0.686,0.707,-0.882,-0.263,70.0,3.284,-3.973,-5.752,20.0,40.0
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,test,top,3,66,0,6,2,-1.387,1.031,-1.607,-1.607,50.0,4.222,-6.101,-10.492,50.0,50.0
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,test,top,5,66,0,6,2,-2.221,-0.325,-2.227,-2.227,50.0,5.335,-6.936,-12.763,66.667,50.0
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,test,top,10,66,0,0,0,,,,,,,,,,
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,test,top,20,66,0,0,0,,,,,,,,,,
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,all,horizons,1,66,0,66,4,2.627,1.741,2.543,1.815,89.394,5.714,-1.528,-0.766,45.455,7.576
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,all,horizons,3,66,0,58,2,5.557,5.569,5.592,3.945,93.103,8.172,-1.597,1.078,70.69,6.897
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,all,horizons,5,66,0,58,2,4.318,4.977,4.374,1.858,87.931,9.484,-1.865,-1.397,84.483,8.621
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,all,horizons,10,66,0,0,0,,,,,,,,,,
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,all,horizons,20,66,0,0,0,,,,,,,,,,
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,all,top,1,66,0,10,4,-0.686,0.707,-0.882,-0.263,70.0,3.284,-3.973,-5.752,20.0,40.0
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,all,top,3,66,0,6,2,-1.387,1.031,-1.607,-1.607,50.0,4.222,-6.101,-10.492,50.0,50.0
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,all,top,5,66,0,6,2,-2.221,-0.325,-2.227,-2.227,50.0,5.335,-6.936,-12.763,66.667,50.0
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,all,top,10,66,0,0,0,,,,,,,,,,
+index_rebound,B2,False,缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度,all,top,20,66,0,0,0,,,,,,,,,,
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,test,horizons,1,780,0,520,4,0.928,0.662,0.83,0.721,58.269,4.774,-2.995,-4.312,32.692,17.885
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,test,horizons,3,780,0,219,2,1.963,1.041,2.26,2.171,59.817,7.464,-3.793,-4.516,50.685,25.571
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,test,horizons,5,780,0,0,0,,,,,,,,,,
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,test,horizons,10,780,0,0,0,,,,,,,,,,
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,test,horizons,20,780,0,0,0,,,,,,,,,,
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,test,top,1,780,0,12,4,-0.189,0.687,-0.307,-0.307,58.333,6.709,-4.897,-8.976,50.0,41.667
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,test,top,3,780,0,6,2,-10.157,-8.664,-9.924,-9.924,16.667,7.943,-11.763,-22.083,83.333,66.667
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,test,top,5,780,0,0,0,,,,,,,,,,
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,test,top,10,780,0,0,0,,,,,,,,,,
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,test,top,20,780,0,0,0,,,,,,,,,,
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,all,horizons,1,780,0,520,4,0.928,0.662,0.83,0.721,58.269,4.774,-2.995,-4.312,32.692,17.885
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,all,horizons,3,780,0,219,2,1.963,1.041,2.26,2.171,59.817,7.464,-3.793,-4.516,50.685,25.571
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,all,horizons,5,780,0,0,0,,,,,,,,,,
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,all,horizons,10,780,0,0,0,,,,,,,,,,
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,all,horizons,20,780,0,0,0,,,,,,,,,,
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,all,top,1,780,0,12,4,-0.189,0.687,-0.307,-0.307,58.333,6.709,-4.897,-8.976,50.0,41.667
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,all,top,3,780,0,6,2,-10.157,-8.664,-9.924,-9.924,16.667,7.943,-11.763,-22.083,83.333,66.667
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,all,top,5,780,0,0,0,,,,,,,,,,
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,all,top,10,780,0,0,0,,,,,,,,,,
+offensive_intraday,v3,True,连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停,all,top,20,780,0,0,0,,,,,,,,,,
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,test,horizons,1,639,1,436,4,0.853,0.662,0.726,0.615,58.486,4.828,-3.102,-4.292,33.486,17.89
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,test,horizons,3,639,1,186,2,1.756,1.033,2.034,1.989,60.753,7.349,-3.914,-5.296,52.688,27.957
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,test,horizons,5,639,1,0,0,,,,,,,,,,
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,test,horizons,10,639,1,0,0,,,,,,,,,,
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,test,horizons,20,639,1,0,0,,,,,,,,,,
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,test,top,1,639,1,12,4,-0.572,-1.078,-0.69,-0.69,33.333,5.616,-4.249,-2.648,50.0,33.333
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,test,top,3,639,1,6,2,0.738,-2.41,0.971,0.971,33.333,6.992,-6.096,-5.238,50.0,66.667
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,test,top,5,639,1,0,0,,,,,,,,,,
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,test,top,10,639,1,0,0,,,,,,,,,,
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,test,top,20,639,1,0,0,,,,,,,,,,
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,all,horizons,1,639,1,436,4,0.853,0.662,0.726,0.615,58.486,4.828,-3.102,-4.292,33.486,17.89
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,all,horizons,3,639,1,186,2,1.756,1.033,2.034,1.989,60.753,7.349,-3.914,-5.296,52.688,27.957
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,all,horizons,5,639,1,0,0,,,,,,,,,,
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,all,horizons,10,639,1,0,0,,,,,,,,,,
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,all,horizons,20,639,1,0,0,,,,,,,,,,
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,all,top,1,639,1,12,4,-0.572,-1.078,-0.69,-0.69,33.333,5.616,-4.249,-2.648,50.0,33.333
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,all,top,3,639,1,6,2,0.738,-2.41,0.971,0.971,33.333,6.992,-6.096,-5.238,50.0,66.667
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,all,top,5,639,1,0,0,,,,,,,,,,
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,all,top,10,639,1,0,0,,,,,,,,,,
+offensive_intraday,v4a,False,脉冲涨幅 > 1.2%，至少 3 次,all,top,20,639,1,0,0,,,,,,,,,,
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,test,horizons,1,645,0,436,4,0.91,0.618,0.814,0.713,57.11,4.683,-3.009,-4.23,32.11,16.514
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,test,horizons,3,645,0,189,2,2.097,1.036,2.389,2.366,60.847,7.471,-3.775,-4.518,49.735,25.397
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,test,horizons,5,645,0,0,0,,,,,,,,,,
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,test,horizons,10,645,0,0,0,,,,,,,,,,
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,test,horizons,20,645,0,0,0,,,,,,,,,,
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,test,top,1,645,0,12,4,-0.668,-0.372,-0.786,-0.786,50.0,6.267,-5.037,-9.052,50.0,33.333
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,test,top,3,645,0,6,2,-10.157,-8.664,-9.924,-9.924,16.667,7.943,-11.763,-22.083,83.333,66.667
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,test,top,5,645,0,0,0,,,,,,,,,,
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,test,top,10,645,0,0,0,,,,,,,,,,
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,test,top,20,645,0,0,0,,,,,,,,,,
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,all,horizons,1,645,0,436,4,0.91,0.618,0.814,0.713,57.11,4.683,-3.009,-4.23,32.11,16.514
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,all,horizons,3,645,0,189,2,2.097,1.036,2.389,2.366,60.847,7.471,-3.775,-4.518,49.735,25.397
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,all,horizons,5,645,0,0,0,,,,,,,,,,
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,all,horizons,10,645,0,0,0,,,,,,,,,,
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,all,horizons,20,645,0,0,0,,,,,,,,,,
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,all,top,1,645,0,12,4,-0.668,-0.372,-0.786,-0.786,50.0,6.267,-5.037,-9.052,50.0,33.333
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,all,top,3,645,0,6,2,-10.157,-8.664,-9.924,-9.924,16.667,7.943,-11.763,-22.083,83.333,66.667
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,all,top,5,645,0,0,0,,,,,,,,,,
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,all,top,10,645,0,0,0,,,,,,,,,,
+offensive_intraday,v4b,False,量比 > 3，至少 2 次独立脉冲,all,top,20,645,0,0,0,,,,,,,,,,
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,test,horizons,1,642,0,484,5,0.424,0.007,0.293,0.239,50.413,4.728,-3.559,-5.089,31.818,25.413
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,test,horizons,3,642,0,281,3,0.867,0.201,1.055,1.092,52.313,7.085,-4.888,-6.951,46.263,34.875
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,test,horizons,5,642,0,47,1,-1.967,-1.42,-1.892,-1.892,46.809,10.042,-7.751,-17.704,70.213,48.936
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,test,horizons,10,642,0,0,0,,,,,,,,,,
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,test,horizons,20,642,0,0,0,,,,,,,,,,
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,test,top,1,642,0,15,5,0.024,0.783,-0.078,-0.078,66.667,5.488,-4.352,-3.802,33.333,33.333
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,test,top,3,642,0,9,3,-5.371,-5.308,-5.177,-5.177,33.333,10.088,-10.396,-21.735,77.778,77.778
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,test,top,5,642,0,3,1,-14.287,-16.767,-14.211,-14.211,0.0,12.279,-14.354,-18.184,66.667,100.0
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,test,top,10,642,0,0,0,,,,,,,,,,
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,test,top,20,642,0,0,0,,,,,,,,,,
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,all,horizons,1,642,0,484,5,0.424,0.007,0.293,0.239,50.413,4.728,-3.559,-5.089,31.818,25.413
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,all,horizons,3,642,0,281,3,0.867,0.201,1.055,1.092,52.313,7.085,-4.888,-6.951,46.263,34.875
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,all,horizons,5,642,0,47,1,-1.967,-1.42,-1.892,-1.892,46.809,10.042,-7.751,-17.704,70.213,48.936
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,all,horizons,10,642,0,0,0,,,,,,,,,,
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,all,horizons,20,642,0,0,0,,,,,,,,,,
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,all,top,1,642,0,15,5,0.024,0.783,-0.078,-0.078,66.667,5.488,-4.352,-3.802,33.333,33.333
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,all,top,3,642,0,9,3,-5.371,-5.308,-5.177,-5.177,33.333,10.088,-10.396,-21.735,77.778,77.778
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,all,top,5,642,0,3,1,-14.287,-16.767,-14.211,-14.211,0.0,12.279,-14.354,-18.184,66.667,100.0
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,all,top,10,642,0,0,0,,,,,,,,,,
+offensive_intraday,v4c,False,2 日窗口，至少 2 次独立脉冲,all,top,20,642,0,0,0,,,,,,,,,,
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,test,horizons,1,318,0,209,4,0.354,0.283,0.251,0.132,53.589,4.935,-3.524,-5.467,32.057,22.01
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,test,horizons,3,318,0,97,2,1.007,0.346,1.281,1.092,54.639,7.451,-4.569,-6.273,52.577,35.052
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,test,horizons,5,318,0,0,0,,,,,,,,,,
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,test,horizons,10,318,0,0,0,,,,,,,,,,
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,test,horizons,20,318,0,0,0,,,,,,,,,,
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,test,top,1,318,0,12,4,-1.643,-1.078,-1.761,-1.761,41.667,6.759,-5.453,-9.494,50.0,41.667
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,test,top,3,318,0,6,2,-10.157,-8.664,-9.924,-9.924,16.667,7.943,-11.763,-22.083,83.333,66.667
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,test,top,5,318,0,0,0,,,,,,,,,,
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,test,top,10,318,0,0,0,,,,,,,,,,
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,test,top,20,318,0,0,0,,,,,,,,,,
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,all,horizons,1,318,0,209,4,0.354,0.283,0.251,0.132,53.589,4.935,-3.524,-5.467,32.057,22.01
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,all,horizons,3,318,0,97,2,1.007,0.346,1.281,1.092,54.639,7.451,-4.569,-6.273,52.577,35.052
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,all,horizons,5,318,0,0,0,,,,,,,,,,
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,all,horizons,10,318,0,0,0,,,,,,,,,,
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,all,horizons,20,318,0,0,0,,,,,,,,,,
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,all,top,1,318,0,12,4,-1.643,-1.078,-1.761,-1.761,41.667,6.759,-5.453,-9.494,50.0,41.667
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,all,top,3,318,0,6,2,-10.157,-8.664,-9.924,-9.924,16.667,7.943,-11.763,-22.083,83.333,66.667
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,all,top,5,318,0,0,0,,,,,,,,,,
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,all,top,10,318,0,0,0,,,,,,,,,,
+offensive_intraday,v5a,False,三日最少三次独立脉冲，分钟缺口重置,all,top,20,318,0,0,0,,,,,,,,,,
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,test,horizons,1,198,0,131,4,-0.051,-0.272,-0.144,-0.226,45.802,4.954,-3.758,-5.704,33.588,25.191
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,test,horizons,3,198,0,56,2,0.636,0.041,0.929,0.599,53.571,7.551,-4.823,-7.327,51.786,39.286
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,test,horizons,5,198,0,0,0,,,,,,,,,,
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,test,horizons,10,198,0,0,0,,,,,,,,,,
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,test,horizons,20,198,0,0,0,,,,,,,,,,
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,test,top,1,198,0,12,4,-2.029,-1.882,-2.147,-2.147,33.333,5.938,-5.055,-9.494,50.0,41.667
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,test,top,3,198,0,6,2,-7.333,-3.975,-7.1,-7.1,0.0,4.97,-8.29,-16.942,33.333,50.0
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,test,top,5,198,0,0,0,,,,,,,,,,
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,test,top,10,198,0,0,0,,,,,,,,,,
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,test,top,20,198,0,0,0,,,,,,,,,,
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,all,horizons,1,198,0,131,4,-0.051,-0.272,-0.144,-0.226,45.802,4.954,-3.758,-5.704,33.588,25.191
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,all,horizons,3,198,0,56,2,0.636,0.041,0.929,0.599,53.571,7.551,-4.823,-7.327,51.786,39.286
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,all,horizons,5,198,0,0,0,,,,,,,,,,
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,all,horizons,10,198,0,0,0,,,,,,,,,,
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,all,horizons,20,198,0,0,0,,,,,,,,,,
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,all,top,1,198,0,12,4,-2.029,-1.882,-2.147,-2.147,33.333,5.938,-5.055,-9.494,50.0,41.667
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,all,top,3,198,0,6,2,-7.333,-3.975,-7.1,-7.1,0.0,4.97,-8.29,-16.942,33.333,50.0
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,all,top,5,198,0,0,0,,,,,,,,,,
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,all,top,10,198,0,0,0,,,,,,,,,,
+offensive_intraday,v5b,False,v5a 要求末日至少一次，末日强度占 50%,all,top,20,198,0,0,0,,,,,,,,,,
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,test,horizons,1,63,0,39,4,1.105,0.283,0.839,1.668,53.846,5.449,-3.67,-4.933,38.462,25.641
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,test,horizons,3,63,0,14,2,2.904,0.795,3.048,4.369,71.429,8.1,-5.01,-4.714,50.0,50.0
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,test,horizons,5,63,0,0,0,,,,,,,,,,
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,test,horizons,10,63,0,0,0,,,,,,,,,,
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,test,horizons,20,63,0,0,0,,,,,,,,,,
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,test,top,1,63,0,12,4,4.064,3.436,3.946,3.946,83.333,7.845,-2.949,-3.561,66.667,25.0
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,test,top,3,63,0,6,2,5.82,0.795,6.054,6.054,66.667,13.402,-5.028,-6.343,83.333,66.667
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,test,top,5,63,0,0,0,,,,,,,,,,
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,test,top,10,63,0,0,0,,,,,,,,,,
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,test,top,20,63,0,0,0,,,,,,,,,,
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,all,horizons,1,63,0,39,4,1.105,0.283,0.839,1.668,53.846,5.449,-3.67,-4.933,38.462,25.641
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,all,horizons,3,63,0,14,2,2.904,0.795,3.048,4.369,71.429,8.1,-5.01,-4.714,50.0,50.0
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,all,horizons,5,63,0,0,0,,,,,,,,,,
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,all,horizons,10,63,0,0,0,,,,,,,,,,
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,all,horizons,20,63,0,0,0,,,,,,,,,,
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,all,top,1,63,0,12,4,4.064,3.436,3.946,3.946,83.333,7.845,-2.949,-3.561,66.667,25.0
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,all,top,3,63,0,6,2,5.82,0.795,6.054,6.054,66.667,13.402,-5.028,-6.343,83.333,66.667
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,all,top,5,63,0,0,0,,,,,,,,,,
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,all,top,10,63,0,0,0,,,,,,,,,,
+offensive_intraday,v5c,False,v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半,all,top,20,63,0,0,0,,,,,,,,,,
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,test,horizons,1,15,0,6,3,4.03,3.436,3.731,3.21,100.0,7.339,-4.332,1.104,66.667,33.333
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,test,horizons,3,15,0,3,1,0.029,-6.107,0.053,0.053,33.333,14.012,-9.327,-10.199,100.0,100.0
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,test,horizons,5,15,0,0,0,,,,,,,,,,
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,test,horizons,10,15,0,0,0,,,,,,,,,,
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,test,horizons,20,15,0,0,0,,,,,,,,,,
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,test,top,1,15,0,6,3,4.03,3.436,3.731,3.21,100.0,7.339,-4.332,1.104,66.667,33.333
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,test,top,3,15,0,3,1,0.029,-6.107,0.053,0.053,33.333,14.012,-9.327,-10.199,100.0,100.0
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,test,top,5,15,0,0,0,,,,,,,,,,
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,test,top,10,15,0,0,0,,,,,,,,,,
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,test,top,20,15,0,0,0,,,,,,,,,,
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,all,horizons,1,15,0,6,3,4.03,3.436,3.731,3.21,100.0,7.339,-4.332,1.104,66.667,33.333
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,all,horizons,3,15,0,3,1,0.029,-6.107,0.053,0.053,33.333,14.012,-9.327,-10.199,100.0,100.0
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,all,horizons,5,15,0,0,0,,,,,,,,,,
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,all,horizons,10,15,0,0,0,,,,,,,,,,
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,all,horizons,20,15,0,0,0,,,,,,,,,,
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,all,top,1,15,0,6,3,4.03,3.436,3.731,3.21,100.0,7.339,-4.332,1.104,66.667,33.333
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,all,top,3,15,0,3,1,0.029,-6.107,0.053,0.053,33.333,14.012,-9.327,-10.199,100.0,100.0
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,all,top,5,15,0,0,0,,,,,,,,,,
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,all,top,10,15,0,0,0,,,,,,,,,,
+offensive_intraday,v5d,False,v5c 提高至四次且末日两次，末日权重 75%,all,top,20,15,0,0,0,,,,,,,,,,
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,test,horizons,1,780,0,520,4,0.928,0.662,0.83,0.721,58.269,4.774,-2.995,-4.312,32.692,17.885
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,test,horizons,3,780,0,219,2,1.963,1.041,2.26,2.171,59.817,7.464,-3.793,-4.516,50.685,25.571
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,test,horizons,5,780,0,0,0,,,,,,,,,,
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,test,horizons,10,780,0,0,0,,,,,,,,,,
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,test,horizons,20,780,0,0,0,,,,,,,,,,
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,test,top,1,780,0,12,4,-0.315,0.352,-0.433,-0.433,66.667,2.409,-2.529,-3.048,0.0,8.333
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,test,top,3,780,0,6,2,1.461,1.282,1.694,1.694,83.333,4.485,-2.591,-1.692,33.333,16.667
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,test,top,5,780,0,0,0,,,,,,,,,,
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,test,top,10,780,0,0,0,,,,,,,,,,
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,test,top,20,780,0,0,0,,,,,,,,,,
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,all,horizons,1,780,0,520,4,0.928,0.662,0.83,0.721,58.269,4.774,-2.995,-4.312,32.692,17.885
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,all,horizons,3,780,0,219,2,1.963,1.041,2.26,2.171,59.817,7.464,-3.793,-4.516,50.685,25.571
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,all,horizons,5,780,0,0,0,,,,,,,,,,
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,all,horizons,10,780,0,0,0,,,,,,,,,,
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,all,horizons,20,780,0,0,0,,,,,,,,,,
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,all,top,1,780,0,12,4,-0.315,0.352,-0.433,-0.433,66.667,2.409,-2.529,-3.048,0.0,8.333
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,all,top,3,780,0,6,2,1.461,1.282,1.694,1.694,83.333,4.485,-2.591,-1.692,33.333,16.667
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,all,top,5,780,0,0,0,,,,,,,,,,
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,all,top,10,780,0,0,0,,,,,,,,,,
+offensive_intraday,P1,False,v3 · 脉冲次数与拉升后回落 · 保留候选，按形态、波动与涨幅重排,all,top,20,780,0,0,0,,,,,,,,,,
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,test,horizons,1,97,0,73,4,2.304,1.316,2.288,1.522,76.712,4.662,-1.744,-1.081,30.137,4.11
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,test,horizons,3,97,0,47,2,3.488,1.797,3.788,3.84,78.723,7.08,-1.974,-1.328,44.681,2.128
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,test,horizons,5,97,0,0,0,,,,,,,,,,
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,test,horizons,10,97,0,0,0,,,,,,,,,,
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,test,horizons,20,97,0,0,0,,,,,,,,,,
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,test,top,1,97,0,12,4,0.921,0.887,0.803,0.803,83.333,3.511,-1.559,-0.174,8.333,0.0
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,test,top,3,97,0,6,2,2.395,1.694,2.629,2.629,100.0,4.986,-1.738,0.698,33.333,0.0
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,test,top,5,97,0,0,0,,,,,,,,,,
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,test,top,10,97,0,0,0,,,,,,,,,,
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,test,top,20,97,0,0,0,,,,,,,,,,
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,all,horizons,1,97,0,73,4,2.304,1.316,2.288,1.522,76.712,4.662,-1.744,-1.081,30.137,4.11
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,all,horizons,3,97,0,47,2,3.488,1.797,3.788,3.84,78.723,7.08,-1.974,-1.328,44.681,2.128
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,all,horizons,5,97,0,0,0,,,,,,,,,,
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,all,horizons,10,97,0,0,0,,,,,,,,,,
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,all,horizons,20,97,0,0,0,,,,,,,,,,
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,all,top,1,97,0,12,4,0.921,0.887,0.803,0.803,83.333,3.511,-1.559,-0.174,8.333,0.0
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,all,top,3,97,0,6,2,2.395,1.694,2.629,2.629,100.0,4.986,-1.738,0.698,33.333,0.0
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,all,top,5,97,0,0,0,,,,,,,,,,
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,all,top,10,97,0,0,0,,,,,,,,,,
+offensive_intraday,P2,False,v3 · 脉冲次数与拉升后回落 · P1 限制过高波动与短期加速,all,top,20,97,0,0,0,,,,,,,,,,
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,test,horizons,1,241,0,241,2,1.516,1.316,0.997,0.813,66.39,5.287,-2.762,-3.637,37.759,14.108
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,test,horizons,3,241,0,76,1,1.856,1.612,1.88,1.88,61.842,7.173,-4.846,-5.763,43.421,34.211
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,test,horizons,5,241,0,0,0,,,,,,,,,,
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,test,horizons,10,241,0,0,0,,,,,,,,,,
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,test,horizons,20,241,0,0,0,,,,,,,,,,
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,test,top,1,241,0,6,2,0.216,0.645,-0.283,-0.283,83.333,2.2,-2.565,-0.967,0.0,0.0
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,test,top,3,241,0,3,1,2.997,1.595,3.021,3.021,100.0,5.039,-3.298,0.66,33.333,0.0
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,test,top,5,241,0,0,0,,,,,,,,,,
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,test,top,10,241,0,0,0,,,,,,,,,,
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,test,top,20,241,0,0,0,,,,,,,,,,
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,all,horizons,1,241,0,241,2,1.516,1.316,0.997,0.813,66.39,5.287,-2.762,-3.637,37.759,14.108
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,all,horizons,3,241,0,76,1,1.856,1.612,1.88,1.88,61.842,7.173,-4.846,-5.763,43.421,34.211
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,all,horizons,5,241,0,0,0,,,,,,,,,,
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,all,horizons,10,241,0,0,0,,,,,,,,,,
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,all,horizons,20,241,0,0,0,,,,,,,,,,
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,all,top,1,241,0,6,2,0.216,0.645,-0.283,-0.283,83.333,2.2,-2.565,-0.967,0.0,0.0
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,all,top,3,241,0,3,1,2.997,1.595,3.021,3.021,100.0,5.039,-3.298,0.66,33.333,0.0
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,all,top,5,241,0,0,0,,,,,,,,,,
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,all,top,10,241,0,0,0,,,,,,,,,,
+offensive_intraday,P3,False,v3 · 脉冲次数与拉升后回落 · P1 加指数趋势确认和缩量偏好,all,top,20,241,0,0,0,,,,,,,,,,
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,test,horizons,1,780,0,520,4,0.928,0.662,0.83,0.721,58.269,4.774,-2.995,-4.312,32.692,17.885
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,test,horizons,3,780,0,219,2,1.963,1.041,2.26,2.171,59.817,7.464,-3.793,-4.516,50.685,25.571
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,test,horizons,5,780,0,0,0,,,,,,,,,,
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,test,horizons,10,780,0,0,0,,,,,,,,,,
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,test,horizons,20,780,0,0,0,,,,,,,,,,
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,test,top,1,780,0,12,4,-0.059,-0.0,-0.176,-0.176,50.0,3.145,-2.401,-2.951,16.667,8.333
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,test,top,3,780,0,6,2,0.673,0.163,0.906,0.906,50.0,5.125,-2.724,-2.939,50.0,16.667
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,test,top,5,780,0,0,0,,,,,,,,,,
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,test,top,10,780,0,0,0,,,,,,,,,,
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,test,top,20,780,0,0,0,,,,,,,,,,
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,all,horizons,1,780,0,520,4,0.928,0.662,0.83,0.721,58.269,4.774,-2.995,-4.312,32.692,17.885
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,all,horizons,3,780,0,219,2,1.963,1.041,2.26,2.171,59.817,7.464,-3.793,-4.516,50.685,25.571
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,all,horizons,5,780,0,0,0,,,,,,,,,,
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,all,horizons,10,780,0,0,0,,,,,,,,,,
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,all,horizons,20,780,0,0,0,,,,,,,,,,
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,all,top,1,780,0,12,4,-0.059,-0.0,-0.176,-0.176,50.0,3.145,-2.401,-2.951,16.667,8.333
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,all,top,3,780,0,6,2,0.673,0.163,0.906,0.906,50.0,5.125,-2.724,-2.939,50.0,16.667
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,all,top,5,780,0,0,0,,,,,,,,,,
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,all,top,10,780,0,0,0,,,,,,,,,,
+offensive_intraday,P4,False,v3 · 脉冲次数与拉升后回落 · 保留候选，原分六成与 P1 四成混合,all,top,20,780,0,0,0,,,,,,,,,,
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,test,horizons,1,764,0,513,4,0.88,0.65,0.78,0.659,58.285,4.729,-3.001,-4.301,32.554,17.739
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,test,horizons,3,764,0,215,2,1.839,1.036,2.135,1.983,59.535,7.322,-3.833,-4.585,50.698,25.581
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,test,horizons,5,764,0,0,0,,,,,,,,,,
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,test,horizons,10,764,0,0,0,,,,,,,,,,
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,test,horizons,20,764,0,0,0,,,,,,,,,,
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,test,top,1,764,0,12,4,3.337,1.066,3.219,3.219,75.0,6.2,-2.357,-0.69,41.667,16.667
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,test,top,3,764,0,6,2,8.571,4.794,8.804,8.804,66.667,12.201,-2.579,-1.084,83.333,16.667
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,test,top,5,764,0,0,0,,,,,,,,,,
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,test,top,10,764,0,0,0,,,,,,,,,,
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,test,top,20,764,0,0,0,,,,,,,,,,
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,all,horizons,1,764,0,513,4,0.88,0.65,0.78,0.659,58.285,4.729,-3.001,-4.301,32.554,17.739
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,all,horizons,3,764,0,215,2,1.839,1.036,2.135,1.983,59.535,7.322,-3.833,-4.585,50.698,25.581
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,all,horizons,5,764,0,0,0,,,,,,,,,,
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,all,horizons,10,764,0,0,0,,,,,,,,,,
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,all,horizons,20,764,0,0,0,,,,,,,,,,
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,all,top,1,764,0,12,4,3.337,1.066,3.219,3.219,75.0,6.2,-2.357,-0.69,41.667,16.667
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,all,top,3,764,0,6,2,8.571,4.794,8.804,8.804,66.667,12.201,-2.579,-1.084,83.333,16.667
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,all,top,5,764,0,0,0,,,,,,,,,,
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,all,top,10,764,0,0,0,,,,,,,,,,
+offensive_intraday,P5,False,v3 · 脉冲次数与拉升后回落 · P4 排除放大振幅的弱收盘，加入下行波动,all,top,20,764,0,0,0,,,,,,,,,,

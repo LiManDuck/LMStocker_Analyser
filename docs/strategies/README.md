@@ -4,6 +4,8 @@
 
 [正式研究台](https://tocker-front.limanduck.workers.dev/) · [主策略再优化](../research/rank-p5-20261216/README.md) · [实验设计](../research/astra-20261216/design.md) · [专项核验](../research/astra-20261216/README.md) · [资料索引](../ref_proj/2026-12/README.md)
 
+[分时实验与次日入场](../research/minute-20261216/README.md)单独列出近期指数与长历史代理行情。所有策略含竞价信号均以次一交易日开盘为买点，次日才可卖。历史批次阅读时以原报告口径为准。
+
 ## 如何读分数
 
 训练为 2023-08-25 至 2025-06-30，验证为 2025 下半年，复查为 2026 年至 12 月 15 日，复查走势已看过。五日指入场后再过五个交易日。前排按原始分降序，同分按代码升序，先排再去除不可观察样本。收益必须严格为正才算胜。缺失用横线表示。
@@ -21,7 +23,8 @@
 | [底部双涨停(虎捕)](core/tiger_capture/README.md) | 双板之间存在长期整理，突破后能否延续 | 主策略 v4 |
 | [泰格二次突破](core/tiger_strategy/README.md) | 双阳放量突破洗盘区 | 主策略 v2 |
 | [三态条件强度](core/conditional_strength/README.md) | 分市场状态看相对强度能否延续 | 主策略 R2a |
-| [进攻型分时](core/offensive_intraday/README.md) | 重复的独立分钟拉升是否有延续 | 按需分时 v3 |
+| [进攻型分时](core/offensive_intraday/README.md) | 小票连续两日进攻且末日增强，三日内能否触板 | 按需分时 T9 |
+| [止跌后进攻](core/index_rebound/README.md) | 指数急跌时抗跌，确认企稳后才拉升 | 按需分时 B2 |
 | [较顺向火车轨](core/railroad_strategy/README.md) | 高相对强度股票的有序回调 | 主策略 v3a |
 | [大盘阶段分析](core/market_regime_strategy/README.md) | 多窗口对照下跌抗跌和上涨共振 | 主策略 R2b |
 | [弱转强(竞价)](core/weak_to_strong/README.md) | 近期有板、昨日阴线、今天高开 | 主策略 R2a |

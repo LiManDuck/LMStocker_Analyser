@@ -1,0 +1,541 @@
+{
+  "run": "pulse-short-20261216",
+  "strategy": "offensive_intraday",
+  "pulse_short": true,
+  "periods": {
+    "early": [
+      "",
+      "2023-08-25"
+    ],
+    "train": [
+      "2023-08-25",
+      "2025-07-01"
+    ],
+    "validation": [
+      "2025-07-01",
+      "2026-01-01"
+    ],
+    "test": [
+      "2026-01-01",
+      "9999"
+    ],
+    "all": [
+      "",
+      "9999"
+    ]
+  },
+  "start": "2023-08-25",
+  "end": "2026-08-06",
+  "digest": "46faa18319d1b624ecf94f9311e56f623903460d8818fa272daf7069df65e8e1",
+  "minute_digest": "6792998390a6dc9598388fc675977c1db25d4ef92cd12a979df85a6b3dd1118b",
+  "raw_digest": "9e5d9d7386f695f5b255b4d44adb435aec410c5df4276f8db44be111deed0d35",
+  "stocks": 160,
+  "versions": [
+    {
+      "tag": "S0",
+      "style": "short",
+      "note": "今天仅一次、昨天没有，孤立弱脉冲",
+      "config": {
+        "pattern": "孤立",
+        "cap": 80.0,
+        "warm_days": 0,
+        "min_warm": 1.25,
+        "turn_max": 100.0,
+        "relative_max": 100.0,
+        "retain": 0.0,
+        "turnover_score": false
+      },
+      "cooldown": 1,
+      "cuts": [
+        40.474199999999996,
+        42.6646,
+        44.5596,
+        47.0482
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024",
+        "2023"
+      ]
+    },
+    {
+      "tag": "S1",
+      "style": "short",
+      "note": "今天至少两次、昨天至少一次",
+      "config": {
+        "pattern": "连续",
+        "cap": 80.0,
+        "warm_days": 0,
+        "min_warm": 1.25,
+        "turn_max": 100.0,
+        "relative_max": 100.0,
+        "retain": 0.0,
+        "turnover_score": false
+      },
+      "cooldown": 1,
+      "cuts": [
+        60.5364,
+        64.40859999999999,
+        67.9868,
+        72.6202
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024",
+        "2023"
+      ]
+    },
+    {
+      "tag": "S2",
+      "style": "short",
+      "note": "连续两天，今天至少两次且强度高于昨天",
+      "config": {
+        "pattern": "加速",
+        "cap": 80.0,
+        "warm_days": 0,
+        "min_warm": 1.25,
+        "turn_max": 100.0,
+        "relative_max": 100.0,
+        "retain": 0.0,
+        "turnover_score": false
+      },
+      "cooldown": 1,
+      "cuts": [
+        62.041,
+        66.76480000000001,
+        69.4178,
+        74.27680000000001
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024",
+        "2023"
+      ]
+    },
+    {
+      "tag": "S3",
+      "style": "short",
+      "note": "S2 加观察窗前 5 日均量抬高至少 25%",
+      "config": {
+        "pattern": "加速",
+        "cap": 80.0,
+        "warm_days": 5,
+        "min_warm": 1.25,
+        "turn_max": 100.0,
+        "relative_max": 100.0,
+        "retain": 0.0,
+        "turnover_score": false
+      },
+      "cooldown": 1,
+      "cuts": [
+        64.75,
+        68.2754,
+        72.3206,
+        76.889
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024",
+        "2023"
+      ]
+    },
+    {
+      "tag": "S4",
+      "style": "short",
+      "note": "S2 加观察窗前 15 日均量抬高至少 25%",
+      "config": {
+        "pattern": "加速",
+        "cap": 80.0,
+        "warm_days": 15,
+        "min_warm": 1.25,
+        "turn_max": 100.0,
+        "relative_max": 100.0,
+        "retain": 0.0,
+        "turnover_score": false
+      },
+      "cooldown": 1,
+      "cuts": [
+        62.9588,
+        68.2342,
+        72.3002,
+        76.7614
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024",
+        "2023"
+      ]
+    },
+    {
+      "tag": "S5",
+      "style": "short",
+      "note": "S0 的弱脉冲，加前置 5 日均量抬高至少 25%",
+      "config": {
+        "pattern": "孤立",
+        "cap": 80.0,
+        "warm_days": 5,
+        "min_warm": 1.25,
+        "turn_max": 100.0,
+        "relative_max": 100.0,
+        "retain": 0.0,
+        "turnover_score": false
+      },
+      "cooldown": 1,
+      "cuts": [
+        43.575,
+        46.142,
+        47.606,
+        49.578
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024",
+        "2023"
+      ]
+    },
+    {
+      "tag": "S6",
+      "style": "short",
+      "note": "昨天至少两次，今天无脉冲、横盘缩量",
+      "config": {
+        "pattern": "横盘",
+        "cap": 80.0,
+        "warm_days": 0,
+        "min_warm": 1.25,
+        "turn_max": 100.0,
+        "relative_max": 100.0,
+        "retain": 0.0,
+        "turnover_score": false
+      },
+      "cooldown": 1,
+      "cuts": [
+        62.556599999999996,
+        65.4534,
+        68.923,
+        74.3116
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024",
+        "2023"
+      ]
+    },
+    {
+      "tag": "S7",
+      "style": "short",
+      "note": "S6 加前置 15 日均量抬高至少 25%",
+      "config": {
+        "pattern": "横盘",
+        "cap": 80.0,
+        "warm_days": 15,
+        "min_warm": 1.25,
+        "turn_max": 100.0,
+        "relative_max": 100.0,
+        "retain": 0.0,
+        "turnover_score": false
+      },
+      "cooldown": 1,
+      "cuts": [
+        64.4508,
+        67.5238,
+        69.606,
+        75.06920000000001
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024",
+        "2023"
+      ]
+    },
+    {
+      "tag": "S8",
+      "style": "short",
+      "note": "S2 缩至 50 亿流通市值",
+      "config": {
+        "pattern": "加速",
+        "cap": 50.0,
+        "warm_days": 0,
+        "min_warm": 1.25,
+        "turn_max": 100.0,
+        "relative_max": 100.0,
+        "retain": 0.0,
+        "turnover_score": false
+      },
+      "cooldown": 1,
+      "cuts": [
+        61.7954,
+        66.6906,
+        69.4074,
+        74.1746
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024",
+        "2023"
+      ]
+    },
+    {
+      "tag": "T1",
+      "style": "short",
+      "note": "S2 日换手不超过 5%",
+      "config": {
+        "pattern": "加速",
+        "cap": 80.0,
+        "warm_days": 0,
+        "min_warm": 1.25,
+        "turn_max": 5.0,
+        "relative_max": 100.0,
+        "retain": 0.0,
+        "turnover_score": false
+      },
+      "cooldown": 1,
+      "cuts": [
+        61.667,
+        64.579,
+        68.1706,
+        73.3904
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024"
+      ]
+    },
+    {
+      "tag": "T2",
+      "style": "short",
+      "note": "S2 日换手不超过 8%，且不超过过去 20 日均值的两倍",
+      "config": {
+        "pattern": "加速",
+        "cap": 80.0,
+        "warm_days": 0,
+        "min_warm": 1.25,
+        "turn_max": 8.0,
+        "relative_max": 2.0,
+        "retain": 0.0,
+        "turnover_score": false
+      },
+      "cooldown": 1,
+      "cuts": [
+        60.5364,
+        63.3562,
+        66.7336,
+        68.9826
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024",
+        "2023"
+      ]
+    },
+    {
+      "tag": "T3",
+      "style": "short",
+      "note": "T2 再要求收盘保留末次拉升一半，低换手优先",
+      "config": {
+        "pattern": "加速",
+        "cap": 80.0,
+        "warm_days": 0,
+        "min_warm": 1.25,
+        "turn_max": 8.0,
+        "relative_max": 2.0,
+        "retain": 0.5,
+        "turnover_score": true
+      },
+      "cooldown": 1,
+      "cuts": [
+        61.2286,
+        63.730000000000004,
+        65.1044,
+        68.1626
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024",
+        "2023"
+      ]
+    },
+    {
+      "tag": "T4",
+      "style": "short",
+      "note": "S2 日换手超过 8%，高换手对照",
+      "config": {
+        "pattern": "高换手",
+        "cap": 80.0,
+        "warm_days": 0,
+        "min_warm": 1.25,
+        "turn_max": 100.0,
+        "relative_max": 100.0,
+        "retain": 0.0,
+        "turnover_score": false
+      },
+      "cooldown": 1,
+      "cuts": [
+        62.687000000000005,
+        67.70439999999999,
+        70.4356,
+        75.7376
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024",
+        "2023"
+      ]
+    },
+    {
+      "tag": "T5",
+      "style": "short",
+      "note": "S1 换手不超过 5%，低换手排序，不硬性要求加速",
+      "config": {
+        "pattern": "连续",
+        "cap": 80.0,
+        "warm_days": 0,
+        "min_warm": 1.25,
+        "turn_max": 5.0,
+        "relative_max": 100.0,
+        "retain": 0.0,
+        "turnover_score": true
+      },
+      "cooldown": 1,
+      "cuts": [
+        60.0,
+        63.26,
+        66.313,
+        69.89
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024"
+      ]
+    },
+    {
+      "tag": "T6",
+      "style": "short",
+      "note": "S6 横盘日换手不超过 5%，低换手优先",
+      "config": {
+        "pattern": "横盘",
+        "cap": 80.0,
+        "warm_days": 0,
+        "min_warm": 1.25,
+        "turn_max": 5.0,
+        "relative_max": 100.0,
+        "retain": 0.0,
+        "turnover_score": true
+      },
+      "cooldown": 1,
+      "cuts": [
+        63.31,
+        65.459,
+        67.773,
+        73.766
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024",
+        "2023"
+      ]
+    },
+    {
+      "tag": "T8",
+      "style": "short",
+      "note": "S2 日换手不超过 8%，与超过 8% 的 T4 互补",
+      "config": {
+        "pattern": "加速",
+        "cap": 80.0,
+        "warm_days": 0,
+        "min_warm": 1.25,
+        "turn_max": 8.0,
+        "relative_max": 100.0,
+        "retain": 0.0,
+        "turnover_score": false
+      },
+      "cooldown": 1,
+      "cuts": [
+        60.931,
+        64.721,
+        67.939,
+        72.446
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024",
+        "2023"
+      ]
+    },
+    {
+      "tag": "T9",
+      "style": "short",
+      "note": "S2 不砍样本，按换手温和程度加分",
+      "config": {
+        "pattern": "加速",
+        "cap": 80.0,
+        "warm_days": 0,
+        "min_warm": 1.25,
+        "turn_max": 100.0,
+        "relative_max": 100.0,
+        "retain": 0.0,
+        "turnover_score": true
+      },
+      "cooldown": 1,
+      "cuts": [
+        55.2592,
+        58.8258,
+        61.8822,
+        65.7758
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024",
+        "2023"
+      ]
+    },
+    {
+      "tag": "T7",
+      "style": "short",
+      "note": "S2 换手不超过 8%，收盘保留一半，低换手优先",
+      "config": {
+        "pattern": "加速",
+        "cap": 80.0,
+        "warm_days": 0,
+        "min_warm": 1.25,
+        "turn_max": 8.0,
+        "relative_max": 100.0,
+        "retain": 0.5,
+        "turnover_score": true
+      },
+      "cooldown": 1,
+      "cuts": [
+        61.6364,
+        63.860200000000006,
+        65.51,
+        71.7798
+      ],
+      "years": [
+        "2026",
+        "2025",
+        "2024",
+        "2023"
+      ]
+    }
+  ],
+  "cost": 0.1,
+  "entry_rule": "next_open",
+  "selected": "S2",
+  "reason": "预先指定连续两日且末日增强为形态对照，不按复查结果选参"
+}

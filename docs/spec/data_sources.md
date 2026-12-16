@@ -50,3 +50,25 @@ python import_open_auction.py /path/to/open.csv --unit shares
 ```
 
 行业、指数与可买性对照见 [Astra 复核](../research/astra-20261216/README.md)。数据采集保持原范围，主板过滤在生成研究面板和选股时执行。
+
+## 历史分钟档案
+
+本地库 `cache/minute_history.sqlite3` 按数据源、证券代码、交易日存储未复权 OHLCV，使用上海本地交易时钟。与近期 `cache/observations.sqlite3` 的 bars 分开。近期沪深 300 指数的键为 `sh000300`，不能写成深圳股票代码。复用本地库只需要 Python 和 NumPy，无需重新下载。
+
+```python
+from src.data.minute_archive import load_minutes, archive, raw_daily
+
+bars = load_minutes("601339", "2026-07-01", "2026-07-31")
+for day, b in bars.items():
+    print(day, b["times"][-1], b["close"][-1], b["volume"].sum())
+with archive() as db:
+    daily = raw_daily(db, "601339")
+    print(db.execute("SELECT count(*),sum(rows) FROM instruments").fetchone())
+```
+
+- [沪深股票源](https://huggingface.co/datasets/neigezhu/china-a-share-1min-ohlcv)固定提交 `ba589a11534825044fe5a6b84838f50ba8d8d188`，取 160 只、25,350,540 行。另用[场内 ETF 源](https://huggingface.co/datasets/neigezhu/china-etf-1min-ohlcv)提交 `4b7e48c1e8265cc7d25baee55879dd5bbb24f74d`，510300 共 171,833 行。合计 25,522,373 行，未向 Git 或站点上传整库。范围是 2023-08-25 至 2026-08-06，截掉 8 月 7 日半日数据。每个文件只下载最后 4,100,000 字节中能完整解码的行组，个股起点不同。
+- 以主板日线池代码加前缀 intraday-v1- 后做 SHA256 升序前 160，非全市场。见[样本指纹及覆盖](../research/minute-20261216/sample.json)。`instruments` 记载来源、代码、内容指纹、起止日期、行数。`minutes` 使用 zlib 压缩的小端浮点矩阵，每行 HHMM、开、高、低、收、成交股数。导入相同文件不重复写入，拒绝缩短历史。缺日、停牌或未收盘不可补零。后续若增加来源须独立标记。
+- `daily_float` 存储[历史日线快照](https://github.com/noblechang/a-share-data)中 2023-05-01 起主板未复权数据，3,308 个代码、2,636,115 行，截至 2026-09-24。按 [BaoStock 字段](https://github.com/zxygithub/baostock/blob/master/docs/pythonAPI.md)读昨收参考价、成交股数、换手百分比、ST 与交易状态。流通股数估算为成交股数 ×100 / 换手百分比。换手为零或缺失不推断历史市值。近期选股取不晚于信号日且至多 90 日的股本估计，优先最近可用的交易所主表或历史估计。近期日线成交量按手换成股，股本变更会产生偏差。该源到期后需补充最新流通股本，缺失的标的不入选。
+- 核验 `PRAGMA quick_check` 通过。个股日 105,202 条，达到最少 230 根且末根 15:00 的 105,179 条。与正常交易的未复权日线匹配 105,051 条，收盘差超过半分的为 0。与前复权日线对齐时有 128 个股日缺失。分钟成交股数与前复权日线成交手数之比中位数 100。104,891 对相邻涨幅中 572 对相差超过 1 个百分点，除权等时点不能混用原价与复权价。小票实验的触板和收益单独按未复权参考价核算，除权样本不计收益。旧五日实验只作对照。
+
+可选补充为覆盖 2026-08-07 以后的历史 1 分钟股票及沪深 300 原指数、逐日股本和交易所涨跌停价。旧数据仍可直接复用，无需付费配置。操作见[运行手册](scripts.md#冻结分钟实验)。
