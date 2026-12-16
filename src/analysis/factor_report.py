@@ -84,7 +84,7 @@ def segment(rows, end, lo, hi):
             "bands": [summarize(group, end) for group in groups]}
 
 
-def version_report(db, key, cfg, prices, calendar, memo):
+def version_report(db, key, cfg, prices, calendar, memo, minute_reader=None):
     rows = []
     date, rank = None, 0
     for day, code, score in db.execute("""SELECT day,code,score FROM signals WHERE strategy=? AND version=?
@@ -94,6 +94,12 @@ def version_report(db, key, cfg, prices, calendar, memo):
         pair = (code, day)
         if pair not in memo:
             memo[pair] = trajectory(prices, calendar, code, day)
+        trade = memo[pair]
+        if cfg.get('exit_rule') and 'start' in trade and 'exit' not in trade:
+            from .price_exit import exit_path
+            entry = prices["index"][0][trade['start']]
+            trade['exit'] = exit_path(calendar, prices[code], entry, cost=COST,
+                                      minute=(lambda d:minute_reader(code,d)) if minute_reader else None)
         rows.append(dict(day=day, code=code, score=score, rank=rank, **memo[pair]))
     train = [r["score"] for r in rows if PERIODS["train"][0] <= r["day"] < PERIODS["train"][1]]
     lo, hi = np.quantile(train, [.3, .7]).tolist() if train else (0., 0.)
@@ -103,6 +109,9 @@ def version_report(db, key, cfg, prices, calendar, memo):
         part = [r for r in rows if start <= r["day"] < end]
         periods[label] = segment(part, end, lo, hi)
         periods[label]["reliability"] = reliability(part, end, cuts, [d for d in calendar if start <= d < end])
+        if cfg.get('exit_rule'):
+            from .price_exit import exit_comparison
+            periods[label]["exit"] = exit_comparison(part,end,cuts)
         if not train:
             periods[label]["bands"] = []
     return {**cfg, "cuts": cuts, "bounds": [lo, hi] if train else [], "periods": periods}, rows
@@ -145,13 +154,24 @@ def report(path: Path, output: Path):
     prices = load_prices(db)
     calendar = list(prices["index"][0])
     meta["entry_rule"] = "next_open"
+    minute_reader = None
+    if "minute_source" in meta:
+        def minute_reader(code,d):
+            if "510300" in meta["minute_source"]:
+                from scripts.sample_minutes import STOCK
+                from src.data.minute_archive import archive, historical_minutes
+                with archive() as source:
+                    return historical_minutes(source,STOCK,code,d,d).get(d)
+            from src.data.observations import database,minute_series
+            with database() as source:
+                return minute_series(source,code,d,1).get(d)
     stocks = meta.pop("stocks")
     specs = meta.pop("versions")
     for key, variants in specs.items():
         print(key, flush=True)
         memo, versions = {}, []
         for variant in variants:
-            entry, rows = version_report(db, key, variant, prices, calendar, memo)
+            entry, rows = version_report(db, key, variant, prices, calendar, memo, minute_reader)
             versions.append(entry)
             table = defaultdict(list)
             for r in rows:

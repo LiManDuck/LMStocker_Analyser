@@ -3,8 +3,8 @@
 """进攻型分时策略 —— v2 实验回测（不机械持有，统计 1/2 日收益 + 涨停率）。
 
 指标（相对买入价 = 信号日次日开盘价）：
-  - ret1: 次日收盘 / 次日开盘 - 1
-  - ret2: 第三日收盘 / 次日开盘 - 1
+  - ret1: 买入后第一个交易日收盘 / 次日开盘 - 1
+  - ret2: 买入后第二个交易日收盘 / 次日开盘 - 1
   - limit1 / limit2: 买入后第 1 / 2 日是否涨停
 """
 from dataclasses import dataclass, field
@@ -94,8 +94,8 @@ def build_records(minute_map: Dict, daily_map: Dict, cfg: OffensiveIntradayConfi
                     continue
             # 买入价 = 次日开盘
             buy_idx = ti + 1
-            buy_price = float(d_open[buy_idx]) if d_open[buy_idx] > 0 else float(d_close[buy_idx])
-            if buy_price <= 0:
+            buy_price = float(d_open[buy_idx])
+            if buy_price <= 0 or buy_price >= d_close[ti]*1.095:
                 continue
             if cfg.price_max > 0 and d_close[ti] >= cfg.price_max:
                 rec.excluded_price = True
@@ -103,13 +103,12 @@ def build_records(minute_map: Dict, daily_map: Dict, cfg: OffensiveIntradayConfi
                 continue
             rec.buy_date = d_dates[buy_idx]
             rec.buy_price = round(buy_price, 3)
-            if d_open[buy_idx] > 0:
-                rec.ret1 = round((d_close[buy_idx] / d_open[buy_idx] - 1.0) * 100.0, 2)
-                if buy_idx + 1 < dn and d_open[buy_idx] > 0:
-                    rec.ret2 = round((d_close[buy_idx + 1] / d_open[buy_idx] - 1.0) * 100.0, 2)
-                rec.limit1 = _is_limit_up(code, d_close[buy_idx - 1], d_close[buy_idx], cfg)
-                if buy_idx + 1 < dn:
-                    rec.limit2 = _is_limit_up(code, d_close[buy_idx], d_close[buy_idx + 1], cfg)
+            if buy_idx + 1 < dn:
+                rec.ret1 = round((d_close[buy_idx+1]/buy_price - 1) * 100, 2)
+                rec.limit1 = _is_limit_up(code, d_close[buy_idx], d_close[buy_idx+1], cfg)
+            if buy_idx + 2 < dn:
+                rec.ret2 = round((d_close[buy_idx+2]/buy_price - 1) * 100, 2)
+                rec.limit2 = _is_limit_up(code, d_close[buy_idx+1], d_close[buy_idx+2], cfg)
             records.append(rec)
     return records
 

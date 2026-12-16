@@ -26,6 +26,8 @@ REGIME = "market_regime_strategy"
 BOTTOM = "bottom_volume_board"
 WEAK = "weak_to_strong"
 PULSE = "offensive_intraday"
+REBOUND = "index_rebound"
+MINUTE_KEYS = (PULSE, REBOUND)
 PROB = "conditional_strength"
 
 
@@ -88,9 +90,24 @@ VARIANTS = {
     ],
     PULSE: [
         Variant("v3", "连续 3 个完整交易日，至少 2 次独立脉冲，排除窗口涨停"),
-        Variant("v4a", "脉冲涨幅 ≥ 1.2%，至少 3 次", dict(pulse_min_pct=1.2, min_pulses=3)),
+        Variant("v4a", "脉冲涨幅 > 1.2%，至少 3 次", dict(pulse_min_pct=1.2, min_pulses=3)),
         Variant("v4b", "量比 > 3，至少 2 次独立脉冲", dict(pulse_vol_mult=3.)),
         Variant("v4c", "2 日窗口，至少 2 次独立脉冲", dict(window_days=2)),
+        Variant("v5a", "三日最少三次独立脉冲，分钟缺口重置", dict(min_pulses=3,strict_clock=True)),
+        Variant("v5b", "v5a 要求末日至少一次，末日强度占 50%",
+                dict(min_pulses=3,min_last_pulses=1,last_weight=.5,strict_clock=True)),
+        Variant("v5c", "v5b 要求至少两日进攻，末日权重 65%，收盘保留末次拉升一半",
+                dict(min_pulses=3,min_last_pulses=1,min_active_days=2,last_weight=.65,close_retention=.5,strict_clock=True)),
+        Variant("v5d", "v5c 提高至四次且末日两次，末日权重 75%",
+                dict(min_pulses=4,min_last_pulses=2,min_active_days=2,last_weight=.75,close_retention=.5,strict_clock=True)),
+    ],
+    REBOUND: [
+        Variant("B1", "五分钟加速跌，确认止跌两分钟，随后四分钟拉升至少 0.9%"),
+        Variant("B2", "缩紧抗跌幅度与抢跑上限，排除煤炭并要求相对强度",
+                dict(max_loss=.30,max_early_gain=.35,excess=.65,exclude_coal=True)),
+        Variant("B3", "B2 要求更深急跌、拉升至少 1.2%、斜率每分钟 0.24 个百分点且放量",
+                dict(max_loss=.30,max_early_gain=.35,excess=.65,exclude_coal=True,
+                     drop=.22,rise=1.2,slope=.24,volume_ratio=1.4)),
     ],
     PROB: [
         Variant("v1", "120 日，三态调和均值 ≥ 50，单项 ≥ 35"),
@@ -265,14 +282,17 @@ def weak_score(gap, boards, ratio):
     return round(40*max(0, 1-abs(gap-2)/3) + 30*min(1, ratio/3) + 30/max(1, boards), 3)
 
 
-def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction=None):
+def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction=None, legs=None):
     if version.style=='rank':
         parent = next(v for v in VARIANTS[key] if v.tag == BASE[key])
-        rows = events(key,parent,code,h,bench,lookup,minutes,auction)
+        rows = events(key,parent,code,h,bench,lookup,minutes,auction,legs)
         return [r for s in rows if (r:=rerank(key,version.tag,s,h,bench)) is not None]
     cfg = version.config(key)
     if key == PULSE:
         return intraday_events(code, h, minutes, cfg)
+    if key == REBOUND:
+        from .strategies.index_rebound import candidates as rebound
+        return rebound(code, h, minutes, legs, cfg)
     detect = {PROB: lambda c, history, config: conditional_signals(c, history, bench, config),
               CAP: capture, TIGER: tiger, BOTTOM: bottom,
               RAIL: partial(railroad, rps_lookup=lookup),
@@ -303,17 +323,20 @@ def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction
 
 def local_events(strategy, version, code, history, benchmark, recent=False):
     """通用回测和扫描入口。仅分时和竞价量版本需要额外数据。"""
-    minutes = auction = None
+    minutes = auction = legs = None
     key = strategy.name
-    if key == PULSE or (key == WEAK and version.tag == "auction"):
+    if key in MINUTE_KEYS or (key == WEAK and version.tag == "auction"):
         from src.data.observations import database, minute_series
         with database() as db:
-            if key == PULSE:
+            if key == REBOUND:
+                from .strategies.index_rebound import index_context
+                legs = index_context(db, history.dates[-1])
+            if key in MINUTE_KEYS:
                 minutes = minute_series(db, code, history.dates[-1], 5 if recent else None)
             else:
                 auction = dict(db.execute("SELECT day,volume FROM auction WHERE code=?", (code,)))
     return events(key, version, code, history, benchmark, getattr(strategy, "_rps_lookup", None),
-                  minutes, auction)
+                  minutes, auction, legs)
 
 
 def active_versions(keys):
@@ -337,6 +360,10 @@ def describe(key, v):
     if key == WEAK:
         label = "首笔量" if v["volume_mode"] == "auction" else "昨量"
         return f"高开 {v['open_up_pct']:.2f}% · {label} {v['vol_ratio']} 倍 · 10 日 {v['limit_up_10d']} 板"
+    if key == REBOUND:
+        return (f"指数 {v['fall_start']}–{v['trough']} 跌 {v['index_drop']}%，个股 {v['stock_hold']:+.2f}% · "
+                f"{v['confirm']} 止跌确认 · {v['attack']}–{v['finish']} 拉升 {v['attack_gain']}% · "
+                f"斜率 {v['attack_slope']}%/分 · 量比 {v['attack_volume']}")
     if key == PULSE:
-        return f"{v['cnt']} 次脉冲 · 最大拉升 {v['max_zf']}% · 回落 {v['pullback']}% · 窗口 {v['zf_3d']:+.2f}%"
+        return f"{v['cnt']} 次脉冲 · 末日 {v['last_cnt']} 次 / {v['last_score']:.1f} 分 · 最大拉升 {v['max_zf']}% · 回落 {v['pullback']}% · 窗口 {v['zf_3d']:+.2f}%"
     return ""

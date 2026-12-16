@@ -84,7 +84,7 @@ def main():
     from src.analysis.strategies.registry import get_strategy
 
     # 默认不重算分钟级策略（依赖 1 分钟数据，近期才有）
-    MINUTE = {'offensive_intraday'}
+    MINUTE = {'offensive_intraday','index_rebound'}
     if args.strategies.strip().lower() == 'all':
         names = [n for n in GENERATORS if n not in MINUTE]
     else:

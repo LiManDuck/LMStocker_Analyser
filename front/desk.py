@@ -7,7 +7,7 @@ from front.study import pack
 from front.charts import intraday_payload, kline_payload
 from front.strategies.base import jsonable, stock_marks
 from src.analysis.factor_report import HORIZONS, write_json
-from src.analysis.research_signals import RAIL, PULSE, WEAK, active_versions, describe, events
+from src.analysis.research_signals import RAIL, REBOUND, MINUTE_KEYS, WEAK, active_versions, describe, events
 from src.analysis.strategies.registry import get_strategy
 from src.data.history_fetcher import align_benchmark
 from src.data.observations import auctions, board_map, database, minute_series
@@ -57,18 +57,21 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
         av = auctions(db) if WEAK in keys and versions[WEAK].tag == "auction" else {}
         bench = dict(zip(ctx.bench_dates, ctx.bench_closes)) if ctx.bench_closes is not None else {}
         lookup = getattr(get_strategy(RAIL), "_rps_lookup", None)
+        from src.analysis.strategies.index_rebound import market_legs
+        market = minute_series(db, 'sh000300', day, max(5, replay_days+3)) if REBOUND in keys else {}
+        legs = market_legs(market)
         minute_coverage = Counter()
         for code in ctx.universe_codes:
             h = ctx.history_map.get(code)
             if not h or not h.dates or not is_main_board_code(code):
                 continue
             aligned = align_benchmark(h, bench)
-            minutes = minute_series(db, code, day, max(5, replay_days+3)) if PULSE in keys else {}
+            minutes = minute_series(db, code, day, max(5, replay_days+3)) if set(keys).intersection(MINUTE_KEYS) else {}
             minute_coverage.update(d for d, b in minutes.items() if len(b["times"]) >= 230 and b["times"][-1] == "1500")
             for key, version in versions.items():
                 if not replay_days and h.dates[-1] != day:
                     continue
-                for s in events(key, version, code, h, aligned, lookup, minutes, av.get(code)):
+                for s in events(key, version, code, h, aligned, lookup, minutes, av.get(code), legs):
                     if s.signal_date not in dates:
                         continue
                     v = jsonable(s.values)
@@ -94,19 +97,25 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
                         stock["marks"].append({"date": d, "label": "信号"})
                     if rank <= ctx.chart_top:
                         stock["kline"] = kline_payload(h, ctx.kline_days, (10,20,250) if key == RAIL else None)
-                        if key == PULSE:
+                        if key in MINUTE_KEYS:
                             minutes = minute_series(db, code, d, 5)
                             stock["intraday"] = [intraday_payload(minutes[t], t)
                                                  for t in stock["values"]["window_dates"].split(",")]
+                            if key == REBOUND:
+                                stock["intraday"].append(intraday_payload(market[d], d+" 沪深300"))
                 note = version.note
                 if key.startswith("tiger"):
                     note = note.replace("当日量比", "B/A 量比")
                 if key == WEAK:
                     note = note.replace("当日量比", "昨日量比")
                     note += "。日线研究与早盘竞价快照分开记录。"
-                if key == PULSE:
+                if key in MINUTE_KEYS:
                     note += f"。{d} 完整分钟覆盖 {minute_coverage[d]} 只。"
-                    if not minute_coverage[d] and d != day:
+                    missing = key == REBOUND and (d not in market or len(market[d]["times"]) < 230
+                                                  or market[d]["times"][-1] != "1500")
+                    if missing:
+                        note += "沪深300分钟数据不完整，暂停筛选。"
+                    if (not minute_coverage[d] or missing) and d != day:
                         del result[key][d]
                         continue
                 result[key][d] = dict(strategy=key, version=version.tag, scan_date=d, count=len(stocks),

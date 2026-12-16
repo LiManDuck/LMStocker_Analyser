@@ -36,7 +36,7 @@ class ResearchTests(unittest.TestCase):
     def test_universe(self):
         self.assertTrue(all(map(is_main_board_code,['600001','001001','002555'])))
         self.assertFalse(any(map(is_main_board_code,['300001','688001','920001','830001'])))
-        self.assertEqual(len(DAILY_NAMES),8)
+        self.assertEqual(len(DAILY_NAMES),9)
         self.assertEqual(len(REFERENCE_SOURCES),19)
         self.assertFalse(set(DAILY_NAMES).intersection(REFERENCE_SOURCES))
 
@@ -232,7 +232,7 @@ class ResearchTests(unittest.TestCase):
             cmd=call.call_args.args[1]
             self.assertEqual(cmd[cmd.index('--strategies')+1],'daily')
             self.assertIn('--offline',cmd)
-            self.assertIn('offensive_intraday',cmd)
+            self.assertIn('offensive_intraday,index_rebound',cmd)
             publish.assert_not_called()
 
 

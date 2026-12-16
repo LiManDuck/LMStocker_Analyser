@@ -13,6 +13,11 @@ from .ref_strategies import build_ref_generators
 from .base import BaseGenerator
 
 
+class IndexReboundGenerator(BaseGenerator):
+    name = strategy_name = "index_rebound"
+    display = "止跌后进攻"
+
+
 class ConditionalGenerator(BaseGenerator):
     name = "conditional_strength"
     display = "三态条件强度"
@@ -32,6 +37,7 @@ CORE_CLASSES = [
     MarketRegimeGenerator,
     WeakToStrongGenerator,
     OffensiveIntradayGenerator,
+    IndexReboundGenerator,
     BottomVolumeBoardGenerator,
 ]
 DAILY_NAMES = tuple(cls.name for cls in CORE_CLASSES)

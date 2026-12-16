@@ -7,7 +7,7 @@
 买入：信号日 t 的下一交易日 t+1 开盘价。
 卖出：
   - fixed_hold: 持有 max_hold_days 个交易日后按当日收盘价卖出（exit_idx = buy_idx + max_hold）；
-  - stop: 盘中跌破昨收 x (1-drop_exit_pct/100) 即卖出 + 最大持有期。
+  - board_stop_5: 首触涨停或跌破买价 95%，买入当天不能卖出。
 """
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
@@ -88,35 +88,6 @@ class OffensiveIntradayBacktester:
         self.config = config or OffensiveIntradayConfig()
         self.horizons = list(horizons or DEFAULT_HORIZONS)
 
-    def _run_exit(self, closes, opens, highs, lows, buy_idx, buy_price, max_hold):
-        n = len(closes)
-        if getattr(self.config, 'exit_mode', 'fixed_hold') == 'fixed_hold':
-            exit_idx = min(buy_idx + max_hold, n - 1)
-            return exit_idx, float(closes[exit_idx]), ('max_hold' if buy_idx + max_hold < n else 'still_holding')
-        stop = self.config.drop_exit_pct / 100.0
-        exit_idx = -1
-        exit_price = 0.0
-        reason = ''
-        for t in range(buy_idx, min(buy_idx + max_hold + 1, n)):
-            if t > 0 and closes[t - 1] > 0:
-                level = closes[t - 1] * (1.0 - stop)
-                if float(lows[t]) <= level:
-                    if t == buy_idx and t + 1 < n:
-                        exit_idx = t + 1
-                        exit_price = float(opens[t + 1]) if opens[t + 1] > 0 else float(closes[t + 1])
-                    elif t > buy_idx:
-                        exit_idx = t
-                        exit_price = min(level, float(opens[t]))
-                    else:
-                        break
-                    reason = 'stop'
-                    break
-        if exit_idx < 0:
-            exit_idx = min(buy_idx + max_hold, n - 1)
-            exit_price = float(closes[exit_idx])
-            reason = 'max_hold' if buy_idx + max_hold < n else 'still_holding'
-        return exit_idx, exit_price, reason
-
     def run(self, minute_map: Dict[str, Dict], daily_map: Dict[str, object], code2name=None):
         code2name = code2name or {}
         trades: List[OiTrade] = []
@@ -142,11 +113,22 @@ class OffensiveIntradayBacktester:
                 buy_idx = si + 1
                 if buy_idx >= dn:
                     continue
-                buy_price = float(d_open[buy_idx]) if d_open[buy_idx] > 0 else float(d_close[buy_idx])
-                if buy_price <= 0:
+                buy_price = float(d_open[buy_idx])
+                if buy_price <= 0 or buy_price >= d_close[si]*1.095:
                     continue
-                exit_idx, exit_price, reason = self._run_exit(
-                    d_close, d_open, d_high, d_low, buy_idx, buy_price, self.config.max_hold_days)
+                exit_idx = buy_idx + max(1, self.config.max_hold_days)
+                reason = 'still_holding'
+                if self.config.exit_mode != 'fixed_hold':
+                    from ...price_exit import exit_path
+                    prices = (date2idx,d_open,d_high,d_low,d_close,daily.volumes)
+                    result = exit_path(d_dates, prices, buy_idx, self.config.max_hold_days,
+                                       minute=minute_days.get)
+                    if result:
+                        exit_idx,exit_price,reason = date2idx[result['date']],result['price'],result['reason']
+                elif exit_idx < dn:
+                    exit_price,reason = d_close[exit_idx],'max_hold'
+                if reason == 'still_holding':
+                    exit_idx,exit_price = dn-1,d_close[-1]
                 v = sig.values
                 t = OiTrade(
                     code=code, name=code2name.get(code, ''),

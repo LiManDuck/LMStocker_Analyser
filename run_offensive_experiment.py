@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""进攻型分时 v2 实验：阈值 × 前N 扫描，看 1/2 日收益与涨停率。
+"""进攻型分时 v2 实验：阈值 × 前N 扫描，看买入后 1/2 日收益与涨停率。
 
 用法：
   python run_offensive_experiment.py                      # 用已下载的分钟数据
@@ -58,7 +58,7 @@ def main():
                 sum(1 for r in records if r.excluded_price))
 
     print('\n' + '=' * 108)
-    print('进攻型分时 v2 实验（脉冲>=%.1f%%且量>MA20*2.5，3日窗口，买入价<%.0f）' % (args.pulse_min_pct, args.price_max))
+    print('进攻型分时 v2 实验（脉冲>=%.1f%%且量>MA20*2.5，3日窗口，信号收盘价<%.0f）' % (args.pulse_min_pct, args.price_max))
     print('-' * 108)
     print('%-8s %-6s | %6s | %14s | %14s | %8s | %8s' % (
         '阈值', '前N', '信号', '1日(胜/均/中)', '2日(胜/均/中)', '1日涨停', '2日涨停'))

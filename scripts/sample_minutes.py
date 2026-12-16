@@ -9,7 +9,6 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import pyarrow.parquet as pq
 from src.data.minute_archive import archive, ingest
 import requests
 
@@ -20,6 +19,7 @@ FUND = 'neigezhu/china-etf-1min-ohlcv/resolve/4b7e48c1e8265cc7d25baee55879dd5bbb
 
 
 def download(code, host='huggingface.co'):
+    import pyarrow.parquet as pq
     dest = WORK/(code+'.parquet')
     if dest.exists():
         return code, 'cached'

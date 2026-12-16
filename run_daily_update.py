@@ -15,7 +15,7 @@
   5. 指数日线（东财 index_zh_daily_em → 新浪 index_zh_daily_sina 回退）—— 大盘 K 线。
      限制：东财 push2 限流时自动回退新浪（新浪无成交额，成交额走本地 amount_history 补）。
   6. 交易所名录（上交所/深交所）—— 只在主表同步时调用；深交所 SSL 易断，已加 4 次重试 + 合并旧数据。
-  7. 1 分钟数据（新浪）—— offensive_intraday 专用，量大限流严重，**不纳入日更**，单独触发。
+  7. 1 分钟数据（新浪）—— offensive_intraday,index_rebound 专用，量大限流严重，**不纳入日更**，单独触发。
 
 用法：
   python run_daily_update.py                       # 默认：更新数据 + 重建前端(main_board)
@@ -40,7 +40,7 @@ for _k in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'ALL_PROXY'
 
 PY = sys.executable
 # 依赖分钟级数据的策略（分钟数据下载易被限流，默认不纳入一键日更）
-MINUTE_STRATEGIES = 'offensive_intraday'
+MINUTE_STRATEGIES = 'offensive_intraday,index_rebound'
 log = logging.getLogger('daily')
 
 
@@ -78,7 +78,7 @@ def main():
     ap.add_argument('--observations', nargs='+', choices=['boards', 'auction', 'bars'],
                     help='另行增量采集个股板块、首笔量代理或分钟线')
     ap.add_argument('--include-minute', action='store_true',
-                    help='包含分钟级策略(offensive_intraday)；默认排除，因其分钟数据下载易被限流')
+                    help='包含分钟级策略(offensive_intraday,index_rebound)；默认排除，因其分钟数据下载易被限流')
     ap.add_argument('--top', type=int, default=40)
     ap.add_argument('--backtest-top', type=int, default=60)
     args = ap.parse_args()

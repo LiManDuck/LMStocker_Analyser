@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from config.stock_universe import get_strategy_stocks
-from src.analysis.research_signals import PULSE, RAIL, VARIANTS, active_versions, events
+from src.analysis.research_signals import MINUTE_KEYS, REBOUND, RAIL, VARIANTS, active_versions, events
 from src.analysis.strategies.trailroad_strategy.rps import compute_rps_matrix, make_rps_lookup
 from src.data.history_fetcher import align_benchmark, local_history
 from src.data.observations import CACHE, auctions, database, minute_series
@@ -77,15 +77,17 @@ def snapshot(path, keys, extended=False, compare_active=False):
                   "cooldown": v.cooldown, "config": asdict(v.config(k))} for v in variants[k]] for k in keys}
     minute_count = auction_count = 0
     with database() as store:
+        from src.analysis.strategies.index_rebound import index_context
+        legs = index_context(store) if REBOUND in keys else None
         av = auctions(store)
         for j, (code, h) in enumerate(histories.items()):
             aligned = align_benchmark(h, by_date)
-            minutes = minute_series(store, code, h.dates[-1]) if PULSE in keys else {}
+            minutes = minute_series(store, code, h.dates[-1]) if set(keys).intersection(MINUTE_KEYS) else {}
             minute_count += bool(minutes)
             auction_count += code in av
             for key in keys:
                 for variant in variants[key]:
-                    found = events(key, variant, code, h, aligned, lookup, minutes, av.get(code))
+                    found = events(key, variant, code, h, aligned, lookup, minutes, av.get(code), legs)
                     rows = [(key, variant.tag, s.signal_date, code, float(s.score),
                              json.dumps(s.values, ensure_ascii=False, allow_nan=False, default=float))
                             for s in found if s.signal_date in by_date]

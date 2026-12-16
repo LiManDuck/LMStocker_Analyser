@@ -1,11 +1,20 @@
 {
   "run": "rank-p5-20261216",
-  "overrides": {},
+  "overrides": {
+    "weak_to_strong": "weak-next-20261216",
+    "offensive_intraday": "minute-recent-20261216",
+    "index_rebound": "minute-recent-20261216"
+  },
+  "sample_runs": {
+    "offensive_intraday": "minute-history-20261216",
+    "index_rebound": "minute-history-20261216"
+  },
   "versions": {
     "bottom_volume_board": "v3a",
     "conditional_strength": "R2a",
     "market_regime_strategy": "R2b",
     "offensive_intraday": "v3",
+    "index_rebound": "B2",
     "railroad_strategy": "v3a",
     "tiger_capture": "v4",
     "tiger_strategy": "v2",
