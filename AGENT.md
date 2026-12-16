@@ -1,7 +1,7 @@
 # AGENT.md —— 本代码仓开发必读
 
 > 长期记忆（需求原文、每轮记录）在 `ai-work/`；设计细节在 `docs/spec/`。
-> 每次开发前先读本文件与当前需求文档（最近一轮见 `ai-work/开发需求_astra_2026-12-16_分时.md`）。
+> 每次开发前先读本文件与当前需求文档（最近一轮见 `ai-work/开发需求_astra_2026-12-16_轮动与回放.md`）。
 
 ## 核心约束
 
@@ -37,6 +37,11 @@
 - 当日信号、回放和早盘竞价要区分来源。空结果不补旧票。不用当日收盘信息反推开盘决策，题材映射不能早于其采集日生效。观察期起点、可用日期、样本覆盖和成交假设需在页面及报告说明。
 - 复盘侧重排名与后续路径。研究参照开盘、跟踪参照收盘。亏损样本、负超额和短历史必须如实展示。
 
+## 图表和回放
+
+- 新增策略在 `front/templates/patterns.js` 配置有效窗口、信号点和指标。按信号日期对齐，日线和分钟数据均须来自对应样本。冻结研究按样本期末裁切，真实快照禁止覆写成回放。
+- 日更只续算已存参考信号的价格。研究回放另存 `replay.bin`，竞价和同日收盘分开，汇总默认每天一份。口径及补录命令见 [复盘路线](docs/spec/frontend.md) 和 [运行手册](docs/spec/scripts.md)。
+
 ## 策略文档流程
 
 - [策略总表](docs/strategies/README.md)只留简述、来源、状态和详情链接。每个策略独立维护说明，按时间追加版本、修改依据、规则差异和采用结论。
@@ -70,10 +75,10 @@ python -m front.build_site --strategies tiger_capture --universe main_board \
 
 - 日K缓存：`cache/history_deep/`（腾讯 fqkline，800 根/只）；缓存校验「最后一根K线落后>2天」→ 自动重取；日更 `--force-history` 全量重拉。
 - 历史选股：`data/<策略>/history/<数据日>.json`（不删除）；`changes.json` 近 N 日命中矩阵。
-- 前端 SPA 位于 `front/templates/{index.html,app.js,desk.js,style.css}`，ECharts 在 vendor。前端修改先改模板再构建相邻仓，勿只改生成文件。
+- 前端 SPA 位于 `front/templates/{index.html,app.js,desk.js,patterns.js,review.js,style.css}`，ECharts 在 vendor。前端修改先改模板再构建相邻仓，勿只改生成文件。
 - `cache/observations.sqlite3` 保存分钟、板块、首笔量。研究快照在 `cache/studies/`，静态分片在前端 `data/studies/`。日更不会自动重跑研究。
 - 策略插件：`src/analysis/strategies/registry.py`；前端生成器：`front/strategies/__init__.py`。
-- 前端仓：`/Users/a1-6/code/LMStocker_front`，部署 `npx wrangler deploy`（worker `tocker-front`，URL `https://tocker-front.limanduck.workers.dev`）。
+- 前端仓：`/Users/a1-6/code/LMStocker_front`，部署 `npx --prefer-offline wrangler@4.173.1 deploy`（worker `tocker-front`，URL `https://tocker-front.limanduck.workers.dev`）。
 - 本机定时：LaunchAgents（`~/Library/LaunchAgents/com.lmstocker.weakauction.plist` 9:25；`com.lmstocker.daily.plist` 16:00）。crontab 在本机写入会挂起，勿用。
 
 ## 数据源坑（速记）

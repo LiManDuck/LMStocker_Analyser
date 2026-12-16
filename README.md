@@ -6,6 +6,8 @@
 
 所有策略含竞价均以信号日后首个交易日开盘为模拟买点，买入次日才能卖出。旧批次保留原计算方法。见[分时研究和次日重算](docs/research/minute-20261216/README.md)。历史分钟库为 `cache/minute_history.sqlite3`，近期为 `cache/observations.sqlite3`。来源、取数与复用示例见[分钟数据](docs/spec/data_sources.md#历史分钟档案)。
 
+[大盘轮动](https://tocker-front.limanduck.workers.dev/#/market) 可查近 20 个交易日、近 12 个月的行业和概念排名。[各策略回测](https://tocker-front.limanduck.workers.dev/#/lab) 支持按月、日、年核对原始排名与逐笔结果。历史选股可看到信号收盘至最新收盘的变化，回测从次日开盘计算。点击股票，查看该策略的关键价位、信号和后续走势。详见[页面说明](docs/spec/frontend.md)。
+
 ## 策略总览
 
 | 策略 | 名称 | 说明 |

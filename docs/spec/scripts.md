@@ -20,7 +20,7 @@ python run_daily_update.py --observations boards auction bars --include-minute
 
 # 离线构建，发布使用正式域名，需提前准备股票名录和缓存
 python -m front.build_site --offline --strategies daily --replay-days 35 --history-display 35 --out ../LMStocker_front
-cd ../LMStocker_front && npx wrangler deploy
+cd ../LMStocker_front && npx --prefer-offline wrangler@4.173.1 deploy
 ```
 
 补充采集默认按名录中 00、60 开头的股票，`--all-shares` 可请求其他市场，具体支持依来源而定，策略仍限主板。连续失败时暂停并保留缓存，等来源恢复再执行。前端 `--offline` 使用本地日线和基准，若名录也缺失需先同步。小样本 `--limit` 使用独立输出目录，避免覆盖正式站点。生成分时页面本身只读本地数据，`--include-minute` 不负责抓取。
@@ -128,3 +128,19 @@ python -m scripts.strategy_results --runs pulse-short-20261216 minute-history-20
 python -m front.build_site --offline --strategies offensive_intraday,index_rebound --replay-days 8 --out ../LMStocker_front
 python -m front.build_site --offline --strategies daily --skip-selection --out ../LMStocker_front
 ```
+
+## 轮动、历史回放与信号图
+
+16 点脚本同步概念指数，最多额外等待 210 秒。超时保留有效缓存与实际截止日。`--skip-market` 同时跳过指数同步。两个发布任务共用 `scripts/publish_site.py`，使用本机已验证的 Wrangler 4.173.1 并优先使用 npm 缓存。
+
+```bash
+# 手工补采概念收盘
+python sync_rotation.py --workers 3
+# 从已有冻结研究数据库提取分钟信号图，仅重导研究时需要
+python -m front.minute_charts --history --runs pulse-short-20261216 minute-history-20261216
+python -m front.minute_charts --runs minute-recent-20261216
+# 补主策略历史与冻结参考的原始前十，需要已有研究分片与主板日线
+python -m front.build_site --offline --require-today --strategies daily --replay-days 120 --replay-reference-days 120 --history-display 30 --top 40 --out ../LMStocker_front
+```
+
+`--replay-days` 按策略版本更新独立回放包，保留真实快照。上述手工命令含两项分时，须先准备收盘分钟数据。回放窗口内每个交易日完整分钟覆盖需达到股票池的 80%，止跌后进攻还要求完整的沪深 300 分钟线。历史研究中的 ETF 代理不混入近期回放。`--replay-reference-days` 仅显式导入既有研究版本的排名，不启用参考策略自动选股。`--history-display` 控制命中变化矩阵的长度。早盘只合并竞价快照，保留上个收盘截止日，收盘后再更新价格和同日收盘记录。
