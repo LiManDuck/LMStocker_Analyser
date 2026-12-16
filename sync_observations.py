@@ -14,7 +14,7 @@ from src.data.observations import CACHE, database, save_observations
 
 
 def fetch(kind, code):
-    symbol = symbol_for_code(code)
+    symbol = "sh000300" if code=="sh000300" and kind=="bars" else symbol_for_code(code)
     if kind == "boards":
         url = "https://emweb.securities.eastmoney.com/PC_HSF10/CoreConception/PageAjax?code=" + symbol.upper()
     elif kind == "bars":
@@ -92,4 +92,7 @@ if __name__ == "__main__":
     codes = sorted({r["code"] for r in universe if args.all_shares or r["code"].startswith(("00", "60"))})
     # 均匀遍历沪深，避免部分下载时全部落在同一代码区间。
     codes.sort(key=lambda c: c[::-1])
-    sync(args.kind, codes[:args.limit], datetime.now(ZoneInfo("Asia/Shanghai")).date().isoformat(), args.workers)
+    selected = codes[:args.limit]
+    if args.kind=="bars":
+        selected = ["sh000300", *selected]
+    sync(args.kind, selected, datetime.now(ZoneInfo("Asia/Shanghai")).date().isoformat(), args.workers)
