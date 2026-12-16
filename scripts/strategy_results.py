@@ -92,7 +92,7 @@ def render(k,title,summary,v,directory,calendar):
              f'[批次原始摘要]({prefix}/summary.json)', '',
              f"批次 `{run}`，日线 {summary['start']} 至 {summary['end']}，行情 SHA256 `{summary['digest']}`。",
              '', note, '',
-             '入场为'+('信号日开盘，仅作参考' if k=='weak_to_strong' else '下个交易日开盘')+
+             '入场为'+('信号日开盘，仅作参考' if k=='weak_to_strong' and summary.get('entry_rule')!='next_open' else '下个交易日开盘')+
              f"，往返扣 {summary['cost']} 个百分点。先排再判可观察性，缺失不补位。以下为入场后第 5 个交易日收盘结果，收益与胜率单位为 %。", '',
              '训练期原始分数的四个分界为 '+('、'.join(f'{x:.6g}' for x in v['cuts'])+'。等于边界归入较低档。' if v['cuts'] else '空，无法校准。'),
              '', '| 分期 | 位置 | 日数 | 笔数 | 胜率 | Wilson 95% | 中位数 | 下十分位 |',
@@ -129,22 +129,46 @@ def render(k,title,summary,v,directory,calendar):
             if n=='5':
                 z = dict(z,win=rate(v['periods'][p]['reliability']['three']))
             lines.append(f"| {period} | {n} | {z['n']} | "+' | '.join(num(z.get(k)) for k in ('win','median','tail','mean'))+' |')
+    if v.get('exit_rule'):
+        lines += ['', '## 首触涨停或跌破买价 95%', '',
+                  f"{summary['minute_source']}，分钟范围 {' 至 '.join(summary['minute_dates'])}，"
+                  f"{summary['minute']} 只。信号指纹 `{summary['minute_digest']}`。",
+                  '', '买入日触发顺延至下一可卖日开盘，跳空按开盘，一字跌停或停牌继续等。未触发取入场后第 5 日收盘。'
+                  '只配对同段五日已满且实际退出可见的记录。普通主板按昨收上下 10% 估算，价格取分，未模拟排队。', '',
+                  '| 分期 | 位置 | 日数 | 笔数 | 固定胜率 | 动态胜率 | 动态 Wilson 95% | 固定中位数 | 动态中位数 | 动态下十分位 |',
+                  '|---|---|---:|---:|---:|---:|---|---:|---:|---:|']
+        reasons=[]
+        for p,period in PERIODS.items():
+            x=v['periods'][p]['exit']
+            for label,g in [('榜首',x['first']),('前三',x['three']),('全部',x['all']),
+                            *((f'档 {i}',g) for i,g in enumerate(x['grades'],1))]:
+                a,b=g.get('fixed',{}),g.get('rule',{})
+                lines.append(f"| {period} | {label} | {g['days']} | {g['n']} | {num(a.get('win'))} | {num(b.get('win'))} | "
+                             f"{ci(b.get('ci'))} | {num(a.get('median'))} | {num(b.get('median'))} | {num(b.get('tail'))} |")
+            counts='、'.join(f"{reason} {x['reasons'].get(reason,0)}" for reason in ('涨停','止损','到期'))
+            reasons.append(f"- {period}配对样本中{counts}。延后执行 {x['delayed']}，满五日仍缺退出 {x['unmatched']}。")
+        lines += ['',*reasons]
     if k+'-'+tag in CROSS:
         early = CROSS[k+'-'+tag]
         a = early['three']
         lines += ['',f"独立历史池复核，前三 {a['days']} 日 {a['n']} 笔，胜率 {num(rate(a))}%，中位数 {num(a.get('median'))}%。不可观察 {early['missing']} 条。"]
-    lines += ['','## 冻结参数','','```json',json.dumps({k:v[k] for k in ('style','cooldown','config')},ensure_ascii=False,indent=2),'```','']
+    lines += ['','## 冻结参数','','```json',json.dumps({k:v[k] for k in ('style','cooldown','config','exit_rule') if k in v},ensure_ascii=False,indent=2),'```','']
     (out/(tag+'.md')).write_text('\n'.join(lines))
 
 
-def build(archives=False):
+def build(archives=False,only=None):
     calendars = {}
     for k in [*STRATEGY_REGISTRY,*SOURCES]:
         group,title,run = location(k)
         directory = DOC/group/k
         directory.mkdir(exist_ok=True,parents=True)
         runs = sorted((directory/'results').glob('*/')) if archives else [directory/'results'/run]
+        extra=CONFIG.get('sample_runs',{}).get(k)
+        if extra and not archives:
+            runs.append(directory/'results'/extra)
         for folder in runs:
+            if only and folder.name not in only:
+                continue
             run = folder.name
             info = json.loads((DATA/run/k/'summary.json').read_text())
             if run not in calendars:
@@ -162,4 +186,6 @@ def build(archives=False):
 if __name__=='__main__':
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--archives', action='store_true', help='从各自原批次重建已存档的报告')
-    build(ap.parse_args().archives)
+    ap.add_argument('--runs',nargs='+',help='仅更新指定批次')
+    args=ap.parse_args()
+    build(args.archives,args.runs)

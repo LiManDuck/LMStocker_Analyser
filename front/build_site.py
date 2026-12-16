@@ -72,6 +72,18 @@ def load_benchmark(benchmark='csi300', count=800, force=False, offline=False):
     return (np.asarray(list(by_date.values())) if by_date else None), list(by_date)
 
 
+def signal_notes():
+    """使用策略说明的公共条件，可在无研究缓存的日更中离线生成。"""
+    import re
+    result = {}
+    for doc in (Path(ROOT)/'docs/strategies').glob('*/*/README.md'):
+        text = doc.read_text(encoding='utf-8')
+        section = text.partition('## 信号和评分')[2].split('\n## ',1)[0].strip()
+        if section:
+            result[doc.parent.name] = re.sub(r'\[([^]]+)\]\([^)]+\)',r'\1',section).replace('`','')
+    return result
+
+
 def ensure_templates(out_dir):
     tpl = os.path.join(ROOT, 'front', 'templates')
     assets = os.path.join(out_dir, 'assets')
@@ -306,8 +318,18 @@ def main():
     order.update({key:len(order)+i for i,key in enumerate(SOURCES)})
     strategies = sorted([s for s in old_map.values() if s['name'] in order],
                         key=lambda s: order.get(s['name'], 99))
+    notes = signal_notes()
     for item in strategies:
-        item['reference'] = sources.get(item['name'])
+        key = item['name']
+        item['reference'] = sources.get(key)
+        if item['reference'] and not item.get('version'):
+            item['version'] = '归档原版（未标号）'
+        item['conditions'] = notes.get(key,'')
+        sample = active.get('sample_runs',{}).get(key)
+        if sample and (data_root/'studies'/sample/key/'summary.json').is_file():
+            item['sample_study'] = sample
+        else:
+            item.pop('sample_study',None)
     site = {'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
             'data_date': data_date,
             'universe': args.universe, 'strategies': strategies}

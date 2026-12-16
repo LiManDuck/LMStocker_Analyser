@@ -271,7 +271,7 @@
     var head = document.createElement('div');
     head.className = 'page-head';
     head.innerHTML = '<div><h1>' + esc(meta.display || meta.name) + '</h1>' +
-      '<div class="sub">' + (meta.reference ? '参考策略 / '+esc(meta.reference)+' · 不参与日更 · ' : '') + esc(meta.version || '主板') +
+      '<div class="sub">' + (meta.reference ? '参考策略 / '+esc(meta.reference)+' · 不参与日更 · ' : '') + (meta.research_only?'研究版本 ':'选股版本 ')+esc(meta.version || '未标号') +
       (meta.data_date ? ' · 数据日 ' + esc(meta.data_date) : '') +
       (meta.selection_date && meta.selection_date !== meta.data_date ? ' · 选股更新至 ' + esc(meta.selection_date) : '') +
       (meta.history_total ? ' · 历史 ' + meta.history_total + ' 天' : '') + '</div></div>';
@@ -475,7 +475,7 @@
   function renderSelection(meta, data) {
     var main = $('main');
     main.innerHTML = '';
-    main.appendChild(renderPageHead(meta));
+    main.appendChild(renderPageHead({...meta,version:data?.version || meta.version}));
     main.appendChild(renderTabs(meta, 'selection'));
     if (data && data.note) {
       var n = document.createElement('div');
