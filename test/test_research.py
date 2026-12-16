@@ -184,6 +184,7 @@ class ResearchTests(unittest.TestCase):
                 patch('src.data.history_fetcher.local_history',return_value=h),
                 patch('src.data.observations.database',side_effect=lambda:database(path)),
                 patch.object(auction,'_today_bj',return_value='20261216'),
+                patch('time.sleep'),  # 盘前执行测试时也不要真的等待重试窗口
                 patch.object(auction,'_tencent_quotes',return_value={'600001':q}),
                 patch.object(auction,'_auction_ratio_map',return_value=info),
                 patch.object(auction,'deploy') as publish

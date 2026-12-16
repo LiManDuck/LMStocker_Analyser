@@ -68,14 +68,17 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
 
   function overview(site) {
     const root = make('section','overview');
-    root.innerHTML = '<div class="page-head"><div><h1>策略对照</h1><div class="sub">沪深主板 · ' +
-      esc(site.data_date) + ' · 2026 年复查段</div></div></div>';
+    root.innerHTML = '<div class="page-head"><div><h1>策略对照</h1><div class="sub">沪深主板 · 日线截至 ' + esc(site.data_date) + ' · 2026 年复查段</div></div></div>';
     const list = site.strategies.filter(s => s.research && !s.reference);
     root.append(make('p','caption','先按原始得分取榜首和前三，停牌或开盘近涨停不补位。逐笔统计扣费后正收益占比，观察至参考开盘后第 5 个交易日收盘。'));
-    root.append(make('div','panel',table(['策略','当日','研究版本','有效日','榜首胜率','前三胜率','前三中位数','前三下十分位','复查结论','复盘'],
+    root.append(make('div','panel',table(['策略','最新选股','研究版本','有效日','榜首胜率','前三胜率','前三中位数','前三下十分位','复查结论','复盘'],
       list.map(s => {
         const {top,first,tag} = s.research;
-        return tr([menuLink(s.name,s.display), s.selection_date===site.data_date ? s.selection_count : '未更新',
+        // 盘前快照的日期可能晚于最新完整日线，单列日期，不借用日线研究版本。
+        const auction=s.source==='auction_live' && s.selection_date && s.selection_date>=site.data_date;
+        const latest=auction ? menuLink(s.name,s.selection_date+' 竞价 '+s.selection_count+' 只')
+          : s.selection_date===site.data_date ? s.selection_count : '未更新';
+        return tr([menuLink(s.name,s.display), latest,
           esc(tag),top.days,pc(rate(first)),pc(rate(top)),pc(top.median),pc(top.tail),conclusion(top),menuLink(s.name,'版本明细','study')]);
       }))));
     root.append(make('p','caption','2026 年走势已用于分析失败模式。复查只能说明历史差异。分时和竞价样本集中在少数交易日。'));

@@ -388,7 +388,7 @@
       show.forEach(function (c) { html += '<th' + (/ret|price|days|ratio|pct/.test(c) ? ' class="num"' : '') + '>' + esc(c) + '</th>'; });
       html += '<th>K线</th></tr></thead><tbody>';
     } else {
-      html += '<th class="num">#</th><th>代码</th><th>名称</th><th class="num">现价</th>' +
+      html += '<th class="num">#</th><th>代码</th><th>名称</th><th class="num">'+(payload.source==='auction_live'?'开盘价':'现价')+'</th>' +
         '<th class="num">评分</th><th>说明</th><th>K线</th></tr></thead><tbody>';
     }
     stocks.forEach(function (s, i) {
@@ -402,6 +402,10 @@
           });
           html += '<td><button class="btn js-expand" data-i="' + i + '">展开K线</button></td></tr>';
         } else {
+          const v=s.values;
+          const volume=payload.source==='auction_live' && v?.prev_auction_days && v.auction_volume!=null
+            ? esc(v.volume_source||'竞价')+' '+num(v.auction_volume,0)+' 手 · 前 '+num(v.prev_auction_days,0)+' 日首笔均量 '+num(v.prev_auction_avg,2)+' 手'
+            : '';
           html += '<td class="num">' + esc(s.rank || (i + 1)) + '</td>' +
             '<td><code>' + esc(s.code) + '</code></td>' +
             '<td><b>' + esc(s.name) + '</b><div class="industry">' + esc(s.industry||'') + '</div></td>' +
@@ -409,7 +413,7 @@
             '<td class="num">' + num(s.score, 2) +
               (meta.cuts?.length && s.score!=null && payload.version===meta.research?.tag && payload.source!=='auction_live'
                ? ' <small>档 '+(1+meta.cuts.filter(x=>s.score>x).length)+'</small>' : '') + '</td>' +
-            '<td class="desc">' + esc(s.detail || '') + '<div class="industry">'+esc((s.concepts||[]).slice(-4).join(' · '))+'</div></td>' +
+            '<td class="desc">' + esc(s.detail || '') + '<div class="industry">'+(volume || esc((s.concepts||[]).slice(-4).join(' · ')))+'</div></td>' +
             '<td><button class="btn js-expand" data-i="' + i + '">展开K线</button></td></tr>';
         }
         html += '<tr class="expand-row" style="display:none" data-i="' + i + '"><td colspan="' + (isBt ? show.length + 1 : 7) + '"><div class="expand-host"></div></td></tr>';
