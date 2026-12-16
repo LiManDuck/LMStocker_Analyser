@@ -1,9 +1,14 @@
+import gzip
+import json
+import sqlite3
 import tempfile
+import zlib
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 import unittest
 
-from front import desk,replay
+from front import desk,replay,study
 from front.minute_charts import pulse_path,rebound_path
 
 
@@ -51,3 +56,29 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(window['pct'][window['times'].index('1026')],3.)
         self.assertEqual(max(window['index']),0.)
 
+
+    def test_study_quotes_per_stock(self):
+        with tempfile.TemporaryDirectory() as temp:
+            cache=Path(temp)
+            root=cache/'studies'
+            out=cache/'front'
+            series=[['2026-12-15'],[10],[12],[9],[11],[500]]
+            for run in ('frozen','reuse'):
+                (root/run/'strategy').mkdir(parents=True)
+                (root/run/'names.json').write_text('{}')
+                (root/run/'strategy/summary.json').write_text('{"digest":"test","versions":[]}')
+                with sqlite3.connect(root/(run+'.sqlite3')) as db:
+                    db.execute('CREATE TABLE prices(code TEXT,body BLOB)')
+                    db.execute('CREATE TABLE meta(key TEXT,body TEXT)')
+                    db.execute('INSERT INTO meta VALUES(?,?)',('digest',json.dumps('test')))
+                    for code in ('index','600001','000001'):
+                        db.execute('INSERT INTO prices VALUES(?,?)',(code,zlib.compress(json.dumps(series).encode())))
+                db.close()
+            with patch.object(study,'CACHE',cache):
+                study.export('frozen',out)
+                path=out/'data/studies/frozen/quotes/600001.bin'
+                self.assertEqual(json.loads(gzip.decompress(path.read_bytes())),series)
+                study.export('reuse',out,'frozen')
+                path.unlink()
+                with self.assertRaisesRegex(ValueError,'分片缺失'):
+                    study.export('reuse',out,'frozen')

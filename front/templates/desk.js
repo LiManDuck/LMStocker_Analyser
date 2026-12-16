@@ -208,11 +208,12 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
 
   async function candles(row, run) {
     const base=run ? 'data/studies/'+run : 'data/quotes';
+    const relative=strategyNeedsBenchmark(activeName());
     const [quotes,benchmark]=await Promise.all([
-      unpack(base+(run ? '/quotes/'+row.code.slice(-2) : '/'+row.code)+'.bin'),
-      fetchJson(base+'/index.json')
+      unpack(base+(run?'/quotes/':'/')+row.code+'.bin'),
+      relative?fetchJson(base+'/index.json',AbortSignal.timeout(12000)).catch(()=>null):undefined
     ]);
-    const k=run ? Object.fromEntries(['dates','open','high','low','close','volume'].map((key,i)=>[key,quotes[row.code][i]])) : quotes;
+    const k=run ? Object.fromEntries(['dates','open','high','low','close','volume'].map((key,i)=>[key,quotes[i]])) : quotes;
     const date=row.day||row.signal_date;
     if(run) {
       // 回测价格在样本段结束处截断，防止展开全图看到下一段的行情。

@@ -1,4 +1,8 @@
 /* 每个图按信号日期定位。只读信号时已有的字段，后续路径单独着色。 */
+function strategyNeedsBenchmark(key) {
+  return ['conditional_strength','market_regime_strategy','astra_index','astra_rotation','astra_repair'].includes(key);
+}
+
 function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,unpack}) {
   const k=row.kline, v=row.values||row, code=row.code, version=row.version||'';
   const date=row.day||k.dates.at(-1), i=k.dates.indexOf(date);
@@ -35,7 +39,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   };
   const [before,averages,signal]=presets[key]||[20,[5,20],'信号'];
   const pulse=key==='offensive_intraday', rebound=key==='index_rebound', minute=pulse||rebound;
-  const relative=['conditional_strength','market_regime_strategy','astra_index','astra_rotation','astra_repair'].includes(key);
+  const relative=strategyNeedsBenchmark(key);
   const days=v.window_dates?.split(',')||[];
   const entries=[],levels=[],info=[];
   let begin=Math.max(0,i-before), area=null;
@@ -171,7 +175,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
       const first=dates.findIndex(d=>index.get(d)>0);
       if(first>=0)line('沪深 300 · 同起点',dates.map(d=>index.has(d)?index.get(d)/index.get(dates[first])*k.close[start+first]:null),gold,'dashed');
     }
-    legend.innerHTML=lines.map(x=>'<span style="--c:'+x.lineStyle.color+'">'+x.name+'</span>').join('')+
+    legend.innerHTML=(relative&&!payload.benchmark?'指数对照暂缺':'')+lines.map(x=>'<span style="--c:'+x.lineStyle.color+'">'+x.name+'</span>').join('')+
       levels.map(x=>'<span style="--c:'+gold+'">'+x.name+' '+num(x.value)+'</span>').join('')+
       (area?'<span style="--c:#b5d0ee">'+esc(area[2])+' → 信号</span>':'');
     alerts.replaceChildren();

@@ -41,8 +41,8 @@
     return (n > 0 ? '+' : '') + n.toFixed(2) + '%';
   }
 
-  function fetchJson(url) {
-    return fetch(url + '?t=' + Date.now()).then(function (r) {
+  function fetchJson(url, signal) {
+    return fetch(url + '?t=' + Date.now(),{signal}).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url);
       return r.json();
     });

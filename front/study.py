@@ -1,10 +1,10 @@
 """将一次冻结研究导出为按需读取的静态分片。"""
 import argparse
+from contextlib import closing
 import gzip
 import json
 import sqlite3
 import zlib
-from collections import defaultdict
 from pathlib import Path
 
 from src.analysis.factor_report import write_json
@@ -24,50 +24,48 @@ def export(run, out, price_run=None):
     out = out / "data" / "studies" / run
     if not (root / "names.json").exists():
         raise ValueError("研究未完成或缺少名称映射")
-    db = sqlite3.connect(root.parent / (run + ".sqlite3"))
-    if price_run:
-        source = out.parent / price_run
-        sample = next(source.glob("*/summary.json"), None)
-        digest = json.loads(db.execute("SELECT body FROM meta WHERE key='digest'").fetchone()[0])
-        if not sample or json.loads(sample.read_text())["digest"] != digest:
-            raise ValueError("研究行情指纹不一致，不可复用分片")
-        shards = {code[-2:] for code, in db.execute("SELECT code FROM prices WHERE code != 'index'")}
-        if not (source/"index.json").exists() or any(not (source/"quotes"/(s+".bin")).exists() for s in shards):
-            raise ValueError("共用的行情分片缺失")
-    else:
-        quotes = defaultdict(dict)
-        for code, blob in db.execute("SELECT code,body FROM prices"):
-            dates, op, high, low, close, volume = json.loads(zlib.decompress(blob))
-            if code == "index":
-                write_json(out / "index.json", {"dates": dates, "close": close, "name": "沪深300"})
-            else:
-                quotes[code[-2:]][code] = [dates, op, high, low, close, volume]
-        for shard, data in quotes.items():
-            pack(out / "quotes" / (shard + ".bin"), data)
-    names = json.loads((root / "names.json").read_text())
-    diagnostics = root / "diagnostics.json"
-    cases = json.loads(diagnostics.read_text()) if diagnostics.exists() else {}
-    for summary in root.glob("*/summary.json"):
-        key = summary.parent.name
-        result = json.loads(summary.read_text())
+    with closing(sqlite3.connect(root.parent / (run + ".sqlite3"))) as db:
         if price_run:
-            result["price_run"] = price_run
-        if key in cases:
-            result["diagnostics"] = cases[key]
-        for version in result["versions"]:
-            tag = version["tag"]
-            for year in version["years"]:
-                file = f"{tag}-{year}"
-                rows = json.loads((summary.parent / (file + ".json")).read_text())
-                details = {(day, c): json.loads(d) for day, c, d in db.execute(
-                    "SELECT day,code,details FROM signals WHERE strategy=? AND version=? AND day BETWEEN ? AND ?",
-                    (key, tag, year+"-01-01", year+"-12-31"))}
-                for row in rows:
-                    row["name"] = names.get(row["code"], "")
-                    row["values"] = details[row["day"], row["code"]]
-                pack(out / key / (file + ".bin"), rows)
-        write_json(out / key / "summary.json", result)
-    db.close()
+            source = out.parent / price_run
+            sample = next(source.glob("*/summary.json"), None)
+            digest = json.loads(db.execute("SELECT body FROM meta WHERE key='digest'").fetchone()[0])
+            if not sample or json.loads(sample.read_text())["digest"] != digest:
+                raise ValueError("研究行情指纹不一致，不可复用分片")
+            shards = {code for code, in db.execute("SELECT code FROM prices WHERE code != 'index'")}
+            if not (source/"index.json").exists() or any(not (source/"quotes"/(s+".bin")).exists() for s in shards):
+                raise ValueError("共用的行情分片缺失")
+        else:
+            for code, blob in db.execute("SELECT code,body FROM prices"):
+                dates, op, high, low, close, volume = json.loads(zlib.decompress(blob))
+                if code == "index":
+                    write_json(out / "index.json", {"dates": dates, "close": close, "name": "沪深300"})
+                else:
+                    # 逐只按需下载，避免打开一只股票时同时解压数十只股票的完整历史。
+                    pack(out / "quotes" / (code + ".bin"), [dates, op, high, low, close, volume])
+        names = json.loads((root / "names.json").read_text())
+        diagnostics = root / "diagnostics.json"
+        cases = json.loads(diagnostics.read_text()) if diagnostics.exists() else {}
+        for summary in root.glob("*/summary.json"):
+            key = summary.parent.name
+            result = json.loads(summary.read_text())
+            if price_run:
+                result["price_run"] = price_run
+            if key in cases:
+                result["diagnostics"] = cases[key]
+            for version in result["versions"]:
+                tag = version["tag"]
+                for year in version["years"]:
+                    file = f"{tag}-{year}"
+                    rows = json.loads((summary.parent / (file + ".json")).read_text())
+                    details = {(day, c): json.loads(d) for day, c, d in db.execute(
+                        "SELECT day,code,details FROM signals WHERE strategy=? AND version=? AND day BETWEEN ? AND ?",
+                        (key, tag, year+"-01-01", year+"-12-31"))}
+                    for row in rows:
+                        row["name"] = names.get(row["code"], "")
+                        row["values"] = details[row["day"], row["code"]]
+                    pack(out / key / (file + ".bin"), rows)
+            write_json(out / key / "summary.json", result)
+
 
 
 if __name__ == "__main__":
