@@ -88,20 +88,154 @@ def _version(summary, rows, key):
     return "\n\n".join(lines) + "\n"
 
 
-def export(source: Path, destination: Path):
-    summary = json.loads((source / "summary.json").read_text())
-    rows = json.loads((source / "rows.json").read_text())
-    destination.mkdir(parents=True, exist_ok=True)
+def _archive(destination, summary, rows, prefix="", paired=False):
     keys = ["version", "code", "name", "day", "rank", "score", "primary", "group_rank",
             "a_date", "a_open", "a_low", "a_high", "a_close", "exact_a", "low60", "vol_ratio",
             "volume_record", "interval", "min_low", "max_high", "trigger_price", "b_high",
             "b_close", "entry_day", "entry_exact", "start", "price", "end", "last", "target",
             "peak_day", "peak", "hit_day", "sellable_day", "status", "mature", "win", "sellable_win"]
-    with (destination / "signals.csv").open("w", newline="", encoding="utf-8-sig") as f:
+    if paired:
+        keys.extend(["a_volume", "prior_volume_max", "prior_volume_ratio", "a_signal_pct", "low_distance_pct",
+                     "b_low", "b_volume", "b_vol_ratio", "exact_b", "amplitude_pct", "max_intraday_pct",
+                     "upper_days", "lower_days", "upper_pct", "lower_pct", "end_close", "net",
+                     "benchmark", "excess", "positive"])
+    with (destination / (prefix + "signals.csv")).open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=keys, extrasaction="ignore", lineterminator="\n")
         writer.writeheader()
         for r in rows:
             writer.writerow({**r, **r["values"]})
-    (destination / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
-    for key, version in summary["versions"].items():
-        (destination / (version + ".md")).write_text(_version(summary, rows, key))
+    (destination / (prefix + "summary.json")).write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
+
+
+def _pct(v):
+    return "—" if v is None else f"{v:.2f}%"
+
+
+def _performance(groups):
+    rows = ["| 分组 | 信号 | 有效日 | 命中 / 成熟 | 触达率 | 可卖期命中 | 正收益率 | 净均值 | 净中位 | 净 P10 | 平均超额 |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for label, s in groups:
+        rows.append(f"| {label} | {s['signals']} | {s['valid_days']} | {s['wins']} / {s['n']} | "
+                    f"{_pct(s['win'])} | {s['sellable']} | {_pct(s['positive_rate'])} | "
+                    f"{_pct(s['mean'])} | {_pct(s['median'])} | {_pct(s['tail'])} | {_pct(s['excess'])} |")
+    return "\n".join(rows)
+
+
+_HISTORY = {
+    "J1": ("九阳区间", "J2", "首版用连续两个封板夹出的窄区间近似整理。首板创量作为加分项，时间占最高权重。"),
+    "J2": ("底部双涨停", "J1", "前版依赖区间极值，盘中大冲高也可能留在箱体内。本版逐日限制涨幅，"
+           "将天量改为必选条件，增加二板放量确认。整理上限从 100 日缩至 90 日，保留时间为主要评分依据。"),
+    "E1": ("峨眉山突破", "E2", "首版把多次试盘简化为守住首板低点之后首次向上突破。未限定影线、振幅或最长等待天数。"),
+    "E2": ("底部震荡向上", "E1", "为过滤低波动横盘，要求首板创量、整理 10–90 天，区间内有足够的振幅和双侧影线。"
+           "评分重心从天量转向震荡质量。"),
+}
+
+
+def _paired_version(summary, rows, key, prefix):
+    tag = summary["versions"][key]
+    title, other, history = _HISTORY[tag]
+    s = summary["totals"][key]
+    records = [r for r in rows if r["key"] == key]
+    by_year = [(y, stats[key]) for y, stats in summary["years"].items()]
+    distribution = []
+    for lo, hi in [(0, 40), (40, 60), (60, 70), (70, 80), (80, 101)]:
+        block = [r for r in records if lo <= r["score"] < hi]
+        title_band = f"[{lo}, {hi})" if hi <= 100 else "[80, 100]"
+        for rank, label in ((None, ""), (1, " 榜首"), (3, " 前三")):
+            distribution.append((title_band + label, summarize([r for r in block if not rank or r["rank"] <= rank])))
+    examples = []
+    for ex in summary["examples"]:
+        if ex["key"] == key:
+            status = "触发" if ex["matched"] else "未触发"
+            examples.append(f"- {ex['name']} {ex['code']}，{ex['values']['a_date']} 至 {ex['day']}，"
+                            f"{status}。{ex['detail']}")
+    extra = ("两板间全部日线的最低和最高价都要在区间内。A、B 不计入整理天数，B 为 A 后首个收盘封板。"
+             if key == JIUYANG else
+             "同一交易日出现多个合格起点取最近的 A。A、B 不计整理天数，B 也要守住 A 低点。"
+             "若先触及后回落，此后再次触及不再作为该 A 的信号。")
+    if tag == "E2":
+        extra += ("日振幅为最高价减最低价再除昨收，整理期取算术平均。上影是最高价超过开收较高值的部分，"
+                  "下影是开收较低值超过最低价的部分。分别除昨收后独立计数，同一天可两侧都满足。")
+    sections = [
+        f"# Tiger {tag} · {title}",
+        f"[总报告](README.md) · [对照版本 {other}]({other}.md) · [逐笔]({prefix}signals.csv) · "
+        f"[汇总与参数]({prefix}summary.json) · [单因子实验](sweeps.md)",
+        f"批次 `{summary['run']}`，{summary['start']} 至 {summary['end']}。{history}",
+        "## 筛选与强度",
+        summary["notes"][key] + extra,
+        f"强度分为 {summary['scores'][key]}。{summary['score_note']}仅用信号日及以前数据。",
+        "## 触达与收益",
+        "D 收盘确认后在下一交易日开盘尝试买入。至入场后一个自然月同日，最高价达到 A 收盘的两倍算命中。"
+        "可卖期从入场后一个交易日算起。净收益取截至到期日最后一个交易日收盘相对入场价涨幅，扣 0.10 个百分点。"
+        "超额扣除沪深 300 同期涨幅。净 P10 为逐笔净收益的第 10 百分位。",
+        _performance([("全部", s), ("原榜首", s["first"]), ("原前三", s["top3"])] + by_year),
+        f"不可买 {s['blocked']} 笔，待开盘或未到期 {s['pending']} 笔（提前触及 {s['early']} 笔），"
+        f"入场后区间缺口 {s['gaps']} 笔。完整样本触达率的 Wilson 95% 区间为 {_ci(s['wins'], s['n'])}。"
+        "同日、同股与重叠持有期之间存在相关性，区间按独立样本近似。",
+        "## 分数段与原始排名",
+        "先按信号日全体候选排位，再分段、检验可买和是否到期。空组显示破折号。"
+        "少于 30 个有效信号日的结果仅供个案核对，分数未校准为概率。",
+        _performance(distribution),
+        "## 指定样本核验",
+        "\n".join(examples),
+        "## 运算参数",
+        "以下为本次回测中的实际参数。可选筛选器的 `null` 表示停用，权重 0 表示不计分。"
+        "字段释义见汇总文件的 `labels`。",
+        "```json\n" + json.dumps(summary["params"][tag], indent=2, ensure_ascii=False) + "\n```",
+    ]
+    return "\n\n".join(sections) + "\n"
+
+
+def _sweeps(destination, curves):
+    sections = [
+        "# Tiger J2 与 E2 单因子实验",
+        "[总报告](README.md) · [J2 默认条件](J2.md) · [E2 默认条件](E2.md) · "
+        "[各年全组、榜首、前三完整数据](sweeps.csv)",
+        "每条曲线只改动对应版本参数字典中的一个字段，★ 为默认值。每个点都重新搜索起点与触发点、"
+        "按该点的全体信号独立排序。名次在次日能否买入之前确定。合计和分年均按信号日归属。"
+        "所有实验都用了同一段行情，请保留未参与调参的后续样本做验证。",
+        "触达率以成熟笔数为分母，目标为 A 收盘价的两倍。正收益率和净收益均按入场开盘至满一个自然月的最后交易日收盘计算。"
+        "超额为净收益减同期沪深 300。表中榜首、前三展示命中笔数 / 成熟笔数。",
+        "停用最短天数时保留至少一个中间交易日。停用单边影线长度时取消两侧天数筛选，影线分计零。"
+        "调整首日收涨条件时使用严格大于，突破线仍按 A 高点，目标仍按 A 收盘。"
+        "调整突破幅度会同时改变入场时点及目标相对入场价的距离。评分权重单独变化时其余权重固定，不重新归一化。",
+    ]
+    metrics = ("signals", "stocks", "days", "valid_days", "bought", "blocked", "gaps", "pending", "early",
+               "n", "wins", "win", "sellable", "sellable_win", "returns", "positive_rate", "mean", "median",
+               "tail", "excess")
+    with (destination / "sweeps.csv").open("w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(["version", "factor", "label", "value", "point", "is_base", "year", "rank", *metrics])
+        for tag, lines in curves.items():
+            sections.append(f"## {tag} · {_HISTORY[tag][0]}")
+            for line in lines:
+                sections.append(f"### {tag} · {line['label']} · `{line['factor']}`")
+                table = ["| 取值 | 信号 | 命中 / 成熟 | 触达率 | 正收益率 | 平均净收益 | 净中位 | 净 P10 | 平均超额 | 榜首 | 前三 |",
+                         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+                for p in line["points"]:
+                    label = p["label"] + (" ★" if p["is_base"] else "")
+                    values = [_pct(p[k]) for k in ("win", "positive_rate", "mean", "median", "tail", "excess")]
+                    ranks = [f"{p[k]['wins']} / {p[k]['n']}" for k in ("first", "top3")]
+                    table.append(f"| {label} | {p['signals']} | {p['wins']} / {p['n']} | "
+                                 + " | ".join(values + ranks) + " |")
+                    for year, data in {"all": p, **p["years"]}.items():
+                        for rank in ("all", "first", "top3"):
+                            subset = data if rank == "all" else data[rank]
+                            writer.writerow([tag, line["factor"], line["label"], json.dumps(p["value"], ensure_ascii=False),
+                                             p["label"], p["is_base"], year, rank, *(subset[k] for k in metrics)])
+                sections.append("\n".join(table))
+    (destination / "sweeps.md").write_text("\n\n".join(sections) + "\n")
+
+
+def export(source: Path, destination: Path):
+    destination.mkdir(parents=True, exist_ok=True)
+    paired = (source / "sweeps.json").exists()
+    if paired:
+        _sweeps(destination, json.loads((source / "sweeps.json").read_text()))
+    for prefix in (["", "baseline_"] if paired else [""]):
+        summary = json.loads((source / (prefix + "summary.json")).read_text())
+        rows = json.loads((source / (prefix + "rows.json")).read_text())
+        _archive(destination, summary, rows, prefix, paired)
+        for key, tag in summary["versions"].items():
+            content = _paired_version(summary, rows, key, prefix) if paired else _version(summary, rows, key)
+            (destination / (tag + ".md")).write_text(content)
