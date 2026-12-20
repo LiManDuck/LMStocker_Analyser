@@ -443,25 +443,19 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
     })[v.style]||'';
   }
   function versionPanel(meta,data,current,note) {
-    const base=data.versions[0];
-    const params=v=>({...v.config,style:v.style==='rank'?v.tag:v.style,cooldown:v.cooldown});
-    const value=x=>x==null?'未设':x===true?'是':x===false?'否':typeof x==='object'?JSON.stringify(x):String(x);
-    const baseline=params(base);
-    const fields=(o,changed)=>Object.entries(params(o)).filter(([k,x])=>!changed||value(x)!==value(baseline[k])).map(([k,x])=>{
-      const diff=value(x)!==value(baseline[k]);
-      return '<span class="'+(diff?'changed':'')+'" title="'+esc(k)+'">'+esc(paramLabel[k]||k)+' <b>'+
-        (changed?esc(value(baseline[k]))+' → ':'')+esc(value(x))+'</b></span>';
-    }).join('');
-    const lines=data.versions.map(o=>{
-      const diff=fields(o,true);
+    const versions=data.versions;
+    const tagged=v=>({tag:v.tag,params:data.archive?.[v.tag]||{筛选:v.config,排序:{算法:v.style,去重交易日:v.cooldown}}});
+    const lines=versions.map((o,i)=>{
+      const previous=versions[i-1];
       return '<details class="rule-version" '+(o===current?'open':'')+'><summary><b>'+esc(o.tag)+'</b>　'+note(o)+'</summary>'+
         '<p>'+esc(ranking(meta,o))+'</p>'+
-        (diff?'<div class="attributes">'+diff+'</div>':'')+
-        '<div class="caption">冻结参数 · '+esc(o.tag)+'</div><div class="attributes">'+fields(o,false)+'</div></details>';
+        evidence.diff(previous?tagged(previous):null,tagged(o),paramLabel)+'</details>';
     });
-    return '<section class="panel rules"><div class="chart-title">各版本条件与参数 · 相对 '+esc(base.tag)+'</div>'+
+    return '<section class="panel rules"><div class="chart-title">版本历史与参数 · '+esc(data.run)+'</div>'+
       '<p class="conditions">'+esc(meta.conditions||'')+'</p>'+
-      '<p class="caption">展开任一版本可同时对照。高亮为参数差异。采用信号次日开盘，最早买入次日卖出。配置中旧模拟器的持有、退出与其他板块参数不参与本页研究。</p>'+
+      '<p class="caption">按批次中的版本顺序与上一行对照。高亮为发生变化的参数，展开可查看完整键值。'+
+      (data.archive?'历史版本按冻结配置和原算法补录。':'此批次只显示原始快照字段。')+
+      '相邻版本可有多处差异。信号次日开盘观察，旧模拟器的持有、退出与其他板块参数不参与本页研究。</p>'+
       lines.join('')+'</section>';
   }
   function exitPanel(sample) {
@@ -481,8 +475,10 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
     const summary=make('div'),ledger=make('section','ledger panel');
     const report=make('section','panel period-report');
     const diagnostic=make('section','panel evidence');
-    root.append(controls,report,diagnostic,summary,ledger);
+    const pairs=make('section','panel evidence param-curves');
+    root.append(controls,report,diagnostic,pairs,summary,ledger);
     let request=0;
+    const market=meta.exit_benchmark?await fetchJson('data/parameters/'+meta.exit_benchmark).catch(()=>null):null;
     const ci=g=>g.ci?g.ci.map(x=>fmt(x)+'%').join(' – '):'—';
     const line=(name,g)=>tr([esc(name),g.days,g.n,g.hits,pc(g.hit),ci(g),pc(g.seal),pc(g.failed),g.timing.join(' / '),
       g.blocked,g.bought,pc(g.after),g.closed,pc(g.win),pc(g.median),pc(g.stop),g.days<30?'样本不足':'']);
@@ -519,13 +515,18 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
         '<p class="caption">各档不重新排名。区间为逐笔 Wilson 95%，未校正同日相关。少于 30 个有效日仅供观察。2026 年为已查看的复查段。</p></div>'+
         '<h2>逐笔信号与三日结果</h2>';
       summary.onclick=e=>{const b=e.target.closest('[data-tag]');if(b){version.value=b.dataset.tag;draw();}};
+      evidence.versionCurves(pairs,data,p,'3',paramLabel);
       diagnostic.textContent=report.textContent=ledger.textContent='加载分时信号…';
       try {
         const chunks=await Promise.all(v.years.filter(y=>y+'-12-31'>=from && y+'-01-01'<to).map(y=>unpack(prefix+tag+'-'+y+'.bin')));
         if(token!==request)return;
         const rows=chunks.flat().filter(r=>r.day>=from&&r.day<to).map(r=>r.end>=to?
           {...r,first_hit:null,seal:null,exit:null,start:null,price:null,status:'跨段'}:r);
-        for(const row of rows){row.version=tag;row.short=true;row.until=to;row.minuteSet='sample';}
+        for(const row of rows){
+          row.version=tag;row.short=true;row.until=to;row.minuteSet='sample';
+          const start=market?.[row.start]?.[0],end=market?.[row.exit?.date]?.[1];
+          if(row.exit&&start>0&&end>0)row.exit={...row.exit,excess:row.exit.net-100*(end/start-1)};
+        }
         evidence.observed(diagnostic,rows,v,'3',true,paramLabel);
         panels.report(report,meta,rows,data.price_run||data.run,tag,'3',true);
         const box=search('股票、日期或代码'), scope=select('筛选范围',[['all','所有信号'],['top','原前三'],['first','原榜首'],['hit','三日触板'],['miss','未触板']],'all');
@@ -563,24 +564,46 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
   }
 
   async function study(meta,run=meta.study) {
-    const legacy=meta.family==='tiger'&&run===meta.archive_study;
+    const legacy=meta.family==='tiger'&&run!==meta.study;
     const root=routeHeader(meta,legacy?'legacy':'study');
     if(legacy){
       meta={...meta,conditions:'旧版固定观察期实验，旧参数仅适用于当前归档。'};
       root.append(make('p','note','旧版归档 · 固定期回测，不计入 Tiger 月内倍价统计。'));
     }
     const prefix='data/studies/'+run+'/'+meta.name+'/';
-    const data=await fetchJson(prefix+'summary.json');
+    const [data,archive]=await Promise.all([fetchJson(prefix+'summary.json'),
+      meta.batches?.includes(run)?fetchJson('data/parameters/'+meta.name+'.json').catch(()=>null):null]);
+    data.archive=archive?.[run];
+    if(meta.sample_study && run!==meta.sample_study && data.minute_source && !data.pulse_short){
+      const training=await fetchJson('data/studies/'+meta.sample_study+'/'+meta.name+'/summary.json').catch(()=>null);
+      for(const v of data.versions){
+        const match=training?.versions.find(t=>t.tag===v.tag && t.cuts?.length && t.style===v.style &&
+          JSON.stringify(t.config)===JSON.stringify(v.config));
+        if(match&&!v.cuts?.length&&!v.bounds?.length)v.previewCuts=match.cuts;
+      }
+    }
+    if(!root.isConnected)return;
     const controls=make('div','toolbar');
     const current=run===meta.study?meta.research?.tag:null;
     const title=v=>v.tag+(v.tag===current?' · 主版本':v.tag===data.selected?' · 研究选择':'');
     const version=select('参数版本',data.versions.map(v=>[v.tag,title(v)]),data.versions.some(v=>v.tag===current)?current:data.selected);
     const period=select('样本期',Object.entries(years).filter(([k])=>k!=='early'||data.extended),'test');
     const horizon=select('观察期',[1,3,5,10,20].map(n=>[n,n+' 日']),'5');
+    const history=(meta.batches||[]).filter(r=>meta.name!=='weak_to_strong'||r===meta.study);
+    if(history.length>1&&!meta.sample_study){
+      const primary=legacy?meta.archive_study:meta.study;
+      const studyRun=select('研究批次',history.map(r=>[r,r+(primary===r?' · 当前':' · 归档')]),run);
+      studyRun.oninput=ev=>{
+        ev.stopPropagation();
+        study(meta,studyRun.value).catch(err=>{if(root.isConnected)root.textContent=err.message;});
+      };
+      controls.append(studyRun);
+    }
     if(meta.sample_study) {
       const choices=meta.recent_study?
         [[meta.study,'小票三日触板 · 历史抽样'],[meta.recent_study,'旧版对照 · 近期主板'],[meta.sample_study,'旧版对照 · 历史抽样']]:
         [[meta.study,'近期主板 · 真实指数'],[meta.sample_study,'历史抽样 · ETF 代理']];
+      for(const id of history)if(!choices.some(([x])=>x===id))choices.push([id,id+' · 归档']);
       const sample=select('数据样本',choices,run);
       sample.oninput=e=>{
         e.stopPropagation();
@@ -596,7 +619,8 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
     const summary=make('div'), ledger=make('div','ledger panel');
     const report=make('section','panel period-report');
     const diagnostic=make('section','panel evidence');
-    root.append(controls,report,diagnostic,summary,ledger);
+    const pairs=make('section','panel evidence param-curves');
+    root.append(controls,report,diagnostic,pairs,summary,ledger);
     let request=0;
     async function draw() {
       const ticket=++request;
@@ -640,6 +664,7 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
         (p==='test' && v.tag===data.diagnostics?.tag ? review(data.diagnostics) : '')+
         '<h2>逐笔走势 · '+esc(n)+' 日</h2>';
       summary.onclick=e=>{const b=e.target.closest('[data-tag]');if(b){version.value=b.dataset.tag;draw();}};
+      evidence.versionCurves(pairs,data,p,n,paramLabel);
       diagnostic.textContent=report.textContent=ledger.textContent='加载信号明细…';
       try {
         const files=v.years.filter(y=>y+'-12-31'>=from && y+'-01-01'<to);

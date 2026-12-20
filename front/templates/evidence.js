@@ -93,7 +93,7 @@ function createEvidence({make,select,table,tr,esc,num,pc,ensureChart}) {
     for(const r of data)for(const [k,x] of Object.entries(r.values||{})){
       if(Number.isFinite(x)&&!/(index|date|time|^id$|行业组)/i.test(k))fields.add(k);
     }
-    const cuts=v.cuts?.length?v.cuts:v.bounds||[];
+    const cuts=v.cuts?.length?v.cuts:v.bounds?.length&&v.periods.train.signals?v.bounds:v.previewCuts||[];
     const field=select('分层因子',[['','强度分数'],...[...fields].sort().map(k=>[k,labels[k]||k])],'');
     const rank=select('分层排名',[['0','全部名次'],['1','原榜首'],['3','原前三']],'0');
     const title=make('div','chart-title','分数与因子分层 · '+esc(v.tag)+' · '+horizon+' 日');
@@ -114,8 +114,9 @@ function createEvidence({make,select,table,tr,esc,num,pc,ensureChart}) {
         points.push({...metrics(subset),label});
       }
       note.textContent=(key?'按当前已选样本的数值分位分组，缺值 '+(selected.length-values.length)+' 笔。仅描述样本内关联，未重新选股。':
+        v.previewCuts?'近期无训练段，借用同版本历史分钟抽样训练段切点，指数使用 ETF 代理，仅作分层观察。':
         limits.length?'按训练期固定切点从低到高分组，同分不拆。':'训练样本不足，仅报告原始名次。')+
-        '表中切点显示三位小数，实际使用原值。'+(short?'触板按三日完整窗口，净收益只计已退出。':'胜率按扣费后正收益计算。');
+        '表中切点显示三位小数，实际使用原值。'+(short?'触板按三日完整窗口，净收益只计已退出。超额对照沪深 300 从买入日开盘到退出日收盘，盘中退出有时点差。':'胜率按扣费后正收益计算。');
       body.replaceChildren();
       if(points.length)chart(body,points,goal);
       const groups=[...points,{label:'当前范围',is_base:true,...metrics(selected)}];
@@ -125,5 +126,45 @@ function createEvidence({make,select,table,tr,esc,num,pc,ensureChart}) {
     controls.onchange=draw;
     draw();
   }
-  return {diff,metrics,plot,observed,rowsTable};
+  // 仅将同批次、同算法且恰好有一个数值键不同的版本放在一起。
+  function contrasts(data) {
+    const versions=data.versions.filter(v=>data.archive?.[v.tag]).map(v=>[v,flatten(data.archive[v.tag])]);
+    const groups=[];
+    for(const [v,base] of versions){
+      for(const [key,x] of Object.entries(base)){
+        if(!Number.isFinite(x)||!key.startsWith('筛选.'))continue;
+        const matches=versions.filter(([,b])=>Number.isFinite(b[key])&&Object.keys(base).length===Object.keys(b).length&&
+          Object.keys(base).every(k=>k===key||JSON.stringify(base[k])===JSON.stringify(b[k])));
+        if(matches[0][0]!==v||new Set(matches.map(([,b])=>b[key])).size<2)continue;
+        groups.push({key,items:matches.sort((a,b)=>a[1][key]-b[1][key]).map(([version,b])=>({version,value:b[key]}))});
+      }
+    }
+    return groups;
+  }
+  function versionCurves(host,data,period,horizon,labels) {
+    const groups=contrasts(data);
+    host.replaceChildren();
+    host.hidden=!groups.length;
+    if(!groups.length)return;
+    const picker=select('版本因子',groups.map(({key,items},i)=>[i,(labels[key.split('.').at(-1)]||key)+' · '+items.map(x=>x.version.tag).join(' / ')]),0);
+    const bar=make('div','toolbar'),body=make('div'),caption=make('p','caption');
+    const short=data.pulse_short;
+    const rank=select('版本曲线排名',[['three','原前三'],['all','全部留存']],'three');
+    bar.append(picker,rank);
+    host.append(make('div','chart-title','单一参数不同的历史版本 · '+horizon+' 日'),bar,caption,body);
+    function draw(){
+      const group=groups[picker.value];
+      const points=group.items.map(({version:v,value})=>{
+        const s=v.periods[period],a=short?s[rank.value]:s[rank.value==='all'?'horizons':'top'][horizon];
+        return {label:v.tag+' · '+value,signals:s.signals,days:a.days,n:a.n,
+          wins:short?a.hits:a.win==null?0:Math.round(a.n*a.win/100),win:short?a.hit:a.win,
+          positive_rate:a.win,median:a.median,returns:short?a.closed:a.n,tail:a.tail,excess:a.excess,mean:a.mean};
+      });
+      caption.textContent=group.key+' · 仅配对本批次中可核对的参数差异。各点来自独立版本的原始回测，横轴按参数档等距排列。信号数为全部留存，完整笔数按所选名次计算。';
+      plot(body,points,short?'三日触板率':'净正率','版本 · 取值');
+    }
+    bar.onchange=draw;
+    draw();
+  }
+  return {diff,metrics,plot,observed,rowsTable,contrasts,versionCurves};
 }

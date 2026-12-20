@@ -38,7 +38,7 @@ from src.analysis.factor_report import write_json
 from src.analysis.research_signals import VARIANTS
 from src.data.history_fetcher import local_history, benchmark_series
 from config.stock_universe import symbol_for_code
-from front import replay, tiger
+from front import catalog, replay, tiger
 from front.strategies import GENERATORS, GENERATOR_CLASSES, DAILY_NAMES, REFERENCE_SOURCES
 from front.strategies.base import BuildContext
 from front.charts import render_kline  # noqa: F401
@@ -370,6 +370,8 @@ def main():
             item['sample_study'] = sample
         else:
             item.pop('sample_study',None)
+    if not args.limit:
+        catalog.publish(data_root, strategies)
     site = {'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
             'data_date': data_date,
             'universe': args.universe, 'strategies': strategies}
