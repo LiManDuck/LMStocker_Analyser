@@ -1,6 +1,10 @@
 from dataclasses import replace
+import json
+import sqlite3
+import zlib
 import unittest
 
+from scripts.audit_pulse_waves import audit
 from src.analysis.strategies.offensive_intraday.wave import candidates, evaluate, WaveRules
 from src.analysis.strategies.offensive_intraday.short import CONFIGS,score
 
@@ -74,6 +78,20 @@ class WaveTests(unittest.TestCase):
             b=sample()
             insert(b,clock,[(6.8,6.8,6.71,70000),(7.,7.,6.8,90000)])
             self.assertFalse(candidates(b))
+
+    def test_audit_counts_one_failure_once_and_excludes_index(self):
+        b=sample()
+        insert(b,'1001',[(6.85,6.85,6.71,70000),(6.93,6.93,6.85,80000),(7.,7.,6.93,90000)])
+        b['low'][b['times'].index('1008')]=6.72
+        with sqlite3.connect(':memory:') as db:
+            db.execute('CREATE TABLE bars(code,day,body)')
+            for code in ('002561','300001','sh000300'):
+                db.execute('INSERT INTO bars VALUES(?,?,?)',(code,'2026-12-14',zlib.compress(json.dumps(b).encode())))
+            s=audit(db,'2026-12-14','2026-12-18')['2026-12-14']
+        self.assertEqual(s['有效股日'],1)
+        self.assertEqual(s['候选'],1)
+        self.assertEqual(s['仅确认期回吐过多'],1)
+        self.assertEqual(s['通过'],0)
 
     def test_two_separate_waves_required(self):
         b=sample()

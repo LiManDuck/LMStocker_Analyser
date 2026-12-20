@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'docs/strategies/core'
-RUNS=['daily-grid','opening-grid','history-grid','minutes-grid','pulse-pair','pulse-dual','pulse-seal']
+RUNS=['daily-grid','opening-grid','history-grid','minutes-grid','pulse-pair','pulse-dual','pulse-seal','pulse-wave']
 SECTIONS={'train':'训练','validation':'验证','test':'2026 复查','all':'全期'}
 WHY={
     'bottom_volume_board':'检验更强首板量和更低底部位置能否提高整理后的前排胜率。两段约束下未获得稳定改善，保留 v3a。',
@@ -16,6 +16,12 @@ WHY={
     'bottom_surge':'检查超常放量、速度和底部距离各自的影响。M1 的完整复查样本数仍少，保留原始假设继续跟踪。',
     'offensive_intraday':'由跨日增强转向同一时段反复拉升，随后将当天与三日平均分开。收盘封板过滤作为独立条件。形态符合示例并不代表触板率提升。'
 }
+
+
+def rationale(batch,key):
+    if batch.startswith('pulse-wave-'):
+        return '逐波检查整段量能、上涨分钟成交占比与三段回撤。W1、W3 用于形态筛选，样本未证明触板率稳定改善。'
+    return WHY[key]
 
 
 def show(value):
@@ -41,7 +47,7 @@ def document(data,v,params,n):
             if pulse else ('当日开盘。09:30 首笔量晚于竞价，仅作事后估算。' if data.get('entry_rule')=='same_open' else '次一交易日开盘。')
             +f'入场后再过 {n} 个交易日收盘，净收益 =（收盘 ÷ 买价 − 1）× 100% − 成本，严格大于零为胜。开盘近板、停牌与未成熟不补位。')
     lines=[f'# {key} · {tag} · {run}','','[策略历史](../../README.md) · [本轮结论](../../../../../research/strategy-grid-20261221/README.md)',
-           '',v['note'],'',WHY[key],'',
+           '',v['note'],'',rationale(run,key),'',
            f'价格窗口 {span[0]} 至 {span[1]}。'+('仅主板 160 只固定抽样。' if pulse else
            data.get('minute_source','主板日线')+'。')+'最早买入次日卖出。往返成本 0.10 个百分点。'+method,'',
            '## 分期结果','','各格为有效笔数 / '+('触板率' if pulse else '净胜率')+' / 净收益中位数，后两项单位为 %。原前三不补位。横线表示没有可算样本。','',
@@ -77,8 +83,10 @@ def run():
             dest.mkdir(parents=True,exist_ok=True)
             pulse=a.get('pulse_short',False)
             heading='### '+batch
-            lines=[heading,'',WHY[key],'']
-            if pulse:
+            lines=[heading,'',rationale(batch,key),'']
+            if name=='pulse-wave':
+                lines+=['各格为原前三完整笔数 / 三日触板率 % / 模拟退出净收益中位数 %。W1 按当天，W3 按三日。各后缀相对各自基线只改一项。旧版本同池重算。']
+            elif pulse:
                 lines+=['各格为原前三完整笔数 / 三日触板率 % / 模拟退出净收益中位数 %。首批验证 T10，第二批加 T11，最后一批加封板过滤，重叠样本不累加。']
             else:
                 lines+=[f"研究选择 {a['selected']}。{a['reason']}。",'',

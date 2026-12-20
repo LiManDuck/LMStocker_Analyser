@@ -39,7 +39,7 @@
 
 - Tiger 统一由 `src/analysis/tiger.py` 产出两支信号。底部双涨停 J3 沿用 `tiger_capture`，底部震荡向上 E2 沿用 `tiger_strategy`。用 `run_tiger_study.py` 跑全量三年与买入后 60 日最高价六档分布，按信号年统计，同日同股合计优先 J3。不得套用旧固定期报告或前十截断。
 
-- 进攻型分时 T10 当天与 T11 近三日分别排名，近 5 / 10 日封板只数信号日前交易日。真实选股和回放按版本存入 `cache/selections.sqlite3`，变更策略重刷回放，历史原件不改。日更与 `python -m scripts.refresh_tracking` 默认只续最近一个月，老记录按各自更新日解释。
+- 进攻型分时 W1 当天与 W3 近三日分别排名。按三分钟整段放量、上涨分钟占量、波内与段末回撤及随后五分钟回吐逐波确认，拒绝的候选只做复核。徐家汇 2026-12-14 只保留 10:59 一波，近 5 / 10 日封板只数信号日前交易日。真实选股和回放按版本存入 `cache/selections.sqlite3`，变更策略重刷回放，历史原件不改。日更与 `python -m scripts.refresh_tracking` 默认只续最近一个月，老记录按各自更新日解释。
 - [本轮研究](docs/research/strategy-grid-20261221/README.md)与[看盘说明](docs/spec/panorama.md)记录估算口径。概念回溯只供观察，禁止进入历史排名。
 
 ## 图表和回放

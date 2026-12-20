@@ -25,7 +25,7 @@
 | railroad_strategy | 量化火车轨 | 陶博士 SXHCG 公式：RPS120+RPS250 + 均线多头 + 小回撤 + 右侧趋势 |
 | market_regime_strategy | 大盘阶段分析 | 按5/10/15/30日划分大盘(下跌/震荡/上升)，选出抗跌/进攻/共振的强势票 |
 | weak_to_strong | 弱转强(竞价) | 昨日阴线、近期涨停和今日高开，日线研究与早盘竞价快照单列 |
-| offensive_intraday | 进攻型分时 | 当天与近三日分别排序，按近 5、10 日封板筛选，主看三日触板和封板率 |
+| offensive_intraday | 进攻型分时 | [三分钟量价波](docs/strategies/core/offensive_intraday/README.md)逐波核对量能和回吐。W1 当天、W3 三日分榜，附 5 / 10 日封板筛选 |
 | index_rebound | 止跌后进攻 | 指数加速下跌时横住，确认企稳后量价加速，过滤金融与石油权重 |
 | bottom_surge | 底部放量异动 | 天量突破与一分钟陡升，按概念跟踪 |
 | bottom_volume_board | 底部爆量首板 | 底部爆量涨停首板+量能不萎缩+不破首板开盘+震荡未加速，观察量能维持与低点抬升 |

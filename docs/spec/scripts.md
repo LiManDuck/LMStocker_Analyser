@@ -117,6 +117,8 @@ python -m scripts.sample_minutes --count 160
 # 已经有下载文件时只做增量入库
 python -m scripts.sample_minutes --import-only
 python run_pulse_study.py --run pulse-check
+# 独立核对近期库单波过滤，只读。不依赖上面的历史抽样。
+python -m scripts.audit_pulse_waves --start 2026-12-04 --end 2026-12-18
 python run_minute_study.py --run minute-check --history
 python run_minute_study.py --run minute-latest-check
 python -m scripts.reprice_weak --run weak-next-check
@@ -139,7 +141,7 @@ python -m front.build_site --offline --strategies daily --skip-selection --out .
 # 手工补采概念收盘
 python sync_rotation.py --workers 3
 # 从已有冻结研究数据库提取分钟信号图，仅重导研究时需要
-python -m front.minute_charts --history --runs pulse-short-20261216 minute-history-20261216
+python -m front.minute_charts --history --runs pulse-wave-20261221 minute-history-20261216
 python -m front.minute_charts --runs minute-recent-20261216
 # 补主策略历史与冻结参考的原始前十，需要已有研究分片与主板日线
 python -m front.build_site --offline --require-today --strategies daily --replay-days 120 --replay-reference-days 120 --history-display 30 --top 40 --out ../LMStocker_front
