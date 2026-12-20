@@ -15,6 +15,8 @@
 
 ## 复现与维护
 
+- [全仓策略开发规范](spec/strategy_versions.md) 涵盖参数版本、打分分层、单因子实验、归档与前端验收。
+
 - [架构](spec/architecture.md)、[参数语义](spec/strategies.md)、[行情和数据权限](spec/data_sources.md)、[站点使用](spec/frontend.md)。
 - [运行命令与两项定时任务](spec/scripts.md)、[脚本归档和审查](脚本索引.md)、[早期审查](spec/review.md)。
 - [本轮需求](../ai-work/开发需求_astra_2026-12-16.md) 与 [开发记录](../ai-work/开发记录_2026-12-16.md)。早期需求、开发指导、`stratrge_source/` 原始设计和 [旧笔记](spec/legacy_agent_notes.md) 保留原路径作为历史材料。
