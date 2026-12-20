@@ -7,14 +7,40 @@ import shutil
 
 from config.stock_universe import is_main_board_code
 from src.analysis.factor_report import write_json
+from src.analysis.tiger_study import HORIZON, BUCKET_LABELS, bucket_index
 from src.data.observations import CACHE
 from .study import pack
 
 KEYS = ('tiger_capture', 'tiger_strategy')
 
 
+def validate_distribution(summary, rows):
+    """检查完整 60 交易日、双分母、买入日与可卖期分档。"""
+    if summary["horizon"] != HORIZON or summary.get("bucket_labels") != BUCKET_LABELS:
+        raise ValueError("Tiger 观察长度或分档定义不一致")
+    for row in rows:
+        if row["mature"] != (row["win"] is not None):
+            raise ValueError("Tiger 成熟标记与结果不一致")
+        if row["mature"] and (row["bars"] != HORIZON or not row["end"] or row["last"] != row["end"]
+                              or not row["start"] < row["sellable_peak_day"] <= row["last"]):
+            raise ValueError("Tiger 完整样本的交易日数量或最高价日期不一致")
+        for prefix in ("", "a_", "sellable_", "a_sellable_"):
+            bucket = row[prefix + "bucket"]
+            if not row["mature"]:
+                if bucket is not None or row[prefix + "multiple"] is not None:
+                    raise ValueError("Tiger 非完整样本不可分档")
+                continue
+            peak = row["sellable_peak" if "sellable" in prefix else "peak"]
+            ratio = peak / (row["values"]["a_close"] if prefix.startswith("a_") else row["price"])
+            if (abs(row[prefix + "multiple"] - ratio) > 1e-7 or bucket_index(ratio) != bucket
+                    or row[prefix + "win"] != (bucket >= 4)):
+                raise ValueError("Tiger 逐笔最高价与分档不一致")
+
+
 def validate(summary, rows):
     """确保分支没有截取前十，且同日同股在合计只占一条。"""
+    if "horizon" in summary:
+        validate_distribution(summary, rows)
     keys = set()
     primary = Counter()
     for row in rows:
@@ -37,12 +63,19 @@ def validate(summary, rows):
             subset = [r for r in selected if r['day'].startswith(year)]
             actual = (len(subset), sum(r['win'] is not None for r in subset),
                       sum(r['win'] is True for r in subset))
+            if "horizon" in summary:
+                for prefix in ("", "a_", "sellable_", "a_sellable_"):
+                    bins = Counter(r[prefix + "bucket"] for r in subset if r["mature"])
+                    if [bins[i] for i in range(6)] != groups[key][prefix + "buckets"]:
+                        raise ValueError(f'Tiger 分档与汇总不一致 {key} {year} {prefix}')
             if actual != tuple(groups[key][k] for k in ('signals','n','wins')):
                 raise ValueError(f'Tiger 逐笔与汇总不一致 {key} {year} {actual}')
 
 
 def validate_experiment(summary, base, sweeps):
     """同样本、同日期、同版本基线才能在页面中联动。"""
+    if base.get('horizon') != summary.get('horizon'):
+        raise ValueError('Tiger 对照与当前版观察长度不一致')
     if any(base[k] != summary[k] for k in ('start', 'end', 'universe', 'stocks')):
         raise ValueError('Tiger 对照组与新版本样本不一致')
     for key, tag in summary['versions'].items():
@@ -54,6 +87,13 @@ def validate_experiment(summary, base, sweeps):
                                         for k in ('signals', 'n', 'wins')):
                 raise ValueError(f"{tag} {spec['factor']} 基线不一致")
             for p in spec['points']:
+                if "horizon" in summary:
+                    for group in (p, *p["years"].values()):
+                        for stat in (group, group["first"], group["top3"]):
+                            for prefix in ("", "a_", "sellable_", "a_sellable_"):
+                                counts = stat[prefix + "buckets"]
+                                if len(counts) != 6 or sum(counts) != stat["n"]:
+                                    raise ValueError(f"{tag} {spec['factor']} 分档与样本不一致")
                 for k in ('signals', 'n', 'wins'):
                     if sum(group[k] for group in p['years'].values()) != p[k]:
                         raise ValueError(f"{tag} {spec['factor']} 年度合计不一致")
@@ -111,4 +151,4 @@ def publish(data_root: Path, run: str, cache=CACHE):
         for name in ('sweeps.bin','baseline_summary.json','baseline_rows.bin'):
             if not (dest/name).is_file():
                 raise ValueError(f'Tiger 缺少发布分片 {name}')
-    return {k: summary[k] for k in ('run','start','end','versions','totals','comparison') if k in summary}
+    return {k: summary[k] for k in ('run','start','end','versions','totals','comparison','horizon','bucket_labels') if k in summary}

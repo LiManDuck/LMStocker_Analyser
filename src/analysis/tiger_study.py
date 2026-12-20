@@ -37,6 +37,9 @@ def observe(key, signal, name, h, flags, dates, index, *, version=None, benchmar
     i = signal.signal_index
     begin = index[signal.signal_date] + 1
     anchor_target = signal.values["target"]
+    if horizon is not None and "a_close" in signal.values:
+        # 历史面板有拼接缩放值，展示字段的六位小数不能参与倍数分档。
+        anchor_target = 2 * float(signal.values["a_close"])
     row = dict(key=key, version=version or VERSIONS[key], code=signal.code, name=name,
                day=signal.signal_date, score=signal.score, values=signal.values, bars=0,
                target=anchor_target if horizon is None else None, a_target=anchor_target,

@@ -85,3 +85,27 @@ class TigerExportTest(unittest.TestCase):
         self.assertEqual(first['box']['intraday_lt_pct'],7.)
         first['box']['intraday_lt_pct'] = None
         self.assertEqual(current[JIUYANG].config(JIUYANG)['box']['intraday_lt_pct'],7.)
+
+    def test_sixty_day_publication_excludes_pending_and_forged_buckets(self):
+        from src.analysis.tiger_study import BUCKET_LABELS
+        rows = deepcopy(self.rows)
+        for r in rows:
+            r.update(bars=60, end="2026-09-25", last="2026-09-25", price=10.,
+                     peak=20. if r["win"] else 15., sellable_peak=20. if r["win"] else 15.,
+                     sellable_peak_day="2026-09-15")
+            r["values"]["a_close"] = 10.
+            for prefix in ("", "a_", "sellable_", "a_sellable_"):
+                r[prefix + "multiple"] = 2. if r["win"] else 1.5
+                r[prefix + "bucket"] = 4 if r["win"] else 3
+                r[prefix + "win"] = r["win"]
+        summary = dict(self.summary, horizon=60, bucket_labels=BUCKET_LABELS,
+                       totals=totals(rows), years={"2026":totals(rows)})
+        validate(summary, rows)
+        for field, value in (("bars", 59), ("bucket", 5), ("a_bucket", 0), ("sellable_bucket", 1)):
+            corrupted = deepcopy(rows)
+            corrupted[0][field] = value
+            with self.assertRaises(ValueError):
+                validate(summary, corrupted)
+        summary["totals"]["all"]["buckets"][0] += 1
+        with self.assertRaises(ValueError):
+            validate(summary, rows)
