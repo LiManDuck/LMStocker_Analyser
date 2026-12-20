@@ -29,6 +29,11 @@ class ActiveConfig(ConditionalConfig):
     activity_weight: float = 0.
 
 
+@dataclass(frozen=True)
+class BalancedConfig(ActiveConfig):
+    sigma20_max: float | None = 3.5
+
+
 def activity_score(signal, history, cfg, old_score):
     """只看截至信号日的 K 线。箱宽用日高低，日振幅用昨收，强涨日用收盘。"""
     end = signal.signal_index + 1
@@ -44,6 +49,10 @@ def activity_score(signal, history, cfg, old_score):
     prev = close[-21:-1]
     median = float(np.median(100 * (high[-20:] - low[-20:]) / prev))
     rallies = int(np.count_nonzero(100 * (close[-20:] / prev - 1) >= cfg.rally_pct - 1e-8))
+    if isinstance(cfg, BalancedConfig):
+        sigma = float(np.std(close[-20:] / prev - 1) * 100)
+        if cfg.sigma20_max is not None and sigma > cfg.sigma20_max + 1e-8:
+            return None
     if (box60 + 1e-8 < cfg.box60_min or box120 + 1e-8 < cfg.box120_min
             or median + 1e-8 < cfg.median_range_min or rallies < cfg.rally_days_min):
         return None

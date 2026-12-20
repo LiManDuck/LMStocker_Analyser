@@ -96,3 +96,7 @@ Tiger 取消双涨停二板 1.5 倍量门槛，保留量比评分。按次日开
 ## 复现
 
 `run_strategy_grid.py` 的 daily、auction、archive、minutes 分别生成 daily-grid、opening-grid、history-grid、minutes-grid。日线生成后其余模式通过 `--base` 指向同一批次。分时用 `run_pulse_study.py`，本轮为 pulse-wave，之前的 pulse-seal、pulse-pair、pulse-dual 保存形成过程。以上批次名后缀均为 `-20261221`。新增运行换新编号，不能覆盖快照。先用 `python -m front.study` 按批次导出，分钟研究另导出 `front.minute_charts`，再运行 `python -m front.catalog`、`python -m scripts.grid_reports`。最后按[运行手册](../../spec/scripts.md)重刷选股，保留真实盘前记录。
+
+## 追加的三态活跃度实验
+
+前表为首批对照。后续 [C1 严格版与 V1 温和版](../../strategies/core/conditional_strength/README.md#2026-12-21-的日更决定) 使用同一价格池。日更选择 V1 来剔除长期窄幅和缺少主动上涨的股票，仍保留 R2a 为研究对照。V1 的 2026 年复查前三有效 401 笔，净胜率 47.88%，中位数 −0.21%，低于零，最高分档也没有超过次高档。

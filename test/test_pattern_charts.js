@@ -65,3 +65,17 @@ for(const [key,version] of [['tiger_capture','J2'],['tiger_strategy','E2']]){
     assert.equal(opt.xAxis[0].data.at(-1),row.day);
   });
 }
+
+test('三态的箱体不含信号后行情，标出最后 20 日活跃窗口',()=>{
+  const host=new Element();
+  let opt;
+  const d=Array.from({length:72},(_,i)=>new Date(Date.UTC(2026,0,i+1)).toISOString().slice(0,10));
+  const k={dates:d,...Object.fromEntries(['open','high','low','close','volume'].map(key=>[key,d.map(()=>10)]))};
+  k.high[0]=40;k.high[69]=60;k.high[68]=14;k.low[10]=8;
+  const r={day:d[68],code:'600001',name:'测试',version:'V1',kline:k,values:{box60:75,rally_days20:2}};
+  context.strategyChart(host,r,{},'conditional_strength',{esc:String,num:String,pct:String,computeMA:x=>x,ensureChart:(_,o)=>{opt=o;}});
+  assert.equal(opt.xAxis[0].data[0],d[9]);
+  const marks=opt.series[0].markLine.data.filter(x=>x.yAxis!=null);
+  assert.deepEqual(Array.from(marks,x=>x.yAxis),[14,8]);
+  assert.equal(opt.series[0].markArea.data[0][0].xAxis,d[49]);
+});

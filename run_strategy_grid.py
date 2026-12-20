@@ -56,6 +56,19 @@ def conditional_grid():
     return [base] + [replace(v, tag=f'C{i}') for i, v in enumerate(variations(PROB, grid), 1)]
 
 
+def balanced_grid():
+    grid = {PROB: ('V1', [
+        ('sigma20_max', '20 日波动率上限 %', [3., 4., 5., None]),
+        ('box60_min', '60 日箱宽下限 %', [20., 30.]),
+        ('box120_min', '120 日箱宽下限 %', [30., 40.]),
+        ('median_range_min', '20 日振幅中位数下限 %', [2., 3.]),
+        ('rally_days_min', '20 日强涨日数下限', [0, 2]),
+    ])}
+    control = [v for v in VARIANTS[PROB] if v.tag in ('R2a','C1')]
+    return control + [replace(v, tag=f'V{i}', note=v.note.replace('为 None', '为关闭'))
+                      for i, v in enumerate(variations(PROB, grid), 1)]
+
+
 def metadata(db,**meta):
     db.executemany('INSERT OR REPLACE INTO meta VALUES (?,?)',
                    [(k,json.dumps(v,ensure_ascii=False)) for k,v in meta.items()])
@@ -118,8 +131,8 @@ def launch(mode,run,base):
     path=STUDIES/(run+'.sqlite3')
     if path.exists():
         raise FileExistsError('批次已存在，请另取名称')
-    if mode=='conditional':
-        snapshot(path, [PROB], grid={PROB: conditional_grid()})
+    if mode in ('conditional','balanced'):
+        snapshot(path, [PROB], grid={PROB: balanced_grid() if mode=='balanced' else conditional_grid()})
         with sqlite3.connect(path) as db:
             metadata(db, rank_first=True)
     elif mode=='daily':
@@ -134,7 +147,7 @@ def launch(mode,run,base):
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('mode',choices=['daily','conditional','auction','minutes','archive'])
+    ap.add_argument('mode',choices=['daily','conditional','balanced','auction','minutes','archive'])
     ap.add_argument('--run',required=True)
     ap.add_argument('--base',default='daily-grid-20261221')
     args=ap.parse_args()

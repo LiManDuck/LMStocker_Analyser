@@ -117,6 +117,17 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     fact('RPS120',v.rps120);fact('RPS250',v.rps250);
     fact('MA20 乖离',v.ma20_gap,'%');fact('20 日最大回撤',v.max_drawdown_20d,'%');
   } else if(key==='conditional_strength') {
+    if(v.box60!=null){
+      begin=Math.max(0,i-59);
+      area=[Math.max(0,i-19),i,'近 20 日活跃窗口'];
+      if(i>=59){
+        level(Math.max(...k.high.slice(begin,i+1)),'60 日高');
+        level(Math.min(...k.low.slice(begin,i+1)),'60 日低');
+      }
+      fact('60 日箱宽',v.box60,'%');fact('120 日箱宽',v.box120,'%');
+      fact('20 日振幅中位',v.median_range20,'%');fact('收涨 ≥3%',v.rally_days20,' 天',0);
+      fact('20 日波动率',v.sigma20,'%');
+    }
     fact('统计窗口',v.window,' 日',0);
     for(const [f,t] of [['resist','抗跌'],['attack','横盘进攻'],['follow','上涨跟随']])
       fact(t,v[f],v[f+'_n']!=null?'% / '+v[f+'_n']+' 日':'');

@@ -23,7 +23,7 @@
 | 策略 | 简述 | 当前状态 |
 |---|---|---|
 | [Tiger 策略](../research/tiger-v3-20261221/README.md) | [底部双涨停](core/tiger_capture/README.md) 与 [底部震荡向上](core/tiger_strategy/README.md)，同日同股去重，统计买入后 60 个交易日最高价倍数六档 | 主策略 J3 / E2 |
-| [三态条件强度](core/conditional_strength/README.md) | 分市场状态看相对强度能否延续 | 主策略 R2a |
+| [三态条件强度](core/conditional_strength/README.md) | 三态达标后过滤长期窄箱、低振幅和过度波动 | 主策略 V1，研究对照 R2a |
 | [进攻型分时](core/offensive_intraday/README.md) | 三分钟量价和回吐确认，筛近 5 / 10 日收盘涨停 | W1 当天与 W3 三日 |
 | [底部放量异动](core/bottom_surge/README.md) | 低位日量达到前 30 日天量 2.5 倍，一分钟陡升 | 分时 M1 |
 | [止跌后进攻](core/index_rebound/README.md) | 指数急跌时抗跌，确认企稳后才拉升 | 分时 B2 |

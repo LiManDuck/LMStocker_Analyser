@@ -65,7 +65,7 @@ def pulse_weights(pattern, turnover_score):
 def score_spec(key, tag, style):
     if style=='rank':
         return rank_spec(key, tag)
-    if style == 'active':
+    if style in ('active', 'balanced'):
         return dict(R2a=heat_spec(key, False), 活跃分="50 × (min(振幅中位数 / 5%, 1) + min(强涨日数 / 4, 1))",
                     合成="R2a × (1 − 活跃权重) + 活跃分 × 活跃权重")
     if style in ('cool','reset'):

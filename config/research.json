@@ -6,7 +6,7 @@
     "offensive_intraday": "pulse-wave-20261221",
     "index_rebound": "minutes-grid-20261221",
     "bottom_volume_board": "daily-grid-20261221",
-    "conditional_strength": "daily-grid-20261221",
+    "conditional_strength": "state-balanced-20261221",
     "market_regime_strategy": "daily-grid-20261221",
     "railroad_strategy": "daily-grid-20261221",
     "bottom_surge": "minutes-grid-20261221"
@@ -21,7 +21,7 @@
   },
   "versions": {
     "bottom_volume_board": "v3a",
-    "conditional_strength": "R2a",
+    "conditional_strength": "V1",
     "market_regime_strategy": "R2b",
     "offensive_intraday": "W1",
     "index_rebound": "B2",

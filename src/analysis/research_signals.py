@@ -10,7 +10,7 @@ from .strategies.base import StrategySignal
 from .factor_spec import SCORES, heat_spec
 from .front_rank import BASE, TRAIT, EXPERIMENTS, rerank
 from .strategies.bottom_volume_board.signal import find_signals as bottom
-from .strategies.conditional_strength import ActiveConfig, activity_score, conditional_signals
+from .strategies.conditional_strength import ActiveConfig, BalancedConfig, activity_score, conditional_signals
 from .strategies.market_regime_strategy.signal import evaluate_day
 from .strategies.offensive_intraday.signal import find_signals as pulse
 from .strategies.registry import get_strategy
@@ -50,6 +50,8 @@ class Variant:
             from .strategies.offensive_intraday.short import CONFIGS
             return CONFIGS[self.tag]
         base = get_strategy(key).config
+        if self.style == 'balanced':
+            base = BalancedConfig(**asdict(base))
         if self.style == 'active':
             base = ActiveConfig(**asdict(base))
         return replace(base, **self.params)
@@ -149,6 +151,11 @@ for key, params, days in (
 # 另开批次，保留 R2a 原始候选门槛和冷却。活动过滤不改变旧版评分。
 VARIANTS[PROB].append(Variant('C1', 'R2a 排序，60/120 日箱宽 ≥30/40%，20 日振幅中位 ≥3%，收涨 ≥3% 至少两天',
                               dict(threshold=49., floor=40.), 'active'))
+
+
+VARIANTS[PROB].append(Variant('V1', 'R2a 排序，60/120 日箱宽 ≥25/35%，20 日振幅中位 ≥2.5%，收涨 ≥3% 至少一天，波动率 ≤3.5%',
+                              dict(threshold=49., floor=40., box60_min=25., box120_min=35.,
+                                   median_range_min=2.5, rally_days_min=1), 'balanced'))
 
 
 # 九阳股份案例触发的事后假设，逐级只改变一个限制，保留 v4 作为独立对照。
@@ -339,9 +346,9 @@ def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction
         i = s.signal_index
         if i - last < version.cooldown or h.volumes[i if key != WEAK else i-1] <= 0:
             continue
-        if version.style in ("cool", "reset", "active"):
+        if version.style in ("cool", "reset", "active", "balanced"):
             score = heat_score(key, s, h, version.style == "reset")
-            if score is not None and version.style == "active":
+            if score is not None and version.style in ("active", "balanced"):
                 score = activity_score(s, h, cfg, score)
         else:
             score = quality(s, h, version.style)
