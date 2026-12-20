@@ -38,7 +38,7 @@ from src.analysis.factor_report import write_json
 from src.analysis.research_signals import VARIANTS
 from src.data.history_fetcher import local_history, benchmark_series
 from config.stock_universe import symbol_for_code
-from front import replay
+from front import replay, tiger
 from front.strategies import GENERATORS, GENERATOR_CLASSES, DAILY_NAMES, REFERENCE_SOURCES
 from front.strategies.base import BuildContext
 from front.charts import render_kline  # noqa: F401
@@ -92,6 +92,7 @@ def ensure_templates(out_dir):
     shutil.copytree(os.path.join(tpl, 'vendor'), os.path.join(assets, 'vendor'), dirs_exist_ok=True)
     ver = datetime.now().strftime('%Y%m%d%H%M%S')
     pairs = [('index.html', os.path.join(out_dir, 'index.html')),
+             ('tiger.js', os.path.join(assets, 'tiger.js')),
              ('patterns.js', os.path.join(assets, 'patterns.js')),
              ('review.js', os.path.join(assets, 'review.js')),
              ('desk.js', os.path.join(assets, 'desk.js')),
@@ -236,6 +237,12 @@ def main():
             raise ValueError(f"基准未覆盖 {data_date}，暂停发布以免错配")
     data_root = Path(data_dir)
     active = desk.read(Path(ROOT) / "config" / "research.json")
+    tiger_run = active.get('tiger_run')
+    family = None
+    if tiger_run and not args.limit:
+        family = tiger.publish(data_root, tiger_run)
+        if family and any(family['versions'][k] != active['versions'][k] for k in tiger.KEYS):
+            raise ValueError('Tiger 研究与日更版本不一致')
     selections, themes = desk.select(ctx, [] if args.skip_selection else research_keys,
                                      data_date, args.replay_days)
     if not args.limit and {'offensive_intraday', 'index_rebound'}.intersection(selections):
@@ -279,7 +286,12 @@ def main():
                 summary = desk.read(data_root/"studies"/run/name/"summary.json") if run else {}
                 meta.update(study=run if summary else None, has_backtest=bool(summary))
                 meta.pop("backtest_stats", None)
-                if summary:
+                if name in tiger.KEYS and tiger_run:
+                    # 旧版固定期报告按原批次保留，不能用其前排指标代表月内倍价。
+                    meta.update(study=tiger_run if family else None, has_backtest=bool(family),
+                                archive_study=run if summary else None, cuts=[], family='tiger')
+                    meta.pop('research', None)
+                elif summary:
                     v = next(v for v in summary["versions"] if v["tag"] == active["versions"][name])
                     meta["cuts"] = v.get("cuts",[])
                     if summary.get('pulse_short'):
@@ -362,6 +374,8 @@ def main():
             'universe': args.universe, 'strategies': strategies}
     logger.info('数据日期(K线最后一天): %s', data_date)
     site.update(coverage=coverage, pool=len(codes))
+    if family:
+        site['tiger'] = family
     write_json(Path(site_path), site)
 
     ensure_templates(out_dir)

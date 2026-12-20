@@ -18,6 +18,9 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   box.className='expand-box strategy-chart';
   box.dataset.strategy=key;
   // 观察长度、均线、信号名。区间形态的起点按事件日期再扩展。
+  const tiger=['J1','E1'].includes(version)&&key.startsWith('tiger');
+  const emei=tiger&&key==='tiger_strategy';
+  const rejected=tiger&&row.matched===false;
   const presets={
     tiger_capture:[18,[],'B 板确认'], tiger_strategy:[15,[20],'B 板放量'],
     railroad_strategy:[42,[10,20,250],'强势回踩'], bottom_volume_board:[23,[10],'量能维持'],
@@ -37,6 +40,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     astra_daily:[12,[5],'日线回撤'], astra_theme:[10,[],'题材扩散'],
     astra_index:[22,[20],'宽度信号'], astra_repair:[12,[5],'分歧修复']
   };
+  if(tiger)presets[key]=[18,[],rejected?'未通过':emei?'首次触及':'二板确认'];
   const [before,averages,signal]=presets[key]||[20,[5,20],'信号'];
   const pulse=key==='offensive_intraday', rebound=key==='index_rebound', minute=pulse||rebound;
   const relative=strategyNeedsBenchmark(key);
@@ -62,7 +66,17 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     info.push([name,(typeof value==='number'?num(value,digits):String(value))+unit]);
   }
   const priceAt=(date,field)=>k[field][k.dates.indexOf(date)];
-  if(key.startsWith('tiger')) {
+  if(tiger) {
+    range(k.dates.indexOf(v.a_date),rejected?'对照首板':'放量首板');
+    const floor=emei?v.a_low:v.a_low*.96;
+    const ceiling=v.a_high*(emei?1.10:1.04);
+    level(floor,emei?'首板最低':'下界 −4%');
+    level(ceiling,emei?'突破线 +10%':'上界 +4%');
+    fact('首板收盘',v.a_close);fact('首板 / 60 日均量',v.vol_ratio,' 倍',3);
+    fact('60 日天量',v.volume_record?'是':'否');fact('中间交易日',v.interval,' 日',0);
+    fact('倍价目标',v.target);fact('整理最低',v.min_low);fact('整理最高',v.max_high);
+    if(rejected)box.append(el('p','note',esc(row.detail)));
+  } else if(key.startsWith('tiger')) {
     range(k.dates.indexOf(v.a_date||row.a_date),'A 板');
     level(priceAt(v.a_date,'open'),'A 板开盘');
     fact('两板间隔',v.interval??(area?i-area[0]:null),' 日',0);
@@ -127,13 +141,19 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
       K:'K',D:'D',upper_shadow:'上影线',vol_growth_pct:'增量 %',amount_yi:'成交额（亿）',momentum:'动量',amp10:'10 日振幅'}))fact(t,v[f]);
     if(Array.isArray(v.features))fact('特征',v.features.join(' · '));
   }
-  mark(i,signal,blue,'above',key==='weak_to_strong'?k.open[i]:null);
+  mark(i,signal,rejected?purple:blue,'above',key==='weak_to_strong'?k.open[i]:emei&&!rejected?v.trigger_price:null);
   const entry=k.dates.indexOf(row.start||row.buy_date);
   if(entry>i)mark(entry,'次日开盘',green,'below',k.open[entry]);
-  const endDay=row.short?row.exit?.date:row[row.horizon]?.[0]||row.exit_date||row.sell_date;
+  const endDay=tiger?row.last:row.short?row.exit?.date:row[row.horizon]?.[0]||row.exit_date||row.sell_date;
   const exit=k.dates.indexOf(endDay);
-  if(exit>i)mark(exit,row.short?row.exit.reason:'观察截止',purple,'above',row.short?row.exit.price:k.close[exit]);
+  if(tiger&&row.hit_day)mark(k.dates.indexOf(row.hit_day),'首次倍价',red,'above',v.target);
+  if(tiger&&row.peak_day&&!row.hit_day)mark(k.dates.indexOf(row.peak_day),'区间最高',gold);
+  if(exit>i)mark(exit,row.short?row.exit.reason:'观察截止',purple,tiger?'below':'above',row.short?row.exit.price:k.close[exit]);
   const known=info.length;
+  if(tiger){
+    fact('次日开盘',row.price);fact('区间最高',row.peak);fact('观察截止',row.end);
+    fact('月内结果',row.status);
+  }
   if(row.short&&row.first_hit>0)fact('首次触板','D+'+row.first_hit);
   if(row.short&&row.exit)fact('退出净收益',row.exit.net,'%');
   if(row.horizon)fact(row.horizon+' 日净收益',row[row.horizon]?.[1],'%');
@@ -147,7 +167,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   }
   const bar=el('div','toolbar pattern-bar'), alerts=el('div','event-strip'), legend=el('div','line-legend');
   const graph=el('div','chart pattern-price'), caption=el('div','caption pattern-note');
-  const nearEnd=Math.min(k.dates.length,Math.max(i+(row.short||pulse?3:Number(row.horizon)||5),exit)+1);
+  const nearEnd=Math.min(k.dates.length,Math.max(i+(tiger?(row.last?0:22):row.short||pulse?3:Number(row.horizon)||5),exit)+1);
   box.append(bar,alerts,legend,graph,caption);
   const windows=[['信号窗口',begin,nearEnd],['截至信号日',begin,i+1],['完整走势',0,k.dates.length]];
   for(const [label,a,b] of windows) {
@@ -163,6 +183,8 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     const dates=k.dates.slice(start,end), length=dates.length;
     const facts=box.querySelector('.pattern-facts');
     Array.from(facts.children).forEach((node,index)=>{node.hidden=index>=known&&end<=i+1;});
+    const visibleLevels=levels.slice();
+    if(tiger&&v.target<=Math.max(...k.high.slice(start,end))*1.04)visibleLevels.push({name:'首板倍价',value:v.target});
     const visible=entries.filter(p=>p.at>=start&&p.at<end).sort((a,b)=>a.at-b.at);
     const lines=[];
     const line=(name,values,color,type='solid')=>{
@@ -176,8 +198,8 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
       if(first>=0)line('沪深 300 · 同起点',dates.map(d=>index.has(d)?index.get(d)/index.get(dates[first])*k.close[start+first]:null),gold,'dashed');
     }
     legend.innerHTML=(relative&&!payload.benchmark?'指数对照暂缺':'')+lines.map(x=>'<span style="--c:'+x.lineStyle.color+'">'+x.name+'</span>').join('')+
-      levels.map(x=>'<span style="--c:'+gold+'">'+x.name+' '+num(x.value)+'</span>').join('')+
-      (area?'<span style="--c:#b5d0ee">'+esc(area[2])+' → 信号</span>':'');
+      visibleLevels.map(x=>'<span style="--c:'+gold+'">'+x.name+' '+num(x.value)+'</span>').join('')+
+      (area?'<span style="--c:#b5d0ee">'+esc(area[2])+' → '+(rejected?'对照日':'信号')+'</span>':'');
     alerts.replaceChildren();
     visible.forEach(point=>{
       const btn=el('button','event-tag',k.dates[point.at].slice(5)+' '+esc(point.name));
@@ -188,10 +210,17 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     const candle=dates.map((d,j)=>[k.open,k.close,k.low,k.high].map(a=>a[start+j]));
     const volume=dates.map((d,j)=>({value:k.volume[start+j],itemStyle:{color:candle[j][1]>=candle[j][0]?red:green,opacity:.62}}));
     const shade=[];
-    if(area)shade.push([{xAxis:k.dates[area[0]],itemStyle:{color:'rgba(62,125,177,.075)'}},{xAxis:date}]);
+    const vertical={xAxis:date,lineStyle:{color:blue,width:1.4,type:'dashed'}};
+    const volumeLines=[vertical];
+    if(tiger&&area){
+      const a=area[0];
+      if(i-a>1)shade.push([{xAxis:k.dates[a+1],yAxis:levels[0].value,itemStyle:{color:'rgba(36,103,168,.10)'}},
+        {xAxis:k.dates[i-1],yAxis:levels[1].value}]);
+      volume[a-start].itemStyle={color:gold,opacity:1};
+      if(v.vol_ratio>0)volumeLines.push({yAxis:1.5*k.volume[a]/v.vol_ratio,lineStyle:{color:gold,type:'dotted'}});
+    } else if(area)shade.push([{xAxis:k.dates[area[0]],itemStyle:{color:'rgba(62,125,177,.075)'}},{xAxis:date}]);
     if(end>i+1)shade.push([{xAxis:date,itemStyle:{color:'rgba(16,131,107,.055)'}},{xAxis:dates.at(-1)}]);
     const axis={type:'category',data:dates,axisLine:{show:false},axisTick:{show:false},axisPointer:{label:{show:false}}};
-    const vertical={xAxis:date,lineStyle:{color:blue,width:1.4,type:'dashed'}};
     const marker=visible.map((p,j)=>{
       const top=p.position==='above', at=k.dates[p.at];
       const name=p.name;
@@ -226,11 +255,11 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
       series:[{name:'日线',type:'candlestick',data:candle,barMaxWidth:24,
         itemStyle:{color:red,color0:green,borderColor:red,borderColor0:green},
         markArea:{silent:true,data:shade},markPoint:{data:marker,silent:true},
-        markLine:{symbol:'none',silent:true,label:{show:false},data:[vertical,...levels.map(l=>({yAxis:l.value,lineStyle:{color:gold,type:'dashed'}}))]}},
+        markLine:{symbol:'none',silent:true,label:{show:false},data:[vertical,...visibleLevels.map(l=>({yAxis:l.value,lineStyle:{color:gold,type:'dashed'}}))]}},
         ...lines,{name:'成交量',type:'bar',xAxisIndex:1,yAxisIndex:1,data:volume,barMaxWidth:24,
-          markLine:{symbol:'none',silent:true,label:{show:false},data:[vertical]}}]
+          markLine:{symbol:'none',silent:true,label:{show:false},data:volumeLines}}]
     });
-    caption.textContent=dates[0]+' 至 '+dates.at(-1)+' · '+length+' 根日线 · '+(end>i+1?'浅绿区为信号后走势。':'')+
+    caption.textContent=(tiger?'蓝区为整理边界，金色量柱为首板，虚线为此前 60 日均量的 1.5 倍。':'')+dates[0]+' 至 '+dates.at(-1)+' · '+length+' 根日线 · '+(end>i+1?'浅绿区为信号后走势。':'')+
       (row.source==='auction_live'&&k.volume[i]==null?'末根仅含竞价报价，尚无全天成交量。':'')+
       (row.start?'次日开盘为回测起点。':'信号当日不可买入。');
   }

@@ -117,7 +117,8 @@ class StrategyBacktester:
         from ..research_signals import local_events
         version = getattr(self, "versions", {}).get(strategy.name)
         if version:
-            signals = local_events(strategy, version, code, history, benchmark_closes)
+            signals = local_events(strategy, version, code, history, benchmark_closes,
+                                   calendar=getattr(self, 'calendar', None) or None)
         else:
             signals = strategy.generate_signals(code, history, benchmark_closes=benchmark_closes)
         trades: List[SignalTrade] = []

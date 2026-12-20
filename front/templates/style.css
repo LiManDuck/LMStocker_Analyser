@@ -295,3 +295,51 @@ td code { font-family:ui-monospace,monospace; }
   .stock-row td:last-child { background:#fff; position:sticky; right:0; box-shadow:-4px 0 8px #1b355310; }
   .expand-row .strategy-chart { position:sticky; left:0; width:calc(100vw - 48px); }
 }
+
+/* Tiger 合并页，沿用研究台的颜色和排版。 */
+.tiger-nav { margin:3px 0 4px; }
+.tiger-nav[open] { background:#0c1c2e; border-radius:8px; }
+.tiger-nav[open]>summary { color:#92ead1; }
+.tiger-links { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); gap:10px; }
+.tiger-links>div,.example-row { display:flex; align-items:center; gap:8px 16px; flex-wrap:wrap; }
+.tiger-links>div { justify-content:space-between; border:1px solid var(--line); background:white; padding:13px 16px; border-radius:10px; }
+.tiger-links>div>a { font-weight:650; color:var(--ink); }
+.tiger-links span { display:flex; gap:14px; font-size:13px; }
+.tiger-controls { margin:16px 0 10px; gap:10px; }
+.tiger-hero { display:grid; grid-template-columns:minmax(175px,1fr) 2fr; align-items:center; gap:24px;
+ padding:21px 26px; margin-bottom:12px; background:linear-gradient(112deg,#12283c 3%,#154945 100%);
+ color:#fff; border-radius:12px; font-variant-numeric:tabular-nums; }
+.tiger-hero small { color:#bcd3de; font-size:12px; }
+.tiger-hero h2 { color:white; margin:6px 0 0; font-size:15px; font-weight:500; }
+.tiger-hero strong { font-size:36px; color:#98f0d2; line-height:1.26; }
+.tiger-hero>div+div { border-left:1px solid #ffffff35; padding-left:24px; }
+.tiger-hero b { font-size:18px; }
+.tiger-hero p { margin:4px 0; color:#e1eeef; }
+.tiger-results .cards { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.tiger-results .card { padding:12px 15px; }
+.tiger-results .versions { margin-bottom:14px; line-height:1.7; padding:12px 16px; font-size:13px; }
+.tiger-results .versions h3 { font-size:15px; margin:14px 0 4px; }
+.tiger-results .versions p { margin:6px 0; }
+.tiger-results td,.tiger-results th,.tiger-ledger td,.tiger-ledger th { font-variant-numeric:tabular-nums; text-align:right; }
+.tiger-results tr>:first-child { position:sticky; left:0; background:#f4f8fa; text-align:left; }
+.tiger-results .tbl-wrap+.caption { margin:10px 0; }
+.tiger-ledger .tbl-wrap { max-height:640px; }
+.tiger-ledger table { border-collapse:separate; border-spacing:0; }
+.tiger-ledger tr>:nth-child(2) { position:sticky; left:0; background:#f5f9fb; text-align:left; }
+.tiger-ledger th:nth-child(2) { z-index:2; top:0; }
+.tiger-ledger .pager { justify-content:flex-end; }
+.tiger-examples .example-row { padding:10px 16px; border-top:1px solid var(--line); }
+.tiger-examples .example-row span { flex:1 1 360px; font-size:13px; color:#42596a; }
+.tiger-examples .example-row .btn { color:var(--brand); font-weight:600; }
+@media(max-width:760px){
+  .tiger-hero { grid-template-columns:1fr; padding:15px 16px; gap:8px; }
+  .tiger-hero>div+div { padding:9px 0 0; border:0; border-top:1px solid #ffffff35; }
+  .tiger-hero h2 { display:inline; margin:0 8px 0 0; }
+  .tiger-hero small { display:block; }
+  .tiger-hero strong { font-size:28px; }
+  .tiger-hero b { font-size:16px; }
+  .tiger-results .cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .tiger-controls .switcher .btn { padding:6px 7px; font-size:12px; }
+  .tiger-results tr>:first-child { white-space:normal; min-width:90px; }
+  .tiger-results td,.tiger-results th,.tiger-ledger td,.tiger-ledger th { padding:8px; font-size:12px; }
+}

@@ -108,8 +108,21 @@
       return el;
     }
     const refs=folder('参考策略'), groups=new Map();
+    const tiger=folder('Tiger 策略');
+    tiger.classList.add('tiger-nav');
+    tiger.open=cur==='tiger'||cur.startsWith('tiger_');
+    const total=document.createElement('button');
+    total.className='nav-item'+(cur==='tiger'?' active':'');
+    total.dataset.strategy='tiger 策略 总回测 九阳 峨眉山 虎捕 泰格';
+    total.textContent='总回测 · 月内倍价';
+    total.onclick=()=>{location.hash='#/tiger';};
+    tiger.append(total);
     (site.strategies || []).forEach(s=>{
       let parent=nav;
+      if(s.family==='tiger'){
+        if(!tiger.isConnected)nav.appendChild(tiger);
+        parent=tiger;
+      }
       if (s.reference) {
         if (!groups.has(s.reference)) {
           const group=folder(s.reference);
@@ -120,9 +133,9 @@
         if (s.name===cur) refs.open=parent.open=true;
       }
       const b=document.createElement('button');
-      b.dataset.strategy=[s.display,s.name,s.reference].join(' ').toLowerCase();
+      b.dataset.strategy=[s.display,s.name,s.reference,s.family==='tiger'?(s.name==='tiger_capture'?'虎捕':'泰格二次突破'):''].join(' ').toLowerCase();
       b.className='nav-item'+(s.name===cur?' active':'');
-      const label=(s.display||s.name).replace(/^参考·/,'').replace(/[(](Sequoia-X|KHunter)[)]$/,'').replace('KHunter·','');
+      const label=(s.display||s.name).replace(/^Tiger · /,'').replace(/^参考·/,'').replace(/[(](Sequoia-X|KHunter)[)]$/,'').replace('KHunter·','');
       b.innerHTML='<span>'+esc(label)+'</span>'+(s.reference?'':'<span class="cnt">'+esc(s.selection_count??'')+'</span>');
       b.onclick=()=>{location.hash='#/'+s.name+(s.research_only?'/study':'');};
       parent.appendChild(b);
@@ -131,7 +144,7 @@
     find.oninput=()=>{
       const q=find.value.trim().toLowerCase();
       nav.querySelectorAll('[data-strategy]').forEach(b=>{b.hidden=!b.dataset.strategy.includes(q);});
-      for (const el of [...groups.values(),refs]) {
+      for (const el of [...groups.values(),refs,tiger]) {
         el.hidden=!el.querySelector('[data-strategy]:not([hidden])');
         el.open=q ? !el.hidden : !!el.querySelector('.active');
       }
@@ -272,6 +285,11 @@
       ['changes', '命中变化'],
       ...(meta.study ? [['study', '回测与版本']] : [['backtest', '历史回测']])
     ];
+    if(meta.family==='tiger') {
+      tabs=tabs.filter(t=>!['backtest','study'].includes(t[0]));
+      tabs.push(['study','月内倍价回测'],['tiger','Tiger 总回测']);
+      if(meta.archive_study)tabs.push(['legacy','旧版研究']);
+    }
     if(meta.research_only) tabs=tabs.filter(t=>t[0]!=='selection');
     tabs.forEach(function (t) {
       var b = document.createElement('button');
@@ -281,6 +299,7 @@
       if (t[0] === 'tracking') b.disabled = !meta.tracking;
       if (t[0] === 'history') b.disabled = !(meta.history_total);
       b.onclick = function () {
+        if(t[0]==='tiger'){location.hash='#/tiger';return;}
         location.hash = '#/' + meta.name + (t[0] === 'selection' ? '' : '/' + t[0]);
       };
       wrap.appendChild(b);
@@ -292,7 +311,7 @@
   function expandChart(stock, payload, mode) {
     var box = document.createElement('div');
     box.className = 'expand-box';
-    const key=activeName();
+    const key=stock.key||activeName();
     const row={...stock,day:stock.day||stock.signal_date||stock.signal_date_||stock.signal_date_b||payload.scan_date,
       version:stock.version||payload.version,source:stock.source||payload.source};
     if (!stock.kline || (payload.source==='auction_live' && site.data_date>=row.day)) {
@@ -745,6 +764,10 @@
     var main = $('main');
     if (name === 'lab') {desk.overview(site);return;}
     if (name === 'market') { renderMarket(); return; }
+    if(name==='tiger'){
+      desk.tiger.report(site).catch(err=>{if(token===routeId)main.append(document.createTextNode(err.message));});
+      return;
+    }
     var meta = findMeta(name);
     if (!meta) {
       main.innerHTML = '<div class="empty">请选择左侧策略</div>';
@@ -753,6 +776,12 @@
     meta.data_date = meta.reference ? (meta.selection_date || '') : meta.data_date || (site && site.data_date);
     var rtab = parseRoute().tab;
     if (meta.research_only && rtab==='selection') rtab='study';
+    if(meta.family==='tiger'&&['backtest','study','legacy'].includes(rtab)){
+      const view=rtab==='legacy'&&meta.archive_study?
+        desk.study(meta,meta.archive_study):desk.tiger.report(site,meta);
+      view.catch(e=>{if(token===routeId)main.append(document.createTextNode(e.message));});
+      return;
+    }
     if (rtab==='tracking' || ((rtab==='study'||rtab==='backtest') && meta.study)) {
       (rtab==='tracking'?desk.tracking(meta):desk.study(meta)).catch(e=>{
         if(token===routeId) main.append(document.createTextNode(e.message));

@@ -82,10 +82,12 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
 
   const panels=createReview({make,select,search,table,tr,metric,menuLink,pc,fmt,num,pct,esc,tags,winPct,fetchJson,unpack,routeHeader,inspect});
 
+  const tiger=createTiger({$,make,select,search,table,tr,metric,esc,num,fmt,fetchJson,unpack,routeHeader,inspect});
   function overview(site) {
     const root = make('section','overview');
     root.innerHTML = '<div class="page-head"><div><h1>策略对照</h1><div class="sub">沪深主板 · 日线截至 ' + esc(site.data_date) + ' · 2026 年复查段</div></div></div>';
     panels.directory(root,site);
+    if(site.tiger)tiger.overview(root,site.tiger);
     const list = site.strategies.filter(s => s.research && !s.reference && !s.research.short);
     for(const s of site.strategies.filter(s=>s.research?.short)){
       const a=s.research;
@@ -247,7 +249,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         expandChart(row,{},'selection'):await candles(row,run);
       if(token!==modalId) return;
       body.replaceChildren(chart);
-      if (row.values) {
+      if (row.values && !['J1','E1'].includes(row.version)) {
         const v=row.values;
         const fields={last_force:'末日强度',prev_force:'昨日强度',float_cap:'流通市值（亿）',turnover:'换手 %',
           relative:'相对换手',warm5:'前置 5 日量倍数',warm15:'前置 15 日量倍数',last_cnt:'末日次数',prev_cnt:'昨日次数',
@@ -558,7 +560,12 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
   }
 
   async function study(meta,run=meta.study) {
-    const root=routeHeader(meta,'study');
+    const legacy=meta.family==='tiger'&&run===meta.archive_study;
+    const root=routeHeader(meta,legacy?'legacy':'study');
+    if(legacy){
+      meta={...meta,conditions:'旧版固定观察期实验，旧参数仅适用于当前归档。'};
+      root.append(make('p','note','旧版归档 · 固定期回测，不计入 Tiger 月内倍价统计。'));
+    }
     const prefix='data/studies/'+run+'/'+meta.name+'/';
     const data=await fetchJson(prefix+'summary.json');
     const controls=make('div','toolbar');
@@ -651,5 +658,5 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     await draw();
   }
 
-  return { overview, sectors, selectionTools, study, tracking, candles, close, unpack, history:panels.history };
+  return { tiger, overview, sectors, selectionTools, study, tracking, candles, close, unpack, history:panels.history };
 }

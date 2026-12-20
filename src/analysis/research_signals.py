@@ -330,7 +330,7 @@ def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction
     return result
 
 
-def local_events(strategy, version, code, history, benchmark, recent=False):
+def local_events(strategy, version, code, history, benchmark, recent=False, calendar=None):
     """通用回测和扫描入口。仅分时和竞价量版本需要额外数据。"""
     minutes = auction = legs = None
     key = strategy.name
@@ -345,7 +345,7 @@ def local_events(strategy, version, code, history, benchmark, recent=False):
             else:
                 auction = dict(db.execute("SELECT day,volume FROM auction WHERE code=?", (code,)))
     return events(key, version, code, history, benchmark, getattr(strategy, "_rps_lookup", None),
-                  minutes, auction, legs)
+                  minutes, auction, legs, calendar=calendar)
 
 
 def active_versions(keys):

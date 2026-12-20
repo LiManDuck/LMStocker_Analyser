@@ -174,6 +174,7 @@ function createReview({make,select,search,table,tr,metric,menuLink,pc,fmt,num,pc
 
   function directory(root,site) {
     const section=make('section','panel study-directory','<div class="chart-title">各策略回测</div>');
+    if(site.tiger)section.append(make('div','study-links','<div>'+menuLink('tiger','Tiger 策略 · 合并总回测')+'<small>月内倍价</small></div>'));
     const list=site.strategies.filter(s=>s.study);
     for(const group of new Set(list.map(s=>s.reference||'主策略'))){
       const items=list.filter(s=>(s.reference||'主策略')===group);

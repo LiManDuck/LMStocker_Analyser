@@ -215,7 +215,8 @@ def run_momentum_scan(
         for s in strategies:
             if s.name in versions:
                 version = versions[s.name]
-                matches = local_events(s, version, code, hist, aligned, recent=True)
+                matches = local_events(s, version, code, hist, aligned, recent=True,
+                                       calendar=list(bench_closes) if bench_closes and version.style == 'tiger' else None)
                 if not matches or matches[-1].signal_date != latest:
                     continue
                 m = matches[-1]
