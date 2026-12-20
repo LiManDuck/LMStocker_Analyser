@@ -257,6 +257,9 @@ def follow(directory, ctx, calendar, display, day, *, recent_only=False):
             for field in ('rolling_rank','day_rank','rolling_score','day_score'):
                 if stock.get(field) is not None:
                     row[field]=stock[field]
+            if stock.get("values",{}).get("board_10") is not None:
+                for field in ('board_5','board_10','last_board','board_exact'):
+                    row[field]=stock["values"][field]
             previous = prior.get((d, code, row["version"], row["source"]), {})
             if cutoff and d<cutoff and previous:
                 tracked.append({**previous,'primary':primary,'kind':kind})

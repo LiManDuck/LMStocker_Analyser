@@ -3,7 +3,7 @@
   "tiger_run": "tiger-v3-20261221",
   "overrides": {
     "weak_to_strong": "opening-grid-20261221",
-    "offensive_intraday": "pulse-dual-20261221",
+    "offensive_intraday": "pulse-seal-20261221",
     "index_rebound": "minutes-grid-20261221",
     "bottom_volume_board": "daily-grid-20261221",
     "conditional_strength": "daily-grid-20261221",

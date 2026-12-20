@@ -29,6 +29,7 @@ class ShortConfig:
     pair_gain: float = 2.5
     force_floor: float = 60.
     min_attacks: int = 2
+    seal_days: int = 0
 
 
 # 每次只对一个明确的对照增减条件。弱信号、横盘与高换手只作对照。
@@ -69,6 +70,11 @@ for tag, note, options in (
 for tag,n in [('T11',2),('T11a',3),('T11b',4)]:
     TESTS[tag]=(f'近三日按日强度均值排，至少一天满足双脉冲，全窗至少 {n} 次，允许当日横盘',
                 dict(pattern='三日累计',min_attacks=n))
+
+for base,suffixes in [('T10','ij'),('T11','cd')]:
+    for days,suffix in zip((5,10),suffixes):
+        TESTS[base+suffix]=(f'{base} 加信号日前 {days} 个市场交易日内至少一次收盘涨停',
+                            dict(TESTS[base][1],seal_days=days))
 
 CONFIGS = {k:ShortConfig(**p) for k,(_,p) in TESTS.items()}
 DAY = OffensiveIntradayConfig(strict_clock=True)
@@ -120,11 +126,42 @@ def live_float(code,dates,raw,snapshots=()):
                    (date.fromisoformat(d)-date.fromisoformat(t)).days<=90),key=lambda x:x[0],default=None) for d in dates}
 
 
-def features(code,h,bars,raw,snapshots=()):
+def prior_boards(h,i,raw,calendar,market_pos,positions):
+    """只数信号之前的交易日，市场日历缺日不向前补。原价档案缺失才用复权昨收估算。"""
+    end=market_pos.get(h.dates[i],0)
+    dates=calendar[max(0,end-10):end]
+    hits=[]
+    for j,t in enumerate(reversed(dates),1):
+        k=positions.get(t)
+        if not k or h.volumes[k]<=0:
+            continue
+        if t in raw:
+            r=raw[t]
+            if r[8]!=1 or r[7]!=0 or min(r[3:6])<=0:
+                continue
+            prev,c,high=r[5],r[3],r[1]
+        else:
+            if h.dates[k-1]!=(calendar[end-j-1] if end>j else None):
+                continue
+            prev,c,high=h.closes[k-1],h.closes[k],h.highs[k]
+        if not np.isfinite((prev,c,high)).all() or min(prev,c,high)<=0:
+            continue
+        cap=(int(prev*100+.5000001)*11+5)//10
+        if int(c*100+.5000001)==cap==int(high*100+.5000001):
+            hits.append((j,t))
+    return dict(board_5=sum(j<=5 for j,_ in hits),board_10=len(hits),
+                last_board=hits[0][1] if hits else None,board_age=hits[0][0] if hits else None,
+                board_exact=bool(hits and hits[0][1] in raw))
+
+
+def features(code,h,bars,raw,snapshots=(),calendar=None):
     if not is_main_board_code(code) or not bars:
         return
     days=h.dates
     positions={d:i for i,d in enumerate(days)}
+    if calendar is None:
+        calendar=days
+    market_pos={d:i for i,d in enumerate(calendar)}
     force={d:day_force(b) for d,b in bars.items() if d in positions}
     last=max(raw,default='')
     estimates=live_float(code,[d for d in force if d>last],raw,snapshots) if max(force,default='')>last else {}
@@ -173,7 +210,8 @@ def features(code,h,bars,raw,snapshots=()):
         amplitude=(h.highs[i]-h.lows[i])/h.closes[i-1]*100
         flat=abs(gain)<=1.5 and amplitude<=4 and vols[i]<=vols[i-1]*.85
         pairs3=[[b['force'],gap,gain] for b in (a,y,z) for gap,gain,*_ in b.get('pairs',[])]
-        yield i,dict(prior_force=a['force'],pairs3=pairs3,eligible_three=eligible_three,pairs=z['pairs'],window_dates=','.join(window),cnt=a['cnt']+y['cnt']+z['cnt'],prev_cnt=y['cnt'],
+        board=prior_boards(h,i,raw,calendar,market_pos,positions)
+        yield i,dict(**board,complete_three=a.get('force') is not None and all(force.get(t) is not None for t in window),prior_force=a['force'],pairs3=pairs3,eligible_three=eligible_three,pairs=z['pairs'],window_dates=','.join(window),cnt=a['cnt']+y['cnt']+z['cnt'],prev_cnt=y['cnt'],
                      last_cnt=z['cnt'],prior_cnt=a['cnt'],prev_force=y['force'],last_force=z['force'],
                      last_clock=z['last_clock'],retention=z['retention'],pullback=z['pullback'],
                      max_zf=z['max_zf'],flat=bool(flat),float_cap=round(float(cap),4),float_asof=asof,
@@ -182,6 +220,8 @@ def features(code,h,bars,raw,snapshots=()):
 
 
 def score(v,cfg):
+    if cfg.seal_days and not v.get('board_'+str(cfg.seal_days)):
+        return None
     y,t=v['prev_cnt'],v['last_cnt']
     if cfg.pattern=='日内连续':
         if t<cfg.min_attacks or v['last_force']<cfg.force_floor or v['float_cap']>cfg.cap or v['turnover']>cfg.turn_max:
@@ -241,7 +281,7 @@ def explain(values,cfg):
     return v
 
 
-def inputs(code,h,bars):
+def inputs(code,h,bars,calendar=None):
     if not bars:
         return []
     with archive() as db:
@@ -250,12 +290,12 @@ def inputs(code,h,bars):
         from src.data.float_snapshot import shares_before
         snapshots=shares_before(db,code,max(bars))
         raw=raw_daily(db,code)
-    return features(code,h,bars,raw,snapshots)
+    return features(code,h,bars,raw,snapshots,calendar)
 
 
 def dual_signals(code,h,bars,tag,companion,calendar):
     pos={d:i for i,d in enumerate(calendar)}
-    for i,v in inputs(code,h,bars):
+    for i,v in inputs(code,h,bars,calendar):
         day=h.dates[i]
         if day not in pos:
             continue
@@ -269,7 +309,7 @@ def dual_signals(code,h,bars,tag,companion,calendar):
         if rolling is not None:
             info.update(window_dates=v['window_dates'],cnt=v['cnt'])
         info.update(day_score=today,rolling_score=rolling,forces=[v['prior_force'],v['prev_force'],v['last_force']]
-                    if valid and v['eligible_three'] else [None,None,v['last_force']])
+                    if valid and v['complete_three'] else [None,None,v['last_force']])
         yield StrategySignal(code,day,i,float(today if today is not None else rolling),info)
 
 

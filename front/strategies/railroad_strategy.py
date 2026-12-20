@@ -9,7 +9,7 @@ _R = 'src/analysis/strategies/trailroad_strategy/recall_answer/'
 
 class RailroadGenerator(BaseGenerator):
     name = 'railroad_strategy'
-    display = '较顺向火车轨'
+    display = '量化火车轨'
     strategy_name = 'railroad_strategy'
     # K线叠加「轨」：MA10/MA20/MA250（基于完整历史计算后再切片）
     ma_periods = (10, 20, 250)

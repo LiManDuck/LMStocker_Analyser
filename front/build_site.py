@@ -288,6 +288,11 @@ def main():
                 live = desk.read(directory/"history"/(data_date+".json"))
                 if live.get("source") == "auction_live":
                     sel = live
+            if sel.get('source')=='auction_live':
+                for stock in sel['stocks']:
+                    if stock['code'] in themes and themes[stock['code']]['as_of']<=sel['scan_date']:
+                        stock.update(themes[stock['code']])
+                sel['themes']=desk.aggregate(sel['stocks'])
             write_json(directory / "selection.json", sel)
             quote_codes.update(s["code"] for s in sel["stocks"] if not s.get("kline"))
             if not args.limit and name in selections:

@@ -47,7 +47,7 @@ function createPanorama({$,make,select,search,table,tr,metric,esc,num,pc,unpack,
         (r.code+d.stocks[r.code].join(' ')).includes(query.value.trim()));
       const visible=shown.slice(offset,offset+30);
       heading.textContent='个股明细 · '+count(shown.map(r=>r.code))+' 只 / '+shown.length+' 笔';
-      const labels=kind==='spike'?['30 日涨幅','起始日','命中次数']:flow?['当日排名','信号至今']:['板数','价格依据'];
+      const labels=kind==='spike'?['30 日涨幅','起始日','命中次数']:flow?['当日排名','跟踪涨幅']:['板数','价格依据'];
       body.innerHTML=table(['日期','股票',...labels,'行业','概念'],visible.map((r,i)=>{
         const [name,industry,tags]=d.stocks[r.code];
         const label='<button class="stock-link" data-i="'+i+'">'+esc(name)+' '+r.code+' ↗</button>'+badge(r.old);
@@ -156,7 +156,7 @@ function createPanorama({$,make,select,search,table,tr,metric,esc,num,pc,unpack,
     if(view==='spikes'){
       const rows=Object.entries(d.history).map(([code,spans])=>{
         const [day,gain,first]=spans.reduce((a,b)=>a[1]>=b[1]?a:b);
-        return {day,code,gain,first,times:spans.length};
+        return {day,code,gain,first,times:spans.length,key:'historical_spike'};
       }).sort((a,b)=>b.gain-a.gain);
       const host=make('section','panel');
       root.append(make('p','note',esc(d.start)+' 至 '+d.day+'，复权收盘价相隔 30 个交易日涨幅严格超过 130%。每只取最大一次，断档不跨窗，重叠窗口分别计数。'),host);
@@ -168,7 +168,7 @@ function createPanorama({$,make,select,search,table,tr,metric,esc,num,pc,unpack,
     if(trend){
       const dates=days.filter(t=>t.startsWith(d.day.slice(0,4)));
       const events=d.flows[rail]||{},items=flowRows(d,events,dates);
-      note.textContent='以量化火车轨当天通过筛选作为日线主升浪观察点，重复入选逐次记录。收益为信号收盘至最新收盘，未扣费。';
+      note.textContent='以量化火车轨当天通过筛选作为日线主升浪观察点，重复入选逐次记录。收益为信号收盘至逐笔跟踪截止日，未扣费，详见后续走势。';
       cards.innerHTML=metric('年内覆盖日',dates.filter(t=>events[t]).length)+metric('入选股票',count(items.map(r=>r.code)))+
         metric('行业数',partitions(d,items,true).length)+metric('信号次数',items.length);
       drill(host,d,items,'rail');return;

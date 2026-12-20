@@ -22,7 +22,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   const emei=tiger&&key==='tiger_strategy';
   const rejected=tiger&&row.matched===false;
   const presets={
-    bottom_surge:[60,[10,20],'一分钟异动'],sentiment:[32,[10],'涨停'],trend:[70,[20,60],'主升观察'],
+    historical_spike:[35,[5,20],'30 日异动'],bottom_surge:[60,[10,20],'一分钟异动'],sentiment:[32,[10],'涨停'],trend:[70,[20,60],'主升观察'],
     tiger_capture:[18,[],'B 板确认'], tiger_strategy:[15,[20],'B 板放量'],
     railroad_strategy:[42,[10,20,250],'强势回踩'], bottom_volume_board:[23,[10],'量能维持'],
     weak_to_strong:[12,[],'高开确认'], offensive_intraday:[8,[],'进攻信号'],
@@ -127,6 +127,9 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     fact('前 30 日天量比',v.peak_multiple,' 倍');fact('一分钟涨幅',v.minute_gain,'%');
     fact('拉升角度',v.angle,'°');fact('昨收离低点',v.low_distance,'%');
   } else if(pulse) {
+    fact('近 5 日收盘板',v.board_5,' 次',0);fact('近 10 日收盘板',v.board_10,' 次',0);
+    if(v.last_board)fact('上次涨停',v.last_board);
+
     range(k.dates.indexOf(days[0]),'观察开始');
     fact('昨日 → 今日强度',[v.prev_force,v.last_force].map(x=>num(x,1)||'—').join(' → '));
     fact('进攻',v.cnt,' 次',0);fact('流通市值',v.float_cap,' 亿');fact('换手',v.turnover,'%');

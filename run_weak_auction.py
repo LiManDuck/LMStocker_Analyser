@@ -366,7 +366,13 @@ def main():
     if not any(x.get("name") == "weak_to_strong" for x in site.get("strategies", [])):
         log.error("请先构建含弱转强的站点，保留已有快照")
         return 1
+    from src.data.observations import board_map
     from src.data.selection_store import store
+    with database() as db:
+        themes=board_map(db,today)
+    for stock in stocks:
+        stock.update(themes.get(stock['code'],{}))
+    sel['themes']=desk.aggregate(stocks)
     store('weak_to_strong',[(today,'history',sel)])
     desk.archive(sdir, sel, today)
     write_json(sdir/"selection.json", sel)

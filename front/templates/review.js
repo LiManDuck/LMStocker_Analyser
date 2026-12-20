@@ -120,6 +120,7 @@ function createReview({panorama,make,select,search,table,tr,metric,menuLink,pc,f
     const data=await fetchJson('data/'+meta.name+'/tracking.json');
     const all=data.frames||[], frames=all.filter(f=>f.primary);
     if(!frames.length){root.append(make('div','empty','暂无选股记录'));return;}
+    const seals=sealFilter(select);
     const judge=select('分时历史榜',[['day','当天强度'],['rolling','近三日强度']],'day');
     const requested=location.hash.split('/')[3];
     let day=frames.find(f=>f.day===requested)?.day||frames[0].day;
@@ -163,11 +164,12 @@ function createReview({panorama,make,select,search,table,tr,metric,menuLink,pc,f
       let rows=data.rows.filter(r=>r.kind===f.kind&&r.day===day);
       const dual=rows.some(r=>r.day_rank||r.rolling_rank);
       const mode=judge.value;
-      if(dual)rows=rows.filter(r=>r[mode+'_rank']).map(r=>({...r,rank:r[mode+'_rank'],score:r[mode+'_score']})).sort((a,b)=>a.rank-b.rank);
-      judge.hidden=!dual;
+      if(dual)rows=rows.filter(r=>r[mode+'_rank']&&(!seals.value||r['board_'+seals.value])).map(r=>({...r,rank:r[mode+'_rank'],score:r[mode+'_score']})).sort((a,b)=>a.rank-b.rank);
+      judge.hidden=seals.hidden=!dual;
+      seals.onchange=()=>show(f);
       judge.onchange=()=>show(f);
       const panel=make('section','panel','<div class="chart-title">'+esc(day)+'　'+esc(source(f))+' · '+rows.length+' 只</div>');
-      panel.append(judge,make('p','caption',f.source==='frozen'?'按冻结研究中该版的当日原排名，最多保留前十。只更新后续行情。':
+      panel.append(judge,seals,make('p','caption',f.source==='frozen'?'按冻结研究中该版的当日原排名，最多保留前十。只更新后续行情。':
         f.source==='auction_live'?'09:25 原始竞价快照。可切换记录来源查看同日收盘版本。':
         f.kind==='replay'?'使用该版本回放历史交易日，保留当时可用的价格与排名。':'保留原选股日的版本与排名。'));
       panel.append(make('div','',table(['排名','股票','得分',...(opening?['信号开盘','当日浮盈']:[]),'信号收盘','更新至','最新收盘','截至该日','1 日','3 日','5 日','10 日','20 日'],

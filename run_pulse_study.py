@@ -90,7 +90,7 @@ def compute(item):
     o,h,l,c,v=map(np.asarray,a)
     stock=StockHistory(code,c,v,h,l,o,dates)
     events=[]
-    for i,values in features(code,stock,bars,raw):
+    for i,values in features(code,stock,bars,raw,calendar=market):
         day=dates[i]
         t=pos.get(day)
         if t is None:

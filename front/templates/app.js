@@ -393,7 +393,7 @@
             '<td class="num">' + num(s.score, 2) +
               (meta.cuts?.length && s.score!=null && payload.version===meta.research?.tag && payload.source!=='auction_live'
                ? ' <small>档 '+(1+meta.cuts.filter(x=>s.score>x).length)+'</small>' : '') + '</td>' +
-            '<td class="desc">' + (v?.forces?'<strong>前天 → 昨天 → 当天　'+v.forces.map(x=>x==null?'—':num(x,1)).join(' → ')+'</strong><br>':'')+esc(s.detail || '') + '<div class="industry">'+(volume || esc((s.concepts||[]).slice(-4).join(' · ')))+'</div></td>' +
+            '<td class="desc">' + (v?.forces?'<strong>前天 → 昨天 → 当天　'+v.forces.map(x=>x==null?'—':num(x,1)).join(' → ')+'</strong><br>':'')+esc(s.detail || '')+(v?.board_10!=null?'<div class="industry">近 5 / 10 日封板 '+v.board_5+' / '+v.board_10+' 次'+(v.last_board?' · 最近 '+esc(v.last_board)+(v.board_exact?'':'（复权估算）'):'')+'</div>':'')+'<div class="industry">'+(volume || esc((s.concepts||[]).slice(-4).join(' · ')))+'</div></td>' +
             '<td><button class="btn js-expand" data-i="' + i + '">展开K线</button></td></tr>';
         }
         html += '<tr class="expand-row" style="display:none" data-i="' + i + '"><td colspan="' + (isBt ? show.length + 1 : 7) + '"><div class="expand-host"></div></td></tr>';
