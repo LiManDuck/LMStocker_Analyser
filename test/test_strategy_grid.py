@@ -124,4 +124,3 @@ class StrategyGridTests(unittest.TestCase):
                 a=next(x for x in vs if x.tag=='auction') if v.tag.startswith('Q') else vs[0]
                 old,new=vars(a.config(key)),vars(v.config(key))
                 self.assertEqual(sum(x!=new[k] for k,x in old.items()),1)
-

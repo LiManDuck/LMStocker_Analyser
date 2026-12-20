@@ -90,6 +90,7 @@ def main():
                     for event in flows.get(r['day'],[]):
                         if event[0]==r['code']:
                             event[2]=r.get('latest')
+                            event[5:]=[r.get('as_of')]
                             break
         pack(panorama,view)
     desk.write_quotes(root,selected,SimpleNamespace(history_map=prices,bench_dates=calendar,bench_closes=bench))
@@ -101,4 +102,3 @@ def main():
 
 if __name__=='__main__':
     main()
-

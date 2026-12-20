@@ -47,11 +47,11 @@ function createPanorama({$,make,select,search,table,tr,metric,esc,num,pc,unpack,
         (r.code+d.stocks[r.code].join(' ')).includes(query.value.trim()));
       const visible=shown.slice(offset,offset+30);
       heading.textContent='个股明细 · '+count(shown.map(r=>r.code))+' 只 / '+shown.length+' 笔';
-      const labels=kind==='spike'?['30 日涨幅','起始日','命中次数']:flow?['当日排名','跟踪涨幅']:['板数','价格依据'];
+      const labels=kind==='spike'?['30 日涨幅','起始日','命中次数']:flow?['当日排名','更新至','跟踪涨幅']:['板数','价格依据'];
       body.innerHTML=table(['日期','股票',...labels,'行业','概念'],visible.map((r,i)=>{
         const [name,industry,tags]=d.stocks[r.code];
         const label='<button class="stock-link" data-i="'+i+'">'+esc(name)+' '+r.code+' ↗</button>'+badge(r.old);
-        const detail=kind==='spike'?[pc(r.gain),r.first,r.times]:flow?[r.rank,pc(r.latest)]:[r.height+' 板',r.exact?'原价':'复权估算'];
+        const detail=kind==='spike'?[pc(r.gain),r.first,r.times]:flow?[r.rank,esc(r.until||'—'),pc(r.latest)]:[r.height+' 板',r.exact?'原价':'复权估算'];
         return tr([r.day,label,...detail,esc(industry),'<div class="theme-tags">'+esc(tags.join(' · '))+'</div>']);
       }));
       body.onclick=e=>{
@@ -96,7 +96,7 @@ function createPanorama({$,make,select,search,table,tr,metric,esc,num,pc,unpack,
     draw();
   }
   const flowRows=(d,events,dates,rank)=>dates.flatMap(day=>(events[day]||[])
-    .map(([code,index,latest,a,b])=>({day,code,latest,rank:rank==='day'?a:rank==='rolling'?b:index,old:prior(d,code,day)}))
+    .map(([code,index,latest,a,b,until])=>({day,code,latest,until,rank:rank==='day'?a:rank==='rolling'?b:index,old:prior(d,code,day)}))
     .filter(r=>r.rank).sort((a,b)=>a.rank-b.rank));
   async function history(host,meta,day) {
     if(meta.reference||meta.name===rail)return;

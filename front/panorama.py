@@ -81,10 +81,9 @@ def publish(root,ctx,day,keys):
         events={f['day']:[] for f in tracking.get('frames',[]) if f.get('primary',True)}
         for r in tracking['rows']:
             if r.get('primary',True) and r['day'] in events and r['code'] in info:
-                events[r['day']].append([r['code'],r['rank'],r.get('latest'),r.get('day_rank'),r.get('rolling_rank')])
+                events[r['day']].append([r['code'],r['rank'],r.get('latest'),r.get('day_rank'),r.get('rolling_rank'),r.get('as_of')])
         flows[key]=events
     pack(root/'panorama.bin',dict(day=day,calendar=dates,limits=limits,coverage=ready,flows=flows,
          stocks=info,history=history,start=start,first=dates[30] if len(dates)>30 else None,
          membership=max((g['as_of'] for g in boards.values()),default=None)))
     return history
-

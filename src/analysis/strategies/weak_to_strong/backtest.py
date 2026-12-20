@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """弱转强策略回测计算类。
 
-买入：信号下一交易日开盘，竞价报价仅用于选股。
+竞价和高开模型以信号当天开盘为起点，首笔量只供事后模拟。旧昨量对照保留次日开盘。
 卖出：
   - fixed_hold: 固定持有 max_hold_days 个交易日，按到期收盘价卖出；
   - stop: 盘中跌破昨收 x (1 - drop_exit_pct/100) 即卖出 + 最大持有期。
@@ -28,7 +28,7 @@ class WtsTrade:
     open_up_pct: float
     vol_ratio: float
     y_close: float
-    buy_price: float          # 次日开盘价
+    buy_price: float          # 模拟入场日开盘价
     buy_date: str
     exit_date: str = ''
     exit_idx: int = -1
@@ -69,8 +69,8 @@ class WeakToStrongBacktester:
         n = len(opens)
         out = []
         for sig in sigs:
-            b = sig.signal_index + 1
-            if b >= n or getattr(hist, 'opens', None) is None:
+            b = sig.signal_index + int(self.config.volume_mode not in ("auction","gap"))
+            if b < 1 or b >= n or getattr(hist, 'opens', None) is None:
                 continue
             buy = float(opens[b])
             if (not np.isfinite(buy) or buy <= 0 or buy >= hist.closes[b-1]*1.095

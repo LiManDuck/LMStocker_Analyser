@@ -109,6 +109,7 @@ def select(ctx, keys, day, replay_days=0, history_only=False, companion=None):
         for key in keys:
             version = versions[key]
             for d in sorted(dates):
+                thin=missing=False
                 stocks = sorted(result[key][d], key=lambda x: (-x["score"], x["code"]))
                 if dual and key==PULSE:
                     pos=calendar.index(d)
@@ -164,7 +165,7 @@ def select(ctx, keys, day, replay_days=0, history_only=False, companion=None):
                         note+='三个交易日分钟截面不足，暂停近三日榜。'
                 result[key][d] = dict(strategy=key, version=tag, scan_date=d, count=len(stocks),
                                       stocks=stocks, themes=aggregate(stocks, population if d == day else None),
-                                      kind="selection", note=note,
+                                      kind="selection", note=note, complete=not (thin or missing),
                                       source="daily" if d == day and not history_only else "replay")
     return result, themes
 
@@ -231,13 +232,14 @@ def month_start(day):
 
 
 def follow(directory, ctx, calendar, display, day, *, recent_only=False):
-    """从快照日的复权收盘开始观察，缺失交易日不前移或补零。"""
+    """竞价以开盘为基准，其他按复权收盘。缺失交易日不前移或补零。"""
     from .replay import frames
     matrix, tracked, kept, quotes, manifest = {}, [], [], set(), []
     grid = {d:i for i,d in enumerate(calendar)}
     cutoff=month_start(day) if recent_only else None
+    previous_data=read(directory/'tracking.json')
     prior = {(r["day"], r["code"], r.get("version"), r.get("source")): r
-             for r in read(directory/"tracking.json").get("rows", [])}
+             for r in previous_data.get("rows", [])}
     for d,kind,payload in frames(directory,day):
         primary = not kept or kept[-1]!=d
         if primary:
@@ -262,7 +264,10 @@ def follow(directory, ctx, calendar, display, day, *, recent_only=False):
                     row[field]=stock["values"][field]
             previous = prior.get((d, code, row["version"], row["source"]), {})
             if cutoff and d<cutoff and previous:
-                tracked.append({**previous,'primary':primary,'kind':kind})
+                saved={**previous,'primary':primary,'kind':kind}
+                if saved.get('latest') is not None and previous_data.get('day'):
+                    saved.setdefault('as_of',previous_data['day'])
+                tracked.append(saved)
                 continue
             # 已到期的观测独立于滚动行情缓存保存。最新涨跌只允许用当天收盘计算。
             row.update({str(n): previous[str(n)] for n in HORIZONS if str(n) in previous})

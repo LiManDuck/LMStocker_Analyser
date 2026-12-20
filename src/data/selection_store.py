@@ -63,4 +63,3 @@ def load(key,kind,path=DB):
     with closing(connect(path)) as db:
         return {d:json.loads(zlib.decompress(raw)) for d,raw in db.execute(
             'SELECT day,body FROM frames WHERE strategy=? AND kind=? AND active=1 ORDER BY day',(key,kind))}
-

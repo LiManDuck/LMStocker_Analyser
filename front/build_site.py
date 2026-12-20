@@ -258,6 +258,12 @@ def main():
             logger.info('策略版本变化 %s，重算 %d 日并保留原始快照',changes,args.replay_days)
     selections, themes = desk.select(ctx, [] if args.skip_selection else research_keys,
                                      data_date, args.replay_days, companion=companion)
+    if not args.limit and args.require_today:
+        for name in list(selections):
+            if not selections[name][data_date].get('complete',True) and name in old_map:
+                logger.warning('%s 分钟覆盖不足，保留上次完整选股及数据日',name)
+                names.remove(name)
+                del selections[name]
     if not args.limit and {'offensive_intraday', 'index_rebound', 'bottom_surge'}.intersection(selections):
         from front.minute_charts import live as export_charts
         export_charts(data_root, selections, include_archives=bool(args.replay_days))

@@ -103,6 +103,9 @@ class ResearchTests(unittest.TestCase):
         signal=StrategySignal('600001','1',1,2,{})
         with patch('src.analysis.strategies.weak_to_strong.backtest.find_signals',return_value=[signal]):
             self.assertEqual(WeakToStrongBacktester()._entries('600001',h)[0]['buy_idx'],2)
+            auction=WeakToStrongBacktester()
+            auction.config.volume_mode='auction'
+            self.assertEqual(auction._entries('600001',h)[0]['buy_idx'],1)
         h.volumes[2]=0
         self.assertNotIn('start',trajectory(prices,h.dates,'600001','1'))
 
@@ -199,6 +202,7 @@ class ResearchTests(unittest.TestCase):
                 patch('front.build_site.load_benchmark',return_value=(None,[])),
                 patch('src.data.history_fetcher.local_history',return_value=h),
                 patch('src.data.observations.database',side_effect=lambda:database(path)),
+                patch('src.data.selection_store.store'),
                 patch.object(auction,'_today_bj',return_value='20261216'),
                 patch('time.sleep'),  # 盘前执行测试时也不要真的等待重试窗口
                 patch.object(auction,'_tencent_quotes',return_value={'600001':q}),
