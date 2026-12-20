@@ -205,11 +205,15 @@ def _features(h, a, b, values, exact):
 def _score(values, weights):
     def item(weight, value, scale):
         return weights[weight] * max(0., min(1., value / weights[scale]))
-    low = values["bottom_pos"] * 20 / weights["low_scale_pct"]
-    return round(item("days_weight", values["interval"], "days_scale")
-                 + weights["record_weight"] * int(values["volume_record"])
-                 + item("volume_weight", values["vol_ratio"], "volume_scale")
-                 + weights["low_weight"] * max(0., min(1., 1 - low))
+    low = values["bottom_pos"] * (20 / weights["low_scale_pct"])
+    record = weights["record_weight"] * int(values["volume_record"])
+    volume = item("volume_weight", values["vol_ratio"], "volume_scale")
+    position = weights["low_weight"] * max(0., min(1., 1 - low))
+    time = item("days_weight", values["interval"], "days_scale")
+    # E1 最后加时间分，保持旧批次十进制四舍五入边界的结果。
+    if weights == PARAMS["E1"]["strength"]:
+        return round(record + volume + position + time, 4)
+    return round(time + record + volume + position
                  + item("b_volume_weight", values["b_vol_ratio"], "b_volume_scale")
                  + item("amplitude_weight", values["amplitude_pct"], "amplitude_scale_pct")
                  + item("shadow_weight", min(values["upper_pct"], values["lower_pct"]), "shadow_scale_pct"), 4)

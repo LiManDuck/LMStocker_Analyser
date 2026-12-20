@@ -1,7 +1,7 @@
 """三年主板 Tiger 研究，保留所有触发、不可买入、未成熟与完整样本。"""
 import argparse
 from bisect import bisect_left, bisect_right
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import date
 import json
 from pathlib import Path
@@ -14,10 +14,10 @@ from config.stock_universe import get_strategy_stocks, is_main_board_code, symbo
 from front.study import pack
 from src.analysis.factor_report import write_json
 from src.analysis.tiger import (
-    JIUYANG, EMEI, NOTES, SCORES, SCORE_NOTE, VERSIONS, _anchor, _features, _snapshot,
-    find_signals, limit_flags,
+    JIUYANG, EMEI, NOTE_BY_TAG, SCORE_BY_TAG, SCORE_NOTE, BASE_SCORE_NOTE,
+    VERSIONS, BASE_VERSIONS, PARAMS, LABELS, Scan, _anchor, _features, _snapshot, limit_flags,
 )
-from src.analysis.tiger_study import observe, rank_rows, totals
+from src.analysis.tiger_study import COST_PCT, observe, rank_rows, sweep_plans, sweep_results, totals
 from src.data.history_fetcher import StockHistory, local_history
 from src.data.minute_archive import DAILY_SOURCE
 from src.data.observations import CACHE
@@ -31,11 +31,14 @@ EXAMPLES = (
 )
 
 
-def describe_example(h, code, key, name, start, day, flags, matched):
+def describe_example(scan, code, key, name, start, day, matched, tag):
+    h, flags = scan.h, scan.flags
     a, b = h.dates.index(start), h.dates.index(day)
     products, ratio, _ = _anchor(h, a)
     v = _features(h, a, b, products, flags.exact)
     v["trigger_price"] = v["b_close"] if key == JIUYANG else round(v["a_high"] * 1.1, 8)
+    v["trigger_price"] = round(v["trigger_price"], 6)
+    v.update({k: round(value, 6) for k, value in scan.measure(a, b, PARAMS[tag]["box"]["shadow_min_pct"]).items()})
     header = f"A 量为前 60 日均量 {ratio:.6f} 倍，两日间有 {b-a-1} 个交易日。"
     if key == JIUYANG:
         text = (f"整理期区间 {v['min_low']:.2f} 至 {v['max_high']:.2f}，"
@@ -50,7 +53,15 @@ def describe_example(h, code, key, name, start, day, flags, matched):
         text = (f"A 低点 {v['a_low']:.2f}，期间最低 {v['min_low']:.2f}。"
                 f"触发价 {v['trigger_price']:.2f}，当日最高 {v['b_high']:.2f}。"
                 "按首次触及规则处理，不等上影线后再次突破。")
-    return dict(code=code, key=key, version=VERSIONS[key], name=name, day=day, values=v,
+    if tag.endswith("2"):
+        if not v["volume_record"]:
+            text += "A 量未超过前 60 日最大量。"
+        if key == JIUYANG:
+            text += f"B/A 量比 {v['b_vol_ratio']:.2f}，中间最大日内涨幅 {v['max_intraday_pct']:.2f}%。"
+        else:
+            text += (f"日均振幅 {v['amplitude_pct']:.2f}%，上影满足 {v['upper_days']} 日，"
+                     f"下影满足 {v['lower_days']} 日。")
+    return dict(code=code, key=key, version=tag, name=name, day=day, values=v,
                 matched=matched, detail=header + text)
 
 
@@ -139,7 +150,14 @@ def run(out):
     names.update(current)
     relevant = np.any(panel[bisect_right(frozen_dates, boundary):, :, 5] > 0, axis=0)
     codes = sorted(set(current) | {c for c, j in lookup.items() if relevant[j] and is_main_board_code(c)})
+    market_prices = {d: (float(o), float(c)) for d, o, c in
+                     zip(benchmark.dates, benchmark.opens, benchmark.closes)}
+    if any(d not in market_prices or min(market_prices[d]) <= 0 for d in dates if d >= start):
+        raise ValueError("基准开收盘缺失")
     rows, examples = [], []
+    legacy_rows, legacy_examples = [], []
+    plans = {key: list(sweep_plans(key)) for key in VERSIONS}
+    experiments = {key: defaultdict(list) for key in VERSIONS}
     counts = Counter()
     for n, code in enumerate(codes, 1):
         current_h = local_history(symbol_for_code(code)) if code in current else None
@@ -166,23 +184,43 @@ def run(out):
             counts["prewarmed"] += 1
         name = names.get(code) or "历史标的"
         flags = limit_flags(code, h)
-        member_rows = []
-        for key in VERSIONS:
-            signals = find_signals(key, code, h, market, limits=flags)
-            member_rows.extend(observe(key, s, name, h, flags, dates, market)
-                               for s in signals if start <= s.signal_date <= end)
-        rows.extend(member_rows)
-        if member_rows:
-            counts["signals_stocks"] += 1
-            if code not in current:
-                counts["historical_signals_stocks"] += 1
-        anchors = [r["values"]["a_date"] for r in member_rows]
-        for sample, key, a, d in EXAMPLES:
-            if sample == code and a in h.dates and d in h.dates:
-                matched = any(r["day"] == d and r["key"] == key and r["values"]["a_date"] == a
-                              for r in member_rows)
-                examples.append(describe_example(h, code, key, name, a, d, flags, matched))
-                anchors.append(a)
+        scan = Scan(code, h, market, flags)
+        anchors = []
+        for version_map, records, diagnostics in ((VERSIONS, rows, examples),
+                                                   (BASE_VERSIONS, legacy_rows, legacy_examples)):
+            member = []
+            for key, tag in version_map.items():
+                for signal in scan.signals(key, PARAMS[tag]):
+                    if start <= signal.signal_date <= end:
+                        member.append(observe(key, signal, name, h, flags, dates, market,
+                                              version=tag, benchmark=market_prices))
+            records.extend(member)
+            prefix = "baseline_" if version_map is BASE_VERSIONS else ""
+            if member:
+                counts[prefix + "signals_stocks"] += 1
+                if code not in current:
+                    counts[prefix + "historical_signals_stocks"] += 1
+            anchors.extend(r["values"]["a_date"] for r in member)
+            for sample, key, a, d in EXAMPLES:
+                if sample == code and a in h.dates and d in h.dates:
+                    matched = any(r["day"] == d and r["key"] == key and r["values"]["a_date"] == a
+                                  for r in member)
+                    diagnostics.append(describe_example(scan, code, key, name, a, d, matched, version_map[key]))
+                    anchors.append(a)
+        # 每个点重新找 A 与 B。单股价格路径按 (A, B) 复用，名次按各点的实际候选独立重排。
+        paths = {}
+        for key, grid in plans.items():
+            for factor, value, params in grid:
+                for signal in scan.signals(key, params):
+                    if not start <= signal.signal_date <= end:
+                        continue
+                    token = (key, signal.values["a_date"], signal.signal_date)
+                    if token not in paths:
+                        r = observe(key, signal, name, h, flags, dates, market, benchmark=market_prices)
+                        paths[token] = {field: r[field] for field in (
+                            "key", "code", "day", "start", "status", "mature", "win", "sellable_win",
+                            "net", "excess")}
+                    experiments[key][factor, value].append(dict(paths[token], score=signal.score))
         if anchors:
             first = max(0, h.dates.index(min(anchors)) - 60)
             pack(out / "quotes" / (code + ".bin"), [h.dates[first:]] +
@@ -192,21 +230,33 @@ def run(out):
             print(n, "主板标的，累计触发", len(rows), flush=True)
     if counts["current_asof"] < .9 * len(current):
         raise ValueError("当前主板名单日线覆盖低于 90%")
-    rank_rows(rows)
-    result = dict(run=out.name, start=start, end=end, universe=len(codes), stocks=counts["tested"],
-                  current=len(current), coverage=dict(counts), versions=VERSIONS, notes=NOTES,
-                  scores=SCORES, score_note=SCORE_NOTE, totals=totals(rows),
-                  years={year: totals([r for r in rows if r["day"].startswith(year)])
-                         for year in sorted({d[:4] for d in dates if d >= start}, reverse=True)},
-                  examples=sorted(examples, key=lambda x: x["day"]))
-    write_json(out / "rows.json", rows)
-    write_json(out / "summary.json", result)
+    years = sorted({d[:4] for d in dates if d >= start}, reverse=True)
+
+    def freeze(records, diagnostics, version_map, baseline):
+        rank_rows(records)
+        summary = dict(run=out.name, start=start, end=end, universe=len(codes), stocks=counts["tested"],
+                       current=len(current), coverage=dict(counts), versions=version_map, baseline=baseline,
+                       notes={k: NOTE_BY_TAG[tag] for k,tag in version_map.items()},
+                       scores={k: SCORE_BY_TAG[tag] for k,tag in version_map.items()},
+                       score_note=BASE_SCORE_NOTE if baseline else SCORE_NOTE,
+                       params=PARAMS, labels=LABELS, cost=COST_PCT, totals=totals(records),
+                       years={y: totals([r for r in records if r["day"].startswith(y)]) for y in years},
+                       examples=sorted(diagnostics, key=lambda x: x["day"]))
+        prefix = "baseline_" if baseline else ""
+        write_json(out / (prefix + "rows.json"), records)
+        write_json(out / (prefix + "summary.json"), summary)
+        return summary
+
+    result = freeze(rows, examples, VERSIONS, False)
+    freeze(legacy_rows, legacy_examples, BASE_VERSIONS, True)
+    series = {tag: sweep_results(key, rows, experiments[key], years) for key, tag in VERSIONS.items()}
+    write_json(out / "sweeps.json", series)
     return result, rows
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--run", default="tiger-" + date.today().strftime("%Y%m%d"), help="新的冻结研究批次名")
+    parser.add_argument("--run", default="tiger-v2-" + date.today().strftime("%Y%m%d"), help="新的冻结研究批次名")
     parser.add_argument("--report-only", action="store_true", help="仅读取已有冻结批次生成文档，不再回测")
     args = parser.parse_args()
     if not args.run.startswith("tiger-") or Path(args.run).name != args.run:
