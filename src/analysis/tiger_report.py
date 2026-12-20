@@ -99,11 +99,15 @@ def _archive(destination, summary, rows, prefix="", paired=False):
                      "b_low", "b_volume", "b_vol_ratio", "exact_b", "amplitude_pct", "max_intraday_pct",
                      "upper_days", "lower_days", "upper_pct", "lower_pct", "end_close", "net",
                      "benchmark", "excess", "positive"])
+    if summary.get("horizon"):
+        keys.extend(["bars", "multiple", "bucket", "sellable_peak", "sellable_peak_day", "sellable_multiple",
+                     "sellable_bucket", "a_target", "a_hit_day", "a_sellable_day", "a_win", "a_sellable_win",
+                     "a_multiple", "a_bucket", "a_sellable_multiple", "a_sellable_bucket"])
     with (destination / (prefix + "signals.csv")).open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=keys, extrasaction="ignore", lineterminator="\n")
         writer.writeheader()
         for r in rows:
-            writer.writerow({**r, **r["values"]})
+            writer.writerow({**r["values"], **r})
     (destination / (prefix + "summary.json")).write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
 
 
@@ -122,6 +126,8 @@ def _performance(groups):
 
 
 _HISTORY = {
+    "J3": ("底部双涨停", "J2", "撤销二板成交量至少为首板 1.5 倍的硬门槛，以扩大可观察样本。"
+           "仍按 B/A 连续量比打分。首板天量、整理时长、7% 盘中涨幅上限和价格区间全部保留。"),
     "J1": ("九阳区间", "J2", "首版用连续两个封板夹出的窄区间近似整理。首板创量作为加分项，时间占最高权重。"),
     "J2": ("底部双涨停", "J1", "前版依赖区间极值，盘中大冲高也可能留在箱体内。本版逐日限制涨幅，"
            "将天量改为必选条件，增加二板放量确认。整理上限从 100 日缩至 90 日，保留时间为主要评分依据。"),
@@ -131,9 +137,51 @@ _HISTORY = {
 }
 
 
+_PHASES = (("buckets", "买价 · 第 1–60 日"), ("sellable_buckets", "买价 · 第 2–60 日"),
+           ("a_buckets", "首板 · 第 1–60 日"), ("a_sellable_buckets", "首板 · 第 2–60 日"))
+
+
+def _bands(groups):
+    lines = ["| 分组 | 成熟 | ≤1 | (1, 1.2) | [1.2, 1.5) | [1.5, 2) | [2, 3) | ≥3 |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for label, stats, field in groups:
+        lines.append(f"| {label} | {stats['n']} | " + " | ".join(str(v) for v in stats[field]) + " |")
+    return "\n".join(lines)
+
+
+def _distribution_csv(destination, snapshots):
+    with (destination / "distribution.csv").open("w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(["edition", "scope", "year", "rank", "basis", "period", "signals", "n", "bucket",
+                         "label", "count", "share_pct"])
+        for summary in snapshots:
+            versions = summary["versions"]
+            edition = "+".join(versions.values())
+            for year, groups in {"all": summary["totals"], **summary["years"]}.items():
+                for key, data in groups.items():
+                    for rank in ("all", "first", "top3"):
+                        group = data if rank == "all" else data[rank]
+                        for field, _ in _PHASES:
+                            for i, count in enumerate(group[field]):
+                                n = group["n"]
+                                writer.writerow([edition, versions.get(key, key), year, rank,
+                                                 "anchor" if field.startswith("a_") else "entry",
+                                                 "2-60" if "sellable" in field else "1-60",
+                                                 group["signals"], n, i, summary["bucket_labels"][i], count,
+                                                 round(100 * count / n, 5) if n else ""])
+
+
 def _paired_version(summary, rows, key, prefix):
     tag = summary["versions"][key]
     title, other, history = _HISTORY[tag]
+    stepped = bool(summary.get("horizon"))
+    if stepped and tag == "J2":
+        other = "J3"
+        history += "本次用相同 60 日窗口复跑，供 J3 对照。"
+    if stepped and tag == "E2":
+        history += "本批次沿用 E2 信号定义，观察长度和分档基准更新。"
+    baseline = (f"[此前月度回测](../tiger-v2-20261220/{tag}.md)"
+                if stepped and tag == "E2" else f"[对照版本 {other}]({other}.md)")
     s = summary["totals"][key]
     records = [r for r in rows if r["key"] == key]
     by_year = [(y, stats[key]) for y, stats in summary["years"].items()]
@@ -156,25 +204,40 @@ def _paired_version(summary, rows, key, prefix):
     if tag == "E2":
         extra += ("日振幅为最高价减最低价再除昨收，整理期取算术平均。上影是最高价超过开收较高值的部分，"
                   "下影是开收较低值超过最低价的部分。分别除昨收后独立计数，同一天可两侧都满足。")
+    groups = [("全部", s), ("原榜首", s["first"]), ("原前三", s["top3"])] + by_year
+    windows = [
+        "## 60 个交易日最高价分布",
+        "以 D+1 开盘模拟买入，买入日为第 1 个交易日，最高价除以买入价。分组每笔仅入一档。"
+        "另给出首板收盘基准与可卖期第 2–60 日最高价。完整明细见[各年及排名分布](distribution.csv)。",
+        _bands([(label, s, field) for field, label in _PHASES]
+               + [(label, stats, "buckets") for label, stats in groups[1:]]),
+        "## 第 60 日收益与达到 2 倍的比例",
+        "下表和分数表的命中指第 1–60 日最高价至少达到买入价的 2 倍。可卖期从第 2 日开始。"
+        "净收益取第 60 日收盘相对买价涨幅，扣 0.10 个百分点。"
+        "超额扣除沪深 300 同期涨幅。净 P10 为逐笔净收益的第 10 百分位。",
+    ] if stepped else [
+        "## 触达与收益",
+        "D 收盘确认后在下一交易日开盘尝试买入。至入场后一个自然月同日，最高价达到 A 收盘的两倍算命中。"
+        "可卖期从入场后一个交易日算起。净收益取截至到期日最后一个交易日收盘相对入场价涨幅，扣 0.10 个百分点。"
+        "超额扣除沪深 300 同期涨幅。净 P10 为逐笔净收益的第 10 百分位。",
+    ]
     sections = [
         f"# Tiger {tag} · {title}",
-        f"[总报告](README.md) · [对照版本 {other}]({other}.md) · [逐笔]({prefix}signals.csv) · "
+        f"[总报告](README.md) · {baseline} · [逐笔]({prefix}signals.csv) · "
         f"[汇总与参数]({prefix}summary.json) · [单因子实验](sweeps.md)",
         f"批次 `{summary['run']}`，{summary['start']} 至 {summary['end']}。{history}",
         "## 筛选与强度",
         summary["notes"][key] + extra,
         f"强度分为 {summary['scores'][key]}。{summary['score_note']}仅用信号日及以前数据。",
-        "## 触达与收益",
-        "D 收盘确认后在下一交易日开盘尝试买入。至入场后一个自然月同日，最高价达到 A 收盘的两倍算命中。"
-        "可卖期从入场后一个交易日算起。净收益取截至到期日最后一个交易日收盘相对入场价涨幅，扣 0.10 个百分点。"
-        "超额扣除沪深 300 同期涨幅。净 P10 为逐笔净收益的第 10 百分位。",
-        _performance([("全部", s), ("原榜首", s["first"]), ("原前三", s["top3"])] + by_year),
+        *windows,
+        _performance(groups),
         f"不可买 {s['blocked']} 笔，待开盘或未到期 {s['pending']} 笔（提前触及 {s['early']} 笔），"
         f"入场后区间缺口 {s['gaps']} 笔。完整样本触达率的 Wilson 95% 区间为 {_ci(s['wins'], s['n'])}。"
         "同日、同股与重叠持有期之间存在相关性，区间按独立样本近似。",
         "## 分数段与原始排名",
         "先按信号日全体候选排位，再分段、检验可买和是否到期。空组显示破折号。"
         "少于 30 个有效信号日的结果仅供个案核对，分数未校准为概率。",
+        *([_bands([(label, stats, "buckets") for label, stats in distribution])] if stepped else []),
         _performance(distribution),
         "## 指定样本核验",
         "\n".join(examples),
@@ -187,9 +250,11 @@ def _paired_version(summary, rows, key, prefix):
 
 
 def _sweeps(destination, curves):
+    stepped = "J3" in curves
+    j = "J3" if stepped else "J2"
     sections = [
-        "# Tiger J2 与 E2 单因子实验",
-        "[总报告](README.md) · [J2 默认条件](J2.md) · [E2 默认条件](E2.md) · "
+        f"# Tiger {j} 与 E2 单因子实验",
+        f"[总报告](README.md) · [{j} 默认条件]({j}.md) · [E2 默认条件](E2.md) · "
         "[各年全组、榜首、前三完整数据](sweeps.csv)",
         "每条曲线只改动对应版本参数字典中的一个字段，★ 为默认值。每个点都重新搜索起点与触发点、"
         "按该点的全体信号独立排序。名次在次日能否买入之前确定。合计和分年均按信号日归属。"
@@ -200,29 +265,45 @@ def _sweeps(destination, curves):
         "调整首日收涨条件时使用严格大于，突破线仍按 A 高点，目标仍按 A 收盘。"
         "调整突破幅度会同时改变入场时点及目标相对入场价的距离。评分权重单独变化时其余权重固定，不重新归一化。",
     ]
+    if stepped:
+        sections[3] = ("六档依次为 ≤1、(1, 1.2)、[1.2, 1.5)、[1.5, 2)、[2, 3)、≥3，最高价以次日开盘买价为基准。"
+                       "表中每档为笔数。命中为第 1–60 日最高价达到买价的 2 倍及以上，正收益率按第 60 日收盘扣费计算。"
+                       "超额为净收益减同期沪深 300。榜首、前三为命中笔数 / 成熟笔数。")
+        sections[4] = ("停用最短天数时保留至少一个中间交易日。停用单边影线长度时取消两侧天数筛选，影线分计零。"
+                       "首日收涨条件取严格大于，突破线仍按 A 高点，入场基准为触发后次日开盘。"
+                       "评分权重单独变化时其余权重固定，不重新归一化。")
     metrics = ("signals", "stocks", "days", "valid_days", "bought", "blocked", "gaps", "pending", "early",
                "n", "wins", "win", "sellable", "sellable_win", "returns", "positive_rate", "mean", "median",
                "tail", "excess")
+    if stepped:
+        metrics += ("a_wins", "a_win", "a_sellable", "a_sellable_win")
+    bucket_cols = [f"{field}_{i}" for field, _ in _PHASES for i in range(6)] if stepped else []
     with (destination / "sweeps.csv").open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(["version", "factor", "label", "value", "point", "is_base", "year", "rank", *metrics])
+        writer.writerow(["version", "factor", "label", "value", "point", "is_base", "year", "rank", *metrics, *bucket_cols])
         for tag, lines in curves.items():
             sections.append(f"## {tag} · {_HISTORY[tag][0]}")
             for line in lines:
                 sections.append(f"### {tag} · {line['label']} · `{line['factor']}`")
                 table = ["| 取值 | 信号 | 命中 / 成熟 | 触达率 | 正收益率 | 平均净收益 | 净中位 | 净 P10 | 平均超额 | 榜首 | 前三 |",
                          "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+                if stepped:
+                    table[0] += " 六档笔数 |"
+                    table[1] += "---:|"
                 for p in line["points"]:
                     label = p["label"] + (" ★" if p["is_base"] else "")
                     values = [_pct(p[k]) for k in ("win", "positive_rate", "mean", "median", "tail", "excess")]
                     ranks = [f"{p[k]['wins']} / {p[k]['n']}" for k in ("first", "top3")]
                     table.append(f"| {label} | {p['signals']} | {p['wins']} / {p['n']} | "
                                  + " | ".join(values + ranks) + " |")
+                    if stepped:
+                        table[-1] += " " + " / ".join(map(str, p["buckets"])) + " |"
                     for year, data in {"all": p, **p["years"]}.items():
                         for rank in ("all", "first", "top3"):
                             subset = data if rank == "all" else data[rank]
+                            bins = [n for field, _ in _PHASES for n in subset[field]] if stepped else []
                             writer.writerow([tag, line["factor"], line["label"], json.dumps(p["value"], ensure_ascii=False),
-                                             p["label"], p["is_base"], year, rank, *(subset[k] for k in metrics)])
+                                             p["label"], p["is_base"], year, rank, *(subset[k] for k in metrics), *bins])
                 sections.append("\n".join(table))
     (destination / "sweeps.md").write_text("\n\n".join(sections) + "\n")
 
@@ -232,10 +313,16 @@ def export(source: Path, destination: Path):
     paired = (source / "sweeps.json").exists()
     if paired:
         _sweeps(destination, json.loads((source / "sweeps.json").read_text()))
+    snapshots = []
     for prefix in (["", "baseline_"] if paired else [""]):
         summary = json.loads((source / (prefix + "summary.json")).read_text())
         rows = json.loads((source / (prefix + "rows.json")).read_text())
         _archive(destination, summary, rows, prefix, paired)
+        snapshots.append(summary)
         for key, tag in summary["versions"].items():
+            if prefix and tag == snapshots[0]["versions"][key]:
+                continue
             content = _paired_version(summary, rows, key, prefix) if paired else _version(summary, rows, key)
             (destination / (tag + ".md")).write_text(content)
+    if snapshots[0].get("horizon"):
+        _distribution_csv(destination, snapshots)
