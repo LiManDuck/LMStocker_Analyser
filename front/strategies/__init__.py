@@ -25,7 +25,7 @@ class ConditionalGenerator(BaseGenerator):
 
 class TigerGenerator(BaseGenerator):
     name = "tiger_strategy"
-    display = "Tiger · 峨眉山突破"
+    display = "Tiger · 底部震荡向上"
 
 
 # 顺序 = 侧边栏顺序

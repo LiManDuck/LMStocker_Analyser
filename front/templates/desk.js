@@ -249,7 +249,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         expandChart(row,{},'selection'):await candles(row,run);
       if(token!==modalId) return;
       body.replaceChildren(chart);
-      if (row.values && !['J1','E1'].includes(row.version)) {
+      if (row.values && !/^([JE])[12]$/.test(row.version)) {
         const v=row.values;
         const fields={last_force:'末日强度',prev_force:'昨日强度',float_cap:'流通市值（亿）',turnover:'换手 %',
           relative:'相对换手',warm5:'前置 5 日量倍数',warm15:'前置 15 日量倍数',last_cnt:'末日次数',prev_cnt:'昨日次数',

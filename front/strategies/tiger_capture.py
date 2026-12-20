@@ -9,7 +9,7 @@ _R = 'src/analysis/strategies/tiger_capture/recall_answer/'
 
 class TigerCaptureGenerator(BaseGenerator):
     name = 'tiger_capture'
-    display = 'Tiger · 九阳吸筹'
+    display = 'Tiger · 底部双涨停'
     strategy_name = 'tiger_capture'
     backtest_candidates = [
         _R + 'main_board__tiger_capture_v4',

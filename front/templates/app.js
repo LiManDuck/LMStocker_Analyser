@@ -113,7 +113,7 @@
     tiger.open=cur==='tiger'||cur.startsWith('tiger_');
     const total=document.createElement('button');
     total.className='nav-item'+(cur==='tiger'?' active':'');
-    total.dataset.strategy='tiger 策略 总回测 九阳 峨眉山 虎捕 泰格';
+    total.dataset.strategy='tiger 策略 总回测 底部双涨停 底部震荡向上 九阳 峨眉山 虎捕 泰格';
     total.textContent='总回测 · 月内倍价';
     total.onclick=()=>{location.hash='#/tiger';};
     tiger.append(total);
@@ -133,7 +133,7 @@
         if (s.name===cur) refs.open=parent.open=true;
       }
       const b=document.createElement('button');
-      b.dataset.strategy=[s.display,s.name,s.reference,s.family==='tiger'?(s.name==='tiger_capture'?'虎捕':'泰格二次突破'):''].join(' ').toLowerCase();
+      b.dataset.strategy=[s.display,s.name,s.reference,s.family==='tiger'?(s.name==='tiger_capture'?'虎捕 九阳':'泰格二次突破 峨眉山'):''].join(' ').toLowerCase();
       b.className='nav-item'+(s.name===cur?' active':'');
       const label=(s.display||s.name).replace(/^Tiger · /,'').replace(/^参考·/,'').replace(/[(](Sequoia-X|KHunter)[)]$/,'').replace('KHunter·','');
       b.innerHTML='<span>'+esc(label)+'</span>'+(s.reference?'':'<span class="cnt">'+esc(s.selection_count??'')+'</span>');

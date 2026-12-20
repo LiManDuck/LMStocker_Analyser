@@ -34,7 +34,7 @@ _LEGACY_ONLY_KEYS = {'price_change_pct', 'lookback_days'}
 
 class TigerStrategy(TigerBranch):
     name = 'tiger_strategy'
-    display_name = 'Tiger · 峨眉山突破'
+    display_name = 'Tiger · 底部震荡向上'
     description = '底部放量首板后守低，首次冲至首板最高价的 110%'
     lookback_days = 162
 

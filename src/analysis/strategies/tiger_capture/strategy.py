@@ -5,7 +5,7 @@ from .config import TigerCaptureConfig
 
 class TigerCaptureStrategy(TigerBranch):
     name = 'tiger_capture'
-    display_name = 'Tiger · 九阳吸筹'
+    display_name = 'Tiger · 底部双涨停'
     description = '首板放量，区间整理 10–100 个交易日后再封板'
     lookback_days = 162
 

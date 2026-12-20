@@ -102,7 +102,7 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
                     if rank <= ctx.chart_top:
                         window = ctx.kline_days
                         if version.style == 'tiger':
-                            window = max(window, int(stock['values']['interval']) + 7)
+                            window = max(window, int(stock['values']['interval']) + 62)
                         stock["kline"] = kline_payload(h, window, (10,20,250) if key == RAIL else None)
                         if key in MINUTE_KEYS:
                             minutes = minute_series(db, code, d, 5)
