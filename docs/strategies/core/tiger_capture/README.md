@@ -1,8 +1,24 @@
-# 底部双涨停(虎捕)
+# Tiger · 九阳吸筹 J1
 
-[总表](../../README.md) · 本项目主策略 · [算法](../../../../src/analysis/strategies/tiger_capture/signal.py) · [评分实现](../../../../src/analysis/research_signals.py) · [页面](https://tocker-front.limanduck.workers.dev/#/tiger_capture/study)
+[策略总表](../../README.md) · [Tiger 总报告](../../../research/tiger-20261220/README.md) · [形态和评分](../../../../src/analysis/tiger.py) · [入场与月内结果](../../../../src/analysis/tiger_study.py) · [分支回测](https://tocker-front.limanduck.workers.dev/#/tiger_capture/study)
 
 ## 信号和评分
+
+A 为前一日未封板的收盘涨停，A 前收不高于前 60 日最低价的 120%，A 量严格大于前 60 日均量 1.5 倍，超过前 60 日所有成交量加分。A、B 两次收盘涨停之间有 10–100 个完整交易日，期间无涨停，各日低点不低于 A 低点的 96%，高点不高于 A 高点的 104%。以 B 日为信号。
+
+0.8 × 中间日数 + 10 × 天量 + 5 × 量能分 + 5 × 低位分。天量为 A 量严格大于前 60 日最大量时取 1，否则取 0。量能分 = min(A 量 / 前 60 日均量 / 5, 1)。低位分 = 1 − (A 前收 / 前 60 日最低价 − 1) / 0.2。
+
+D 日发出信号，D+1 开盘为参考买点。买入至一个自然月后对应日，区间最高价达到 A 收盘价两倍即命中。可卖期从买入次一交易日起算。未成熟、不可入场及缺口另列，分档保留原排名。
+
+## 2026-12-20 · 从虎捕 v4合入 Tiger
+
+吸筹假设重视整理时间与全区间守位，撤销旧版的 B/A 量要求，改为首板相对前 60 日放量。九阳股份 2026-07-27 首板量比 1.491896 且随后越过上界。9 月 11 至 28 日仅隔 9 个交易日，最高 10.13 也超过未取整上界 10.1296。两组均被排除，未据样本放宽参数。全量 101 条，94 笔完整，0 笔胜。现有证据不支持把整理更久解读为月内倍价概率更高。
+
+[本版 J1 实跑结果](../../../research/tiger-20261220/J1.md) · [全部信号](../../../research/tiger-20261220/signals.csv) · [两型对照与去重](../../../research/tiger-20261220/README.md)。本次按形态需求启用新版本，旧固定期百分比与新命中率的定义不同。
+
+## 旧版条件与实现
+
+[原信号](../../../../src/analysis/strategies/tiger_capture/signal.py) · [旧版研究入口](https://tocker-front.limanduck.workers.dev/#/tiger_capture/legacy)
 
 寻找相隔 10–90 日的 A、B 两板。B/A 成交量至少 1.5，检查整理期最低价、相对 A 的最高点和振幅。原分为 B 涨幅。样本极稀，九阳股份事件驱动的 R3 是事后检验，不能作为独立证据。
 

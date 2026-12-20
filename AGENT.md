@@ -1,7 +1,7 @@
 # AGENT.md —— 本代码仓开发必读
 
 > 长期记忆（需求原文、每轮记录）在 `ai-work/`；设计细节在 `docs/spec/`。
-> 每次开发前先读本文件与当前需求文档（最近一轮见 `ai-work/开发需求_astra_2026-12-16_轮动与回放.md`）。
+> 每次开发前先读本文件与当前需求文档（最近一轮见 `ai-work/开发需求_astra_2026-12-20_Tiger.md`）。
 
 ## 核心约束
 
@@ -31,11 +31,13 @@
 
 ## 当前研究基线
 
-- 先看 [文档导航](docs/README.md) 与 `config/research.json`。九项主策略，七项日线与两项按需分时，移植参考 19 项，Astra 研究 5 项。研究选版和日更版本分开。
+- 先看 [文档导航](docs/README.md) 与 `config/research.json`。九个主策略键，七项日线与两项按需分时，Tiger 两键合并展示，移植参考 19 项，Astra 研究 5 项。研究选版和日更版本分开。
 - 数据获取可保留全市场名录，新增策略入口统一调用 `get_strategy_stocks`。主板截面排名必须先过滤股票池。独立脚本、参考策略、强制重算和邮件输出同样适用。
 - 日更、历史研究、通用回测复用 `src/analysis/research_signals.py`。新规则需登记新版本并保留原参数和研究批次，不按未来走势回写旧信号。2026 年走势已经看过，后续不能当作从未使用的盲测期。
 - 当日信号、回放和早盘竞价要区分来源。空结果不补旧票。不用当日收盘信息反推开盘决策，题材映射不能早于其采集日生效。观察期起点、可用日期、样本覆盖和成交假设需在页面及报告说明。
 - 复盘侧重排名与后续路径。研究参照开盘、跟踪参照收盘。亏损样本、负超额和短历史必须如实展示。
+
+- Tiger 统一由 `src/analysis/tiger.py` 产出两支信号。九阳 J1 沿用 `tiger_capture`，峨眉山 E1 沿用 `tiger_strategy`。用 `run_tiger_study.py` 跑全量三年与月内首板倍价，按信号年统计，同日同股合计优先 J1。不得套用旧固定期报告或前十截断。
 
 ## 图表和回放
 
@@ -75,7 +77,7 @@ python -m front.build_site --strategies tiger_capture --universe main_board \
 
 - 日K缓存：`cache/history_deep/`（腾讯 fqkline，800 根/只）；缓存校验「最后一根K线落后>2天」→ 自动重取；日更 `--force-history` 全量重拉。
 - 历史选股：`data/<策略>/history/<数据日>.json`（不删除）；`changes.json` 近 N 日命中矩阵。
-- 前端 SPA 位于 `front/templates/{index.html,app.js,desk.js,patterns.js,review.js,style.css}`，ECharts 在 vendor。前端修改先改模板再构建相邻仓，勿只改生成文件。
+- 前端 SPA 位于 `front/templates/{index.html,app.js,desk.js,patterns.js,review.js,tiger.js,style.css}`，ECharts 在 vendor。前端修改先改模板再构建相邻仓，勿只改生成文件。
 - `cache/observations.sqlite3` 保存分钟、板块、首笔量。研究快照在 `cache/studies/`，静态分片在前端 `data/studies/`。日更不会自动重跑研究。
 - 策略插件：`src/analysis/strategies/registry.py`；前端生成器：`front/strategies/__init__.py`。
 - 前端仓：`/Users/a1-6/code/LMStocker_front`，部署 `npx --prefer-offline wrangler@4.173.1 deploy`（worker `tocker-front`，URL `https://tocker-front.limanduck.workers.dev`）。
