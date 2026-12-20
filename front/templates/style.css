@@ -366,3 +366,36 @@ td code { font-family:ui-monospace,monospace; }
   .evidence-plot { height:216px; }
   .tiger-controls select { max-width:100%; }
 }
+
+/* 涨停与概念明细 */
+#nav .nav-summary {font-weight:600;color:#cffafe}
+.nav-folder .nav-item {padding-left:20px}
+.tiger-bins {display:grid;gap:5px;max-width:1050px}
+.tiger-bin {font:inherit;font-variant-numeric:tabular-nums;color:var(--ink);background:#fff;border:1px solid transparent;border-radius:8px;display:grid;align-items:center;grid-template-columns:150px minmax(50px,1fr) 148px;text-align:left;gap:14px;padding:10px 12px;cursor:pointer}
+.tiger-bin:hover,.tiger-bin[aria-pressed=true] {background:#eff6ff;border-color:#93c5fd}
+.tiger-bin .bin-track {background:#f1f5f9;border-radius:3px;overflow:hidden}
+.tiger-bin i {display:block;background:#227c9d;height:17px;border-radius:3px}
+.tiger-bin[data-bucket="0"] i {background:#93a4b8}
+.tiger-bin[data-bucket="3"] i {background:#355fb0}
+.tiger-bin[data-bucket="4"] i,.tiger-bin[data-bucket="5"] i {background:#925021}
+.bin-count {text-align:right}
+.theme-results {max-height:350px;overflow:auto;border:1px solid #dee6f0;border-radius:9px;margin:12px 0 24px}
+.theme-results .tbl-wrap {overflow:visible;max-height:none;margin:0;border:0}
+.theme-results th {position:sticky;top:0;z-index:1;background:#f3f6fa}
+.theme-tags {font-size:12px;white-space:normal;min-width:220px;max-width:470px;line-height:1.55;color:#586e86}
+.theme-meter {display:block;min-width:98px;padding:2px 7px;border-radius:4px;background:linear-gradient(90deg,#d5ebff var(--fill),#f5f8fb var(--fill));font-weight:600;color:#19324f}
+.theme-meter.hot {background:linear-gradient(90deg,#ffdbdf var(--fill),#f9f4f4 var(--fill))}
+.theme-meter.cold {background:linear-gradient(90deg,#b2eddf var(--fill),#f0f8f8 var(--fill))}
+.theme-curve {height:330px}
+.spike {display:inline-block;font:600 11px/1.6 system-ui;color:#92420d;background:#ffefd5;border-radius:4px;padding:1px 6px;margin-left:6px}
+.btn.chosen {background:#184d8b;color:white;border-color:#184d8b}
+.history-aggregation summary {cursor:pointer}
+.panorama .toolbar,.history-aggregation .toolbar {margin:12px 0}
+.panorama .panel,.history-aggregation {margin-bottom:18px}
+.panorama [hidden],select[hidden] {display:none!important}
+@media(max-width:650px) {
+  .tiger-bin {grid-template-columns:1fr auto;gap:6px;font-size:13px}
+  .bin-track {grid-row:2;grid-column:1/-1}
+  .theme-curve {height:270px}
+  .theme-results {max-height:294px}
+}

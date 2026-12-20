@@ -394,7 +394,7 @@ def describe(key, v):
             action += f" · 振幅均值 {v['amplitude_pct']:.2f}% · 上下影各 {v['upper_days']}/{v['lower_days']} 日"
         record = ' · 60 日天量' if v.get('volume_record') else ''
         return (f"首板 {v['a_date']} · 量比 {v['vol_ratio']:.2f} 倍{record} · "
-                f"整理 {int(v['interval'])} 日 · {action} · 倍价 {v['target']:.2f}")
+                f"整理 {int(v['interval'])} 日 · {action} · 首板收盘 × 2 参考 {v['target']:.2f}")
     if key in (TIGER, CAP):
         return f"A 日 {v['a_date']} · B/A 量 {v['vol_ratio']:.2f} 倍 · B 涨幅 {v['b_change']:.2f}%"
     if key == RAIL:

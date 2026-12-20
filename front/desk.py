@@ -192,11 +192,50 @@ def archive(directory, selection, day, replace=False):
     write_json(path, slim)
 
 
-def follow(directory, ctx, calendar, display, day):
+def update_outcome(row,h,calendar,grid,day,opening):
+    d=row['day']
+    row['as_of']=day
+    row.pop('current_close',None)
+    row.pop('latest',None)
+    row["available"]=True
+    start = h.dates.index(d)
+
+    base = h.opens[start] if opening else h.closes[start]
+    if base <= 0 or h.volumes[start]<=0:
+        return
+    row['signal_close']=round(float(h.closes[start]),3)
+    if opening:
+        row.update(signal_open=round(float(base),3),session=round(float(h.closes[start]/base-1)*100,2))
+    if h.dates[-1]==day and h.volumes[-1]>0:
+        row['current_close']=round(float(h.closes[-1]),3)
+    for n in HORIZONS:
+        row.pop(str(n), None)
+    for n in HORIZONS:
+        i = grid[d]+n
+        if i >= len(calendar) or calendar[i] > day or start+n >= len(h.dates):
+            break
+        if h.dates[start+n] != calendar[i] or min(h.volumes[start:start+n+1]) <= 0:
+            break
+        row[str(n)] = round(float(h.closes[start+n]/base-1)*100, 2)
+    if h.dates[-1] == day and (day > d or opening) and h.volumes[-1]>0:
+        row["latest"] = round(float(h.closes[-1]/base-1)*100, 2)
+
+
+def month_start(day):
+    """最近一个月的同号日期，超出上月天数时取上月末。"""
+    from calendar import monthrange
+    from datetime import date
+    d=date.fromisoformat(day)
+    y,m=(d.year,d.month-1) if d.month>1 else (d.year-1,12)
+    return date(y,m,min(d.day,monthrange(y,m)[1])).isoformat()
+
+
+def follow(directory, ctx, calendar, display, day, *, recent_only=False):
     """从快照日的复权收盘开始观察，缺失交易日不前移或补零。"""
     from .replay import frames
     matrix, tracked, kept, quotes, manifest = {}, [], [], set(), []
     grid = {d:i for i,d in enumerate(calendar)}
+    cutoff=month_start(day) if recent_only else None
     prior = {(r["day"], r["code"], r.get("version"), r.get("source")): r
              for r in read(directory/"tracking.json").get("rows", [])}
     for d,kind,payload in frames(directory,day):
@@ -219,6 +258,9 @@ def follow(directory, ctx, calendar, display, day):
                 if stock.get(field) is not None:
                     row[field]=stock[field]
             previous = prior.get((d, code, row["version"], row["source"]), {})
+            if cutoff and d<cutoff and previous:
+                tracked.append({**previous,'primary':primary,'kind':kind})
+                continue
             # 已到期的观测独立于滚动行情缓存保存。最新涨跌只允许用当天收盘计算。
             row.update({str(n): previous[str(n)] for n in HORIZONS if str(n) in previous})
             tracked.append(row)
@@ -226,28 +268,7 @@ def follow(directory, ctx, calendar, display, day):
             if not h or d not in grid or d not in h.dates:
                 continue
             quotes.add(code)
-            row["available"]=True
-            start = h.dates.index(d)
-            opening=directory.name==WEAK
-            base = h.opens[start] if opening else h.closes[start]
-            if base <= 0:
-                continue
-            row['signal_close']=round(float(h.closes[start]),3)
-            if opening:
-                row.update(signal_open=round(float(base),3),session=round(float(h.closes[start]/base-1)*100,2))
-            if h.dates[-1]==day and h.volumes[-1]>0:
-                row['current_close']=round(float(h.closes[-1]),3)
-            for n in HORIZONS:
-                row.pop(str(n), None)
-            for n in HORIZONS:
-                i = grid[d]+n
-                if i >= len(calendar) or calendar[i] > day or start+n >= len(h.dates):
-                    break
-                if h.dates[start+n] != calendar[i] or min(h.volumes[start:start+n+1]) <= 0:
-                    break
-                row[str(n)] = round(float(h.closes[start+n]/base-1)*100, 2)
-            if h.dates[-1] == day and (day > d or opening) and h.volumes[-1]>0:
-                row["latest"] = round(float(h.closes[-1]/base-1)*100, 2)
+            update_outcome(row,h,calendar,grid,day,directory.name==WEAK)
     write_json(directory/"tracking.json", dict(day=day, rows=tracked,frames=manifest))
     codes = sorted(matrix.values(), key=lambda x: (-len(x["hits"]), x["code"]))
     write_json(directory/"changes.json", dict(dates=kept[:display], codes=codes))

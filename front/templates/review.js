@@ -1,5 +1,5 @@
 /* 日月轮动、逐日回放与按信号期分组的独立回测。 */
-function createReview({make,select,search,table,tr,metric,menuLink,pc,fmt,num,pct,esc,tags,winPct,fetchJson,unpack,routeHeader,inspect}) {
+function createReview({panorama,make,select,search,table,tr,metric,menuLink,pc,fmt,num,pct,esc,tags,winPct,fetchJson,unpack,routeHeader,inspect}) {
   const button=(text,action)=>{
     const b=make('button','btn',esc(text));
     b.onclick=action;
@@ -120,12 +120,14 @@ function createReview({make,select,search,table,tr,metric,menuLink,pc,fmt,num,pc
     const data=await fetchJson('data/'+meta.name+'/tracking.json');
     const all=data.frames||[], frames=all.filter(f=>f.primary);
     if(!frames.length){root.append(make('div','empty','暂无选股记录'));return;}
+    const judge=select('分时历史榜',[['day','当天强度'],['rolling','近三日强度']],'day');
     const requested=location.hash.split('/')[3];
     let day=frames.find(f=>f.day===requested)?.day||frames[0].day;
     const active=make('input');active.type='checkbox';
     const label=make('label','caption');label.append(active,' 跳过空选日');
     const bar=make('div','toolbar'),strip=make('div','day-strip'),body=make('div');
-    const notice='截至 '+esc(data.day)+'，按信号收盘至后续收盘跟踪，未扣费。仅作走势观察，信号当日不可买入。';
+    const opening=meta.name==='weak_to_strong';
+    const notice='最近刷新 '+esc(data.day)+'，更早记录以逐行更新日为准'+(opening?'，按当天开盘至各期收盘跟踪。当天浮盈不可卖出。':'，按信号收盘至后续收盘跟踪。信号当日不可买入。')+' 未扣费。';
     root.append(bar,strip,make('p','caption',notice+' 缺报价或未到期留空。回放为事后计算。'),body);
     const earlier=button('← 前一日',()=>choose(-1)), later=button('后一日 →',()=>choose(1));
     const days=()=>frames.filter(f=>!active.checked||f.count);
@@ -158,23 +160,30 @@ function createReview({make,select,search,table,tr,metric,menuLink,pc,fmt,num,pc
     }
     function show(f) {
       window.history.replaceState(null,'','#/'+meta.name+'/history/'+day);
-      const rows=data.rows.filter(r=>r.kind===f.kind&&r.day===day);
+      let rows=data.rows.filter(r=>r.kind===f.kind&&r.day===day);
+      const dual=rows.some(r=>r.day_rank||r.rolling_rank);
+      const mode=judge.value;
+      if(dual)rows=rows.filter(r=>r[mode+'_rank']).map(r=>({...r,rank:r[mode+'_rank'],score:r[mode+'_score']})).sort((a,b)=>a.rank-b.rank);
+      judge.hidden=!dual;
+      judge.onchange=()=>show(f);
       const panel=make('section','panel','<div class="chart-title">'+esc(day)+'　'+esc(source(f))+' · '+rows.length+' 只</div>');
-      panel.append(make('p','caption',f.source==='frozen'?'按冻结研究中该版的当日原排名，最多保留前十。只更新后续行情。':
+      panel.append(judge,make('p','caption',f.source==='frozen'?'按冻结研究中该版的当日原排名，最多保留前十。只更新后续行情。':
         f.source==='auction_live'?'09:25 原始竞价快照。可切换记录来源查看同日收盘版本。':
         f.kind==='replay'?'使用该版本回放历史交易日，保留当时可用的价格与排名。':'保留原选股日的版本与排名。'));
-      panel.append(make('div','',table(['排名','股票','得分','信号收盘','最新收盘','至今','1 日','3 日','5 日','10 日','20 日'],
+      panel.append(make('div','',table(['排名','股票','得分',...(opening?['信号开盘','当日浮盈']:[]),'信号收盘','更新至','最新收盘','截至该日','1 日','3 日','5 日','10 日','20 日'],
         rows.map((r,i)=>tr([r.rank,'<button class="stock-link" data-i="'+i+'">'+esc(r.name)+' '+esc(r.code)+' ↗</button>',fmt(r.score),
-          fmt(r.signal_close),fmt(r.current_close),...[ 'latest',1,3,5,10,20].map(k=>pc(r[k]))])),'当天没有入选股票')));
+          ...(opening?[fmt(r.signal_open),pc(r.session)]:[]),fmt(r.signal_close),esc(r.as_of||data.day),fmt(r.current_close),...[ 'latest',1,3,5,10,20].map(k=>pc(r[k]))])),'当天没有入选股票')));
       panel.onclick=e=>{const b=e.target.closest('[data-i]');if(b)inspect(rows[b.dataset.i],null);};
-      body.replaceChildren(...(rows.length?[make('div','cards',stats(rows))]:[]),panel);
+      const aggregation=make('div');
+      body.replaceChildren(...(rows.length?[make('div','cards',stats(rows))]:[]),panel,aggregation);
+      panorama.history(aggregation,meta,day).catch(()=>{aggregation.textContent='概念快照暂不可用';});
     }
     if(root.isConnected)draw();
   }
 
   function directory(root,site) {
     const section=make('section','panel study-directory','<div class="chart-title">各策略回测</div>');
-    if(site.tiger)section.append(make('div','study-links','<div>'+menuLink('tiger','Tiger 策略 · 合并总回测')+'<small>月内倍价</small></div>'));
+    if(site.tiger)section.append(make('div','study-links','<div>'+menuLink('tiger','Tiger 策略 · 合并总回测')+'<small>60 日分布</small></div>'));
     const list=site.strategies.filter(s=>s.study);
     for(const group of new Set(list.map(s=>s.reference||'主策略'))){
       const items=list.filter(s=>(s.reference||'主策略')===group);
@@ -238,7 +247,7 @@ function createReview({make,select,search,table,tr,metric,menuLink,pc,fmt,num,pc
         const close=button('收起明细',()=>trades.replaceChildren());
         const header=make('div','toolbar','<strong>'+period+' · '+list.length+' 笔</strong>');
         header.append(close);
-        const tab=make('div','',table(['日期','股票','排名','得分','次日开盘','观察至 / 状态','净收益'],
+        const tab=make('div','',table(['日期','股票','排名','得分',meta.entry_rule==='same_open'?'当日开盘':'次日开盘','观察至 / 状态','净收益'],
           list.map((r,i)=>tr([r.day,'<button class="stock-link" data-i="'+i+'">'+esc(r.name)+' '+esc(r.code)+' ↗</button>',r.rank,fmt(r.score),
             r.start?fmt(r.price):'—',esc((short?r.exit?.date:r[horizon]?.[0])||r.status||'—'),pc(result(r))]))));
         tab.onclick=e=>{const btn=e.target.closest('[data-i]');if(btn)inspect(list[btn.dataset.i],run);};

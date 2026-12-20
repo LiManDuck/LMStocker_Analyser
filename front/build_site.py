@@ -96,6 +96,7 @@ def ensure_templates(out_dir):
              ('tiger.js', os.path.join(assets, 'tiger.js')),
              ('patterns.js', os.path.join(assets, 'patterns.js')),
              ('review.js', os.path.join(assets, 'review.js')),
+             ('panorama.js', os.path.join(assets, 'panorama.js')),
              ('desk.js', os.path.join(assets, 'desk.js')),
              ('app.js', os.path.join(assets, 'app.js')),
              ('style.css', os.path.join(assets, 'style.css'))]
@@ -292,7 +293,7 @@ def main():
             if not args.limit and name in selections:
                 from src.data.selection_store import store
                 store(name,((d,kind,item) for d,kind,item in replay.frames(directory,data_date) if kind!='replay'))
-            kept, codes_used = desk.follow(directory, ctx, bench_dates, args.history_display, data_date)
+            kept, codes_used = desk.follow(directory, ctx, bench_dates, args.history_display, data_date, recent_only=not args.replay_days)
             quote_codes.update(codes_used)
             meta.update(selection_count=sel["count"], selection_date=sel["scan_date"],
                         history_dates=kept, history_total=len(kept), tracking=True,
@@ -364,7 +365,7 @@ def main():
         for key,item in old_map.items():
             if key in names or not (data_root/key/'replay.bin').exists() or args.limit:
                 continue
-            kept,used=desk.follow(data_root/key,ctx,bench_dates,args.history_display,data_date)
+            kept,used=desk.follow(data_root/key,ctx,bench_dates,args.history_display,data_date, recent_only=not args.replay_reference_days)
             item.update(history_dates=kept,history_total=len(kept),tracking=True)
             quote_codes.update(used)
         if not args.limit:

@@ -18,10 +18,11 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   box.className='expand-box strategy-chart';
   box.dataset.strategy=key;
   // 观察长度、均线、信号名。区间形态的起点按事件日期再扩展。
-  const tiger=/^([JE])[12]$/.test(version)&&key.startsWith('tiger');
+  const tiger=/^([JE])[123]$/.test(version)&&key.startsWith('tiger');
   const emei=tiger&&key==='tiger_strategy';
   const rejected=tiger&&row.matched===false;
   const presets={
+    bottom_surge:[60,[10,20],'一分钟异动'],sentiment:[32,[10],'涨停'],trend:[70,[20,60],'主升观察'],
     tiger_capture:[18,[],'B 板确认'], tiger_strategy:[15,[20],'B 板放量'],
     railroad_strategy:[42,[10,20,250],'强势回踩'], bottom_volume_board:[23,[10],'量能维持'],
     weak_to_strong:[12,[],'高开确认'], offensive_intraday:[8,[],'进攻信号'],
@@ -42,7 +43,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   };
   if(tiger)presets[key]=[18,[],rejected?'未通过':emei?'首次触及':'二板确认'];
   const [before,averages,signal]=presets[key]||[20,[5,20],'信号'];
-  const pulse=key==='offensive_intraday', rebound=key==='index_rebound', minute=pulse||rebound;
+  const surge=key==='bottom_surge',pulse=key==='offensive_intraday', rebound=key==='index_rebound', minute=pulse||rebound||surge;
   const relative=strategyNeedsBenchmark(key);
   const days=v.window_dates?.split(',')||[];
   const entries=[],levels=[],info=[];
@@ -74,7 +75,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     level(ceiling,emei?'突破线 +10%':'上界 +4%');
     fact('首板收盘',v.a_close);fact('首板 / 60 日均量',v.vol_ratio,' 倍',3);
     fact('60 日天量',v.volume_record?'是':'否');fact('中间交易日',v.interval,' 日',0);
-    fact('倍价目标',v.target);fact('整理最低',v.min_low);fact('整理最高',v.max_high);
+    fact(row.basis==='entry'?'开盘价 × 2':'首板收盘 × 2',v.target);fact('整理最低',v.min_low);fact('整理最高',v.max_high);
     if(area)fact('首板前历史',area[0]-begin,' 日',0);
     if(!emei){
       fact('二板 / 首板量',v.b_vol_ratio,' 倍',3);
@@ -122,6 +123,9 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   } else if(key==='market_regime_strategy') {
     fact('下跌 / 震荡 / 上涨',[v.n_down,v.n_sideways,v.n_up].join(' / '),' 个窗口');
     fact('平均超额',v.avg_excess_pct,'%');fact('强度',v.score_pct);
+  } else if(surge) {
+    fact('前 30 日天量比',v.peak_multiple,' 倍');fact('一分钟涨幅',v.minute_gain,'%');
+    fact('拉升角度',v.angle,'°');fact('昨收离低点',v.low_distance,'%');
   } else if(pulse) {
     range(k.dates.indexOf(days[0]),'观察开始');
     fact('昨日 → 今日强度',[v.prev_force,v.last_force].map(x=>num(x,1)||'—').join(' → '));
@@ -155,13 +159,13 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   if(entry>i)mark(entry,'次日开盘',green,'below',k.open[entry]);
   const endDay=tiger?row.last:row.short?row.exit?.date:row[row.horizon]?.[0]||row.exit_date||row.sell_date;
   const exit=k.dates.indexOf(endDay);
-  if(tiger&&row.hit_day)mark(k.dates.indexOf(row.hit_day),'首次倍价',red,'above',v.target);
-  if(tiger&&row.peak_day&&!row.hit_day)mark(k.dates.indexOf(row.peak_day),'区间最高',gold);
+  if(tiger&&row.hit_day&&v.target!=null)mark(k.dates.indexOf(row.hit_day),'首次倍价',red,'above',v.target);
+  if(tiger&&row.peak_day&&row.peak_day!==row.hit_day)mark(k.dates.indexOf(row.peak_day),'区间最高',gold);
   if(exit>i)mark(exit,row.short?row.exit.reason:'观察截止',purple,tiger?'below':'above',row.short?row.exit.price:k.close[exit]);
   const known=info.length;
   if(tiger){
     if(row.start)fact('次日开盘',row.price);fact('期末净收益',row.net,'%');fact('超额',row.excess,'%');fact('区间最高',row.peak);fact('观察截止',row.end);
-    fact('月内结果',row.status);
+    fact(row.phase==='sellable'?'可卖期倍数':'区间倍数',row.multiple,' ×',3);fact('60 日结果',row.status);
   }
   if(row.short&&row.first_hit>0)fact('首次触板','D+'+row.first_hit);
   if(row.short&&row.exit)fact('退出净收益',row.exit.net,'%');
@@ -176,7 +180,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   }
   const bar=el('div','toolbar pattern-bar'), alerts=el('div','event-strip'), legend=el('div','line-legend');
   const graph=el('div','chart pattern-price'), caption=el('div','caption pattern-note');
-  const nearEnd=Math.min(k.dates.length,Math.max(i+(tiger?(row.last?0:22):row.short||pulse?3:Number(row.horizon)||5),exit)+1);
+  const nearEnd=Math.min(k.dates.length,Math.max(i+(tiger?(row.last?0:60):row.short||pulse?3:Number(row.horizon)||5),exit)+1);
   box.append(bar,alerts,legend,graph,caption);
   const windows=[['信号窗口',begin,nearEnd],['截至信号日',begin,i+1],['完整走势',0,k.dates.length]];
   for(const [label,a,b] of windows) {
@@ -193,7 +197,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     const facts=box.querySelector('.pattern-facts');
     Array.from(facts.children).forEach((node,index)=>{node.hidden=index>=known&&end<=i+1;});
     const visibleLevels=levels.slice();
-    if(tiger&&v.target<=Math.max(...k.high.slice(start,end))*1.04)visibleLevels.push({name:'首板倍价',value:v.target});
+    if(tiger&&v.target!=null&&v.target<=Math.max(...k.high.slice(start,end))*1.04)visibleLevels.push({name:row.basis==='entry'?'买价两倍':'首板两倍',value:v.target});
     const visible=entries.filter(p=>p.at>=start&&p.at<end).sort((a,b)=>a.at-b.at);
     const lines=[];
     const line=(name,values,color,type='solid')=>{
@@ -277,7 +281,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     });
     caption.textContent=(tiger?'浅金区为首板前历史，蓝区为整理边界。金色量柱为首板，金色点线为前 60 日均量的 1.5 倍。'+(area?.[0]>=60?'紫线为前 60 日最大量。':'前置行情不足 60 日。')+(version==='J2'?'蓝线为二板最低量。':'')+'':'')+dates[0]+' 至 '+dates.at(-1)+' · '+length+' 根日线 · '+(end>i+1?'浅绿区为信号后走势。':'')+
       (row.source==='auction_live'&&k.volume[i]==null?'末根仅含竞价报价，尚无全天成交量。':'')+
-      (row.start?'次日开盘为回测起点。':'信号当日不可买入。');
+      (row.session!=null||row.signal_open!=null?'信号当日开盘为起点，当日不可卖出。':row.start?'次日开盘为回测起点。':'信号当日不可买入。');
   }
 
   async function loadMinutes(host) {
@@ -298,8 +302,9 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
         b.onclick=()=>show(j);
         bar.append(b);
       });
-    } else bar.append(el('b','',esc(indexName)+' 跌段 → 企稳 → 个股拉升'));
-    host.append(el('div','caption',pulse?'以首条分钟价为零。橙点为独立脉冲，点时间可查 3 分钟涨幅和当分钟量比。每格为一个交易分钟，午休不计。':
+    } else if(surge)bar.append(el('b','',esc(v.attack+' → '+v.finish+' · '+num(v.angle)+'°')));
+    else bar.append(el('b','',esc(indexName)+' 跌段 → 企稳 → 个股拉升'));
+    host.append(el('div','caption',surge?'橙点标记最快的相邻一分钟，两点价差相对前一分钟收盘计算。':pulse?'以首条分钟价为零。橙点为独立脉冲，点时间可查 3 分钟涨幅和当分钟量比。每格为一个交易分钟，午休不计。':
       '以跌段起点同归零。灰区为指数下跌，蓝线为确认时刻，橙区为个股拉升。'));
     const last=paths.findLastIndex((path,j)=>path&&marks(j).length);
     requestAnimationFrame(()=>{if(host.isConnected)show(last>=0?last:paths.findLastIndex(Boolean));});
@@ -314,7 +319,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
       }
       const positions=new Map(source.times.map((t,i)=>[t,i]));
       const align=values=>all.map(t=>values[positions.get(t)]??null);
-      const path=pulse?{times:all,pct:align(source.pct)}:source;
+      const path=pulse||surge?{times:all,pct:align(source.pct)}:source;
       if(pulse)Array.from(bar.children).forEach((b,x)=>b.classList.toggle('active',x===j));
       const trigger=(t,label,color)=>{
         const b=el('button','event-tag',clock(t)+' '+esc(label));
@@ -326,6 +331,8 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
       if(pulse) {
         events.forEach(([t,gain,ratio])=>trigger(t,pct(gain)+' · '+num(ratio)+' 倍',gold));
         if(!events.length)details.textContent='当日无独立脉冲';
+      } else if(surge){
+        trigger(v.attack,'起点',blue);trigger(v.finish,pct(v.minute_gain),gold);
       } else {
         trigger(v.fall_start,'跌段起点',ink);trigger(v.trough,'低点',ink);trigger(v.confirm,'确认',blue);
         trigger(v.attack,'启动',gold);trigger(v.finish,'结束',gold);
@@ -336,6 +343,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
           data:points.map(t=>({coord:[t,path.pct[path.times.indexOf(t)]]}))},
         markLine:{silent:true,label:{show:false},symbol:'none',data:[{yAxis:0,lineStyle:{color:'#98adbd'}},
           ...(rebound?[{xAxis:v.confirm,lineStyle:{color:blue}}]:[])]}}];
+      if(surge)series[0].markArea={silent:true,data:[[{xAxis:v.attack,itemStyle:{color:'#edaa3438'}},{xAxis:v.finish}]]};
       if(rebound) {
         series[0].markArea={silent:true,data:[
           [{xAxis:v.fall_start,itemStyle:{color:'#71819625'}},{xAxis:v.trough}],

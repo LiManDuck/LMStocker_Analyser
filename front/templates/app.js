@@ -98,8 +98,17 @@
     nav.appendChild(find);
     const title=document.createElement('div');
     title.className='group-title';
-    title.textContent='主板策略';
+    title.textContent='短线策略';
     nav.appendChild(title);
+    function overviewLink(key,name) {
+      const b=document.createElement('button');
+      b.className='nav-item nav-summary'+(cur===key?' active':'');
+      b.textContent=name;
+      b.dataset.strategy=name;
+      b.onclick=()=>location.hash='#/'+key;
+      nav.append(b);
+    }
+    overviewLink('sentiment','短线看盘');
     function folder(label) {
       const el=document.createElement('details'), head=document.createElement('summary');
       el.className='nav-folder';
@@ -108,17 +117,30 @@
       return el;
     }
     const refs=folder('参考策略'), groups=new Map();
+    const bottom=folder('底部放量跟踪');
+    bottom.open=cur==='bottom_surge'||cur==='bottom_volume_board';
     const tiger=folder('Tiger 策略');
     tiger.classList.add('tiger-nav');
     tiger.open=cur==='tiger'||cur.startsWith('tiger_');
     const total=document.createElement('button');
     total.className='nav-item'+(cur==='tiger'?' active':'');
     total.dataset.strategy='tiger 策略 总回测 底部双涨停 底部震荡向上 九阳 峨眉山 虎捕 泰格';
-    total.textContent='总回测 · 月内倍价';
+    total.textContent='总回测 · 60 日分布';
     total.onclick=()=>{location.hash='#/tiger';};
     tiger.append(total);
-    (site.strategies || []).forEach(s=>{
+    const ordered=(site.strategies||[]).slice().sort((a,b)=>Number(a.name==='railroad_strategy')-Number(b.name==='railroad_strategy'));
+    ordered.forEach(s=>{
       let parent=nav;
+      if(s.name==='railroad_strategy'){
+        const h=title.cloneNode();
+        h.textContent='日线主升浪';
+        nav.append(h);
+        overviewLink('trend','主升浪总览');
+      }
+      if(s.name==='bottom_surge'||s.name==='bottom_volume_board'){
+        if(!bottom.isConnected)nav.append(bottom);
+        parent=bottom;
+      }
       if(s.family==='tiger'){
         if(!tiger.isConnected)nav.appendChild(tiger);
         parent=tiger;
@@ -144,7 +166,7 @@
     find.oninput=()=>{
       const q=find.value.trim().toLowerCase();
       nav.querySelectorAll('[data-strategy]').forEach(b=>{b.hidden=!b.dataset.strategy.includes(q);});
-      for (const el of [...groups.values(),refs,tiger]) {
+      for (const el of [...groups.values(),refs,tiger,bottom]) {
         el.hidden=!el.querySelector('[data-strategy]:not([hidden])');
         el.open=q ? !el.hidden : !!el.querySelector('.active');
       }
@@ -287,7 +309,7 @@
     ];
     if(meta.family==='tiger') {
       tabs=tabs.filter(t=>!['backtest','study'].includes(t[0]));
-      tabs.push(['study','月内倍价回测'],['tiger','Tiger 总回测']);
+      tabs.push(['study','60 日分布回测'],['tiger','Tiger 总回测']);
       if(meta.archive_study)tabs.push(['legacy','旧版研究']);
     }
     if(meta.research_only) tabs=tabs.filter(t=>t[0]!=='selection');
@@ -366,12 +388,12 @@
             : '';
           html += '<td class="num">' + esc(s.rank || (i + 1)) + '</td>' +
             '<td><code>' + esc(s.code) + '</code></td>' +
-            '<td><b>' + esc(s.name) + '</b><div class="industry">' + esc(s.industry||'') + '</div></td>' +
+            '<td><b>' + esc(s.name) + '</b>' + (s.monster?'<span class="spike" title="'+esc(s.monster[2]+' 至 '+s.monster[0])+'">历史妖股 · '+num(s.monster[1],0)+'%</span>':'')+'<div class="industry">' + esc(s.industry||'') + '</div></td>' +
             '<td class="num">' + num(s.price) + '</td>' +
             '<td class="num">' + num(s.score, 2) +
               (meta.cuts?.length && s.score!=null && payload.version===meta.research?.tag && payload.source!=='auction_live'
                ? ' <small>档 '+(1+meta.cuts.filter(x=>s.score>x).length)+'</small>' : '') + '</td>' +
-            '<td class="desc">' + esc(s.detail || '') + '<div class="industry">'+(volume || esc((s.concepts||[]).slice(-4).join(' · ')))+'</div></td>' +
+            '<td class="desc">' + (v?.forces?'<strong>前天 → 昨天 → 当天　'+v.forces.map(x=>x==null?'—':num(x,1)).join(' → ')+'</strong><br>':'')+esc(s.detail || '') + '<div class="industry">'+(volume || esc((s.concepts||[]).slice(-4).join(' · ')))+'</div></td>' +
             '<td><button class="btn js-expand" data-i="' + i + '">展开K线</button></td></tr>';
         }
         html += '<tr class="expand-row" style="display:none" data-i="' + i + '"><td colspan="' + (isBt ? show.length + 1 : 7) + '"><div class="expand-host"></div></td></tr>';
@@ -764,6 +786,10 @@
     var main = $('main');
     if (name === 'lab') {desk.overview(site);return;}
     if (name === 'market') { renderMarket(); return; }
+    if(['trend','sentiment'].includes(name)){
+      desk.panorama.page(name).catch(err=>{if(token===routeId)main.append(document.createTextNode(err.message));});
+      return;
+    }
     if(name==='tiger'){
       desk.tiger.report(site).catch(err=>{if(token===routeId)main.append(document.createTextNode(err.message));});
       return;
