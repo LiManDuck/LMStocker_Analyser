@@ -44,6 +44,18 @@ def variations(key, grid=GRID):
     return group
 
 
+def conditional_grid():
+    grid = {PROB: ('C1', [
+        ('activity_weight', '活跃评分权重', [.35]),
+        ('box60_min', '60 日箱宽下限 %', [0., 25., 40.]),
+        ('box120_min', '120 日箱宽下限 %', [0., 50.]),
+        ('median_range_min', '20 日振幅中位数下限 %', [0., 2.5, 4.]),
+        ('rally_days_min', '20 日强涨日数下限', [0, 1, 3]),
+    ])}
+    base = next(v for v in VARIANTS[PROB] if v.tag == 'R2a')
+    return [base] + [replace(v, tag=f'C{i}') for i, v in enumerate(variations(PROB, grid), 1)]
+
+
 def metadata(db,**meta):
     db.executemany('INSERT OR REPLACE INTO meta VALUES (?,?)',
                    [(k,json.dumps(v,ensure_ascii=False)) for k,v in meta.items()])
@@ -106,7 +118,11 @@ def launch(mode,run,base):
     path=STUDIES/(run+'.sqlite3')
     if path.exists():
         raise FileExistsError('批次已存在，请另取名称')
-    if mode=='daily':
+    if mode=='conditional':
+        snapshot(path, [PROB], grid={PROB: conditional_grid()})
+        with sqlite3.connect(path) as db:
+            metadata(db, rank_first=True)
+    elif mode=='daily':
         keys=[PROB,BOTTOM,REGIME,RAIL]
         snapshot(path,keys,grid={k:variations(k) for k in keys})
         with sqlite3.connect(path) as db:
@@ -118,7 +134,7 @@ def launch(mode,run,base):
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('mode',choices=['daily','auction','minutes','archive'])
+    ap.add_argument('mode',choices=['daily','conditional','auction','minutes','archive'])
     ap.add_argument('--run',required=True)
     ap.add_argument('--base',default='daily-grid-20261221')
     args=ap.parse_args()

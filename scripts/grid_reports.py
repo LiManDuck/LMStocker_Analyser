@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'docs/strategies/core'
-RUNS=['daily-grid','opening-grid','history-grid','minutes-grid','pulse-pair','pulse-dual','pulse-seal','pulse-wave']
+RUNS=['daily-grid','opening-grid','history-grid','minutes-grid','pulse-pair','pulse-dual','pulse-seal','pulse-wave','state-active']
 SECTIONS={'train':'训练','validation':'验证','test':'2026 复查','all':'全期'}
 WHY={
     'bottom_volume_board':'检验更强首板量和更低底部位置能否提高整理后的前排胜率。两段约束下未获得稳定改善，保留 v3a。',
@@ -19,6 +19,8 @@ WHY={
 
 
 def rationale(batch,key):
+    if batch.startswith('state-active-'):
+        return '比较窄箱、低日振幅和缺少主动上涨对前排结果的影响，C2 另测活跃加权。保留 R2a 作研究对照。'
     if batch.startswith('pulse-wave-'):
         return '逐波检查整段量能、上涨分钟成交占比与三段回撤。W1、W3 用于形态筛选，样本未证明触板率稳定改善。'
     return WHY[key]

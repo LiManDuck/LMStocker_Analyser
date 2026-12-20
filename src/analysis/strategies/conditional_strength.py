@@ -19,6 +19,41 @@ class ConditionalConfig:
     cooldown: int = 10
 
 
+@dataclass(frozen=True)
+class ActiveConfig(ConditionalConfig):
+    box60_min: float = 30.
+    box120_min: float = 40.
+    median_range_min: float = 3.
+    rally_days_min: int = 2
+    rally_pct: float = 3.
+    activity_weight: float = 0.
+
+
+def activity_score(signal, history, cfg, old_score):
+    """只看截至信号日的 K 线。箱宽用日高低，日振幅用昨收，强涨日用收盘。"""
+    end = signal.signal_index + 1
+    if end < 120:
+        return None
+    high, low, close, volume = (np.asarray(x[end-120:end], float) for x in
+                                (history.highs, history.lows, history.closes, history.volumes))
+    if (not np.isfinite(high+low+close+volume).all() or np.any(low <= 0)
+            or np.any(high < low) or np.any(close <= 0) or np.any(volume[-20:] <= 0)):
+        return None
+    box60 = 100 * (high[-60:].max() / low[-60:].min() - 1)
+    box120 = 100 * (high.max() / low.min() - 1)
+    prev = close[-21:-1]
+    median = float(np.median(100 * (high[-20:] - low[-20:]) / prev))
+    rallies = int(np.count_nonzero(100 * (close[-20:] / prev - 1) >= cfg.rally_pct - 1e-8))
+    if (box60 + 1e-8 < cfg.box60_min or box120 + 1e-8 < cfg.box120_min
+            or median + 1e-8 < cfg.median_range_min or rallies < cfg.rally_days_min):
+        return None
+    signal.values.update(box60=round(float(box60), 2), box120=round(float(box120), 2),
+                         median_range20=round(median, 2), rally_days20=rallies,
+                         cool_score=round(old_score, 4))
+    activity = 50 * (min(1., median / 5) + min(1., rallies / 4))
+    return old_score + cfg.activity_weight * (activity - old_score)
+
+
 def rolling_sum(x, width):
     result = np.zeros(len(x))
     total = np.r_[0., np.cumsum(x, dtype=float)]

@@ -1,7 +1,7 @@
 """主板研究和日更共同使用的可复现信号版本。"""
 import json
 from pathlib import Path
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from functools import partial
 
 import numpy as np
@@ -10,7 +10,7 @@ from .strategies.base import StrategySignal
 from .factor_spec import SCORES, heat_spec
 from .front_rank import BASE, TRAIT, EXPERIMENTS, rerank
 from .strategies.bottom_volume_board.signal import find_signals as bottom
-from .strategies.conditional_strength import conditional_signals
+from .strategies.conditional_strength import ActiveConfig, activity_score, conditional_signals
 from .strategies.market_regime_strategy.signal import evaluate_day
 from .strategies.offensive_intraday.signal import find_signals as pulse
 from .strategies.registry import get_strategy
@@ -50,6 +50,8 @@ class Variant:
             from .strategies.offensive_intraday.short import CONFIGS
             return CONFIGS[self.tag]
         base = get_strategy(key).config
+        if self.style == 'active':
+            base = ActiveConfig(**asdict(base))
         return replace(base, **self.params)
 
 
@@ -142,6 +144,11 @@ for key, params, days in (
         Variant("R2a", "抑制过热，按 20 日涨幅、当日量比与波动排序", params, "cool", days),
         Variant("R2b", "回落确认，进一步限制 5 日涨幅及放量", params, "reset", days),
     ])
+
+
+# 另开批次，保留 R2a 原始候选门槛和冷却。活动过滤不改变旧版评分。
+VARIANTS[PROB].append(Variant('C1', 'R2a 排序，60/120 日箱宽 ≥30/40%，20 日振幅中位 ≥3%，收涨 ≥3% 至少两天',
+                              dict(threshold=49., floor=40.), 'active'))
 
 
 # 九阳股份案例触发的事后假设，逐级只改变一个限制，保留 v4 作为独立对照。
@@ -332,8 +339,10 @@ def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction
         i = s.signal_index
         if i - last < version.cooldown or h.volumes[i if key != WEAK else i-1] <= 0:
             continue
-        if version.style in ("cool", "reset"):
+        if version.style in ("cool", "reset", "active"):
             score = heat_score(key, s, h, version.style == "reset")
+            if score is not None and version.style == "active":
+                score = activity_score(s, h, cfg, score)
         else:
             score = quality(s, h, version.style)
         if score is None or not np.isfinite(score):
@@ -384,7 +393,10 @@ def active_versions(keys):
 
 def describe(key, v):
     if key == PROB:
-        return " · ".join(f"{label} {v[k]:.1f}%（{v[k+'_n']} 日）"
+        detail = (f"箱宽 60/120 日 {v['box60']:.1f}%/{v['box120']:.1f}% · "
+                  f"20 日振幅中位 {v['median_range20']:.1f}% · 收涨 ≥3% 共 {v['rally_days20']} 天 · "
+                  if 'box60' in v else '')
+        return detail + " · ".join(f"{label} {v[k]:.1f}%（{v[k+'_n']} 日）"
                           for k, label in (("resist","抗跌"),("attack","横盘进攻"),("follow","跟涨")))
     if key in (TIGER, CAP) and "target" in v:
         action = '二板确认' if key == CAP else f"首次触及 {v['trigger_price']:.2f}"
