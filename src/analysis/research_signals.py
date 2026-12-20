@@ -365,9 +365,9 @@ def active_versions(keys):
         if k not in VARIANTS:
             continue
         tag = configured[k]
-        if k in (CAP, TIGER) and tag in ('J1', 'E1', 'J2', 'E2'):
-            from .tiger import VERSIONS, BASE_VERSIONS, NOTE_BY_TAG
-            if tag not in (VERSIONS[k], BASE_VERSIONS[k]):
+        if k in (CAP, TIGER) and tag in ('J1', 'E1', 'J2', 'E2', 'J3'):
+            from .tiger import VERSION_KEYS, NOTE_BY_TAG
+            if VERSION_KEYS.get(tag)!=k:
                 raise ValueError(f"Tiger 分支与版本不匹配 {k} {tag}")
             selected[k] = Variant(tag, NOTE_BY_TAG[tag], style='tiger')
         elif k == PULSE and tag in TESTS:
