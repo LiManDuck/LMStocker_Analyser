@@ -3,7 +3,7 @@
   'use strict';
   var site = null;
   var dataCache = {};
-  const desk = createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head:renderPageHead, tabs:renderTabs, expandChart, activeName });
+  const desk = createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, head:renderPageHead, tabs:renderTabs, expandChart, activeName });
   let routeId=0;
   const chartObserver=new ResizeObserver(entries=>entries.forEach(({target})=>{
     if (target.clientWidth) window.echarts?.getInstanceByDom(target)?.resize();

@@ -343,3 +343,26 @@ td code { font-family:ui-monospace,monospace; }
   .tiger-results tr>:first-child { white-space:normal; min-width:90px; }
   .tiger-results td,.tiger-results th,.tiger-ledger td,.tiger-ledger th { padding:8px; font-size:12px; }
 }
+
+/* 参数版本与实验 */
+.evidence-plots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:8px; }
+.evidence-plot { height:244px; min-width:0; background:#f8fafc; border-radius:8px; }
+.evidence-plot.empty { display:grid; place-items:center; padding:15px; }
+.evidence .field { max-width:100%; text-overflow:ellipsis; }
+.evidence td,.evidence th { text-align:right; font-variant-numeric:tabular-nums; }
+.evidence tr>:first-child { text-align:left; }
+.param-table { font-variant-numeric:tabular-nums; }
+.param-table code { display:block; color:#637589; font-size:11px; overflow-wrap:anywhere; }
+.param-table td { white-space:normal; overflow-wrap:anywhere; max-width:38vw; }
+.param-table summary,.version-trail>summary { padding:10px 14px; cursor:pointer; color:#245fad; font-size:13px; }
+.param-table tr>:first-child { min-width:145px; }
+.param-table td:not(:first-child) { min-width:70px; }
+.evidence .caption,.version-trail p { line-height:1.7; color:#516379; }
+.version-trail p { font-size:13px; padding:0 15px; }
+.tiger-results .param-table tr>:first-child { position:static; }
+.evidence .tbl-wrap { max-height:450px; }
+@media(max-width:850px){
+  .evidence-plots { grid-template-columns:1fr; }
+  .evidence-plot { height:216px; }
+  .tiger-controls select { max-width:100%; }
+}

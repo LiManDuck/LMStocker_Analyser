@@ -1,5 +1,5 @@
 /* 主板研究台。明细与日 K 在用户打开时加载。 */
-function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, expandChart, activeName }) {
+function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, head, tabs, expandChart, activeName }) {
   const fmt = v => v == null ? '—' : num(v);
   const pc = v => v == null ? '—' : '<span class="' + cls(v) + '">' + pct(v) + '</span>';
   // 百分比先用胜场和样本数算至基点，避免摘要的三位小数再次舍入。
@@ -82,7 +82,8 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
 
   const panels=createReview({make,select,search,table,tr,metric,menuLink,pc,fmt,num,pct,esc,tags,winPct,fetchJson,unpack,routeHeader,inspect});
 
-  const tiger=createTiger({$,make,select,search,table,tr,metric,esc,num,fmt,fetchJson,unpack,routeHeader,inspect});
+  const evidence=createEvidence({make,select,table,tr,esc,num,pc,ensureChart});
+  const tiger=createTiger({$,pc,evidence,make,select,search,table,tr,metric,esc,num,fmt,fetchJson,unpack,routeHeader,inspect});
   function overview(site) {
     const root = make('section','overview');
     root.innerHTML = '<div class="page-head"><div><h1>策略对照</h1><div class="sub">沪深主板 · 日线截至 ' + esc(site.data_date) + ' · 2026 年复查段</div></div></div>';
@@ -479,7 +480,8 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
   async function shortStudy(root,meta,data,prefix,controls,version,period) {
     const summary=make('div'),ledger=make('section','ledger panel');
     const report=make('section','panel period-report');
-    root.append(controls,report,summary,ledger);
+    const diagnostic=make('section','panel evidence');
+    root.append(controls,report,diagnostic,summary,ledger);
     let request=0;
     const ci=g=>g.ci?g.ci.map(x=>fmt(x)+'%').join(' – '):'—';
     const line=(name,g)=>tr([esc(name),g.days,g.n,g.hits,pc(g.hit),ci(g),pc(g.seal),pc(g.failed),g.timing.join(' / '),
@@ -517,13 +519,14 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         '<p class="caption">各档不重新排名。区间为逐笔 Wilson 95%，未校正同日相关。少于 30 个有效日仅供观察。2026 年为已查看的复查段。</p></div>'+
         '<h2>逐笔信号与三日结果</h2>';
       summary.onclick=e=>{const b=e.target.closest('[data-tag]');if(b){version.value=b.dataset.tag;draw();}};
-      report.textContent=ledger.textContent='加载分时信号…';
+      diagnostic.textContent=report.textContent=ledger.textContent='加载分时信号…';
       try {
         const chunks=await Promise.all(v.years.filter(y=>y+'-12-31'>=from && y+'-01-01'<to).map(y=>unpack(prefix+tag+'-'+y+'.bin')));
         if(token!==request)return;
         const rows=chunks.flat().filter(r=>r.day>=from&&r.day<to).map(r=>r.end>=to?
           {...r,first_hit:null,seal:null,exit:null,start:null,price:null,status:'跨段'}:r);
         for(const row of rows){row.version=tag;row.short=true;row.until=to;row.minuteSet='sample';}
+        evidence.observed(diagnostic,rows,v,'3',true,paramLabel);
         panels.report(report,meta,rows,data.price_run||data.run,tag,'3',true);
         const box=search('股票、日期或代码'), scope=select('筛选范围',[['all','所有信号'],['top','原前三'],['first','原榜首'],['hit','三日触板'],['miss','未触板']],'all');
         const band=select('评分档位',[['all','全部档位'],...[5,4,3,2,1].map(i=>[String(i),'档 '+i])],'all');
@@ -553,7 +556,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
           pager.replaceChildren(make('span','caption',hits.length+' 条 · 第 '+(page+1)+' 页'),prev,next);
         }
         bar.oninput=()=>{page=0;show();};show();
-      } catch(e) {if(token===request)report.textContent=ledger.textContent=e.message;}
+      } catch(e) {if(token===request)diagnostic.textContent=report.textContent=ledger.textContent=e.message;}
     }
     controls.oninput=draw;
     await draw();
@@ -592,7 +595,8 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
     controls.append(version,period,horizon);
     const summary=make('div'), ledger=make('div','ledger panel');
     const report=make('section','panel period-report');
-    root.append(controls,report,summary,ledger);
+    const diagnostic=make('section','panel evidence');
+    root.append(controls,report,diagnostic,summary,ledger);
     let request=0;
     async function draw() {
       const ticket=++request;
@@ -636,7 +640,7 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
         (p==='test' && v.tag===data.diagnostics?.tag ? review(data.diagnostics) : '')+
         '<h2>逐笔走势 · '+esc(n)+' 日</h2>';
       summary.onclick=e=>{const b=e.target.closest('[data-tag]');if(b){version.value=b.dataset.tag;draw();}};
-      report.textContent=ledger.textContent='加载信号明细…';
+      diagnostic.textContent=report.textContent=ledger.textContent='加载信号明细…';
       try {
         const files=v.years.filter(y=>y+'-12-31'>=from && y+'-01-01'<to);
         const chunks=await Promise.all(files.map(y=>unpack(prefix+v.tag+'-'+y+'.bin')));
@@ -650,9 +654,10 @@ function createDesk({ $, computeMA, esc, num, pct, cls, fetchJson, head, tabs, e
           row.horizon=n;
           row.minuteSet=run===meta.sample_study?'sample':'recent';
         }
+        evidence.observed(diagnostic,rows,v,n,false,paramLabel);
         panels.report(report,meta,rows,data.price_run||run,v.tag,n);
         records(ledger,rows,data.price_run || run,n,v.cuts||[],!!v.exit_rule);
-      } catch(err) {if (ticket===request) report.textContent=ledger.textContent=err.message;}
+      } catch(err) {if (ticket===request) diagnostic.textContent=report.textContent=ledger.textContent=err.message;}
     }
     controls.oninput=draw;
     await draw();
