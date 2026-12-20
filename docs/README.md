@@ -4,6 +4,8 @@
 
 ## 看策略与实验
 
+[Tiger 底部双涨停与底部震荡向上](research/tiger-v2-20261220/README.md) · [32 个因子的 242 次观察](research/tiger-v2-20261220/sweeps.md) · [第一版](research/tiger-20261220/README.md)
+
 | 问题 | 入口 |
 |---|---|
 | 分时如何入库、筛选和退出 | [分时权重、止跌后进攻与首板退出](research/minute-20261216/README.md) 和 [本地分钟库](spec/data_sources.md#历史分钟档案) |

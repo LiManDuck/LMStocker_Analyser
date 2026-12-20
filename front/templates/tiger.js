@@ -174,8 +174,8 @@ function createTiger({$,pc,evidence,make,select,search,table,tr,metric,esc,num,f
     function draw(){
       const k=branch.value,subset=rows.filter(r=>r.key===k);
       if(options.length>1)filters.key=k;
-      const points=[0,20,40,60,80].map(lo=>({label:lo+'–'+(lo+20)+' 分',...evidence.metrics(
-        subset.filter(r=>r.score>=lo&&(lo===80||r.score<lo+20)))}));
+      const points=[[0,40],[40,60],[60,70],[70,80],[80,100]].map(([lo,hi])=>({label:lo+'–'+hi+' 分',...evidence.metrics(
+        subset.filter(r=>r.score>=lo&&(hi===100||r.score<hi)))}));
       evidence.plot(body,points,'倍价胜率','强度');
       const front=[1,3,Infinity].map((n,i)=>({label:['原榜首','原前三','当前范围'][i],...evidence.metrics(subset.filter(r=>r.rank<=n))}));
       body.append(make('div','',evidence.rowsTable(front,'倍价胜率','名次')));

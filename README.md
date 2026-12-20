@@ -6,7 +6,7 @@
 
 所有策略含竞价均以信号日后首个交易日开盘为模拟买点，买入次日才能卖出。旧批次保留原计算方法。见[分时研究和次日重算](docs/research/minute-20261216/README.md)。历史分钟库为 `cache/minute_history.sqlite3`，近期为 `cache/observations.sqlite3`。来源、取数与复用示例见[分钟数据](docs/spec/data_sources.md#历史分钟档案)。
 
-[Tiger 总回测](https://tocker-front.limanduck.workers.dev/#/tiger) 记录 2023-12-19 至 2026-12-18 的主板全量信号。按年、形态、首板量能与原名次筛选。完整观察 2,961 笔，58 笔触及首板收盘价的两倍（1.96%）。详见[总报告](docs/research/tiger-20261220/README.md)和[逐笔记录](docs/research/tiger-20261220/signals.csv)。
+[Tiger 总回测](https://tocker-front.limanduck.workers.dev/#/tiger) 记录 2023-12-19 至 2026-12-18 的主板全量信号。可按版本、年份、形态与原名次筛选。J2/E2 完整观察 261 笔，2 笔触及首板收盘价两倍（0.77%）。旧版 58/2,961（1.96%）。[参数与实验规范](docs/spec/strategy_versions.md)适用于全仓。详见[总报告](docs/research/tiger-v2-20261220/README.md)和[逐笔记录](docs/research/tiger-v2-20261220/signals.csv)。
 
 [大盘轮动](https://tocker-front.limanduck.workers.dev/#/market) 可查近 20 个交易日、近 12 个月的行业和概念排名。[各策略回测](https://tocker-front.limanduck.workers.dev/#/lab) 支持按月、日、年核对原始排名与逐笔结果。历史选股可看到信号收盘至最新收盘的变化，回测从次日开盘计算。点击股票，查看该策略的关键价位、信号和后续走势。详见[页面说明](docs/spec/frontend.md)。
 
@@ -19,7 +19,7 @@
 | momentum_12_1_weekly | 12-1 周动量 | 同上，周尺度（仅后端，前端已隐藏） |
 | fifty_two_week_high | 52周新高距离 | George-Hwang 经典变体（仅后端，前端已隐藏） |
 | conditional_strength | 三态条件强度 | 用三种市场状态下的条件成功率筛选，按过热程度重新排序，汇总行业与概念 |
-| tiger_capture / tiger_strategy | [Tiger 策略](docs/research/tiger-20261220/README.md) | 九阳吸筹 J1 与峨眉山突破 E1，按首板放量筛选，合并去重统计月内倍价 |
+| tiger_capture / tiger_strategy | [Tiger 策略](docs/research/tiger-v2-20261220/README.md) | 底部双涨停 J2 与底部震荡向上 E2，按首板放量筛选，合并去重统计月内倍价 |
 | railroad_strategy | 量化火车轨 | 陶博士 SXHCG 公式：RPS120+RPS250 + 均线多头 + 小回撤 + 右侧趋势 |
 | market_regime_strategy | 大盘阶段分析 | 按5/10/15/30日划分大盘(下跌/震荡/上升)，选出抗跌/进攻/共振的强势票 |
 | weak_to_strong | 弱转强(竞价) | 昨日阴线、近期涨停和今日高开，日线研究与早盘竞价快照单列 |

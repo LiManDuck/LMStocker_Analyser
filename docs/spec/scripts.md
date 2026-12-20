@@ -147,8 +147,8 @@ python -m front.build_site --offline --require-today --strategies daily --replay
 
 ## Tiger 合并回测
 
-1. 先准备主板 800 日日线和沪深 300 交易日历。为补足早期窗口，同步可校验的历史扩展段、复权面板和历史未复权快照。见[本批覆盖](../research/tiger-20261220/README.md)。
-2. `python run_tiger_study.py --run tiger-YYYYMMDD` 写入全新的冻结批次。将 YYYYMMDD 换成实际日期。回测保留全部名次，每只信号股独立保存行情。已有批次不会覆写。
-3. `python run_tiger_study.py --run tiger-20261220 --report-only` 从相应冻结数据生成逐版文档、总报告与完整 CSV。新版本换成对应研究批次名。核对分支原始笔数、重叠优先规则、每年完整样本和命中数。
-4. `config/research.json` 的 `tiger_run` 选择总回测，`versions` 中两个旧策略键映射 J1、E1。运行 `python -m front.build_site --offline --strategies daily --exclude offensive_intraday,index_rebound --replay-days 120 --history-display 30 --top 40 --out ../LMStocker_front`。先核验模板、数据和分支版本，再发布。
+1. 先准备主板 800 日日线和沪深 300 交易日历。为补足早期窗口，同步可校验的历史扩展段、复权面板和历史未复权快照。见[本批覆盖](../research/tiger-v2-20261220/README.md)。
+2. `python run_tiger_study.py --run tiger-v2-YYYYMMDD` 写入全新的冻结批次。将 YYYYMMDD 换成实际日期。回测保留全部名次，每只信号股独立保存行情。已有批次不会覆写。
+3. `python run_tiger_study.py --run tiger-v2-20261220 --report-only` 从相应冻结数据生成逐版文档、总报告与完整 CSV。新版本换成对应研究批次名。核对分支原始笔数、重叠优先规则、每年完整样本和命中数。
+4. `config/research.json` 的 `tiger_run` 选择总回测，`versions` 中两个旧策略键映射 J2、E2。运行 `python -m front.build_site --offline --strategies daily --exclude offensive_intraday,index_rebound --replay-days 120 --history-display 30 --top 40 --out ../LMStocker_front`。先核验模板、数据和分支版本，再发布。
 5. 普通日更重算最新信号和历史价格，沿用冻结研究。更新三年样本时另建批次。旧的 `run_factor_study.py` 固定期研究保留作归档，不能拿其涨幅作为月内倍价胜率。执行 `node --test test/test_pattern_charts.js` 检查图表渲染逻辑。

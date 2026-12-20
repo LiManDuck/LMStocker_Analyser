@@ -20,7 +20,7 @@
 
 | 策略 | 简述 | 当前状态 |
 |---|---|---|
-| [Tiger 策略](../research/tiger-20261220/README.md) | [九阳吸筹](core/tiger_capture/README.md) 与 [峨眉山突破](core/tiger_strategy/README.md)，同日同股去重，观察买入后一个月内触及首板价两倍 | 主策略 J1 / E1 |
+| [Tiger 策略](../research/tiger-v2-20261220/README.md) | [底部双涨停](core/tiger_capture/README.md) 与 [底部震荡向上](core/tiger_strategy/README.md)，同日同股去重，观察买入后一个月内触及首板价两倍 | 主策略 J2 / E2 |
 | [三态条件强度](core/conditional_strength/README.md) | 分市场状态看相对强度能否延续 | 主策略 R2a |
 | [进攻型分时](core/offensive_intraday/README.md) | 小票连续两日进攻且末日增强，三日内能否触板 | 按需分时 T9 |
 | [止跌后进攻](core/index_rebound/README.md) | 指数急跌时抗跌，确认企稳后才拉升 | 按需分时 B2 |
