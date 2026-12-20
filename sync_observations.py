@@ -62,6 +62,8 @@ def sync(kind, codes, day, workers):
 
     with database() as db, ThreadPoolExecutor(max_workers=workers) as pool:
         done = {c for c, in db.execute(f"SELECT code FROM {kind} WHERE day=?", (day,))}
+        if kind=='bars':
+            done={c for c, in db.execute('SELECT code FROM bars WHERE day=? AND n>=230',(day,))}
         pending = [c for c in codes if c not in done]
         print(kind, "待同步", len(pending), "已覆盖", len(set(codes) & done), flush=True)
         ok = fails = 0

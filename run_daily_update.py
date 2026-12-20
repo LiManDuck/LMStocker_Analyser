@@ -40,7 +40,7 @@ for _k in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'ALL_PROXY'
 
 PY = sys.executable
 # 依赖分钟级数据的策略（分钟数据下载易被限流，默认不纳入一键日更）
-MINUTE_STRATEGIES = 'offensive_intraday,index_rebound'
+MINUTE_STRATEGIES = 'offensive_intraday,index_rebound,bottom_surge'
 log = logging.getLogger('daily')
 
 
@@ -77,8 +77,8 @@ def main():
     ap.add_argument('--email-dry', action='store_true', help='打印邮件内容(不发送)')
     ap.add_argument('--observations', nargs='+', choices=['boards', 'auction', 'bars'],
                     help='另行增量采集个股板块、首笔量代理或分钟线')
-    ap.add_argument('--include-minute', action='store_true',
-                    help='包含分钟级策略(offensive_intraday,index_rebound)；默认排除，因其分钟数据下载易被限流')
+    ap.add_argument('--include-minute',action='store_true',default=True,help='包含分钟策略（默认）')
+    ap.add_argument('--skip-minute',action='store_false',dest='include_minute',help='保留上次分钟选股')
     ap.add_argument('--top', type=int, default=40)
     ap.add_argument('--backtest-top', type=int, default=60)
     args = ap.parse_args()
@@ -96,14 +96,21 @@ def main():
         if not run('同步概念轮动', [PY, 'sync_rotation.py', '--workers', '3'], timeout=210):
             log.warning('概念指数未完整更新，页面将保留最近有效日期')
 
-    for kind in dict.fromkeys(args.observations or []):
-        results.append((kind, run('同步 ' + kind, [PY, 'sync_observations.py', kind], timeout=3600)))
+    jobs=list(args.observations or [])
+    if not args.skip_history:
+        if args.include_minute:
+            jobs.append('bars')
+        jobs.append('boards')
+    for kind in dict.fromkeys(jobs):
+        results.append((kind, run('同步 ' + kind, [PY, 'sync_observations.py', kind, '--workers','5'], timeout=3600)))
+        if kind=='bars' and not results[-1][1]:
+            args.include_minute=False
 
     # 深历史：一键日更默认**全量重拉**（不做“是否够新”的猜测），由 build_site --force-history 执行
     # --skip-history 可跳过重拉（仅用本地已有数据）
 
     # 重建前端（选股 + 回测 + 大盘视图）
-    # 分钟级策略（进攻型分时）依赖 1 分钟数据下载，易被数据源限流；默认排除，单独触发。
+    # 分钟源不可用时保留上次覆盖日。
     exclude = '' if args.include_minute else MINUTE_STRATEGIES
     cmd = [PY, '-m', 'front.build_site', '--strategies', 'daily', '--universe', args.universe,
            '--top', str(args.top), '--backtest-top', str(args.backtest_top), '--out', FRONT_DIR]
@@ -115,7 +122,7 @@ def main():
         cmd.append('--require-today')
     if exclude:
         cmd += ['--exclude', exclude]
-        log.info('本次排除分钟级策略: %s（用 --include-minute 可包含）', exclude)
+        log.info('本次排除分钟级策略: %s', exclude)
     results.append(('重建前端', run('重建前端静态站', cmd, timeout=1800)))
 
     if not results[-1][1]:

@@ -128,7 +128,7 @@ def main():
     ap.add_argument('--offline', action='store_true', help='离线构建')
     ap.add_argument('--replay-reference-days', type=int, default=0,
                     help='手动从各自冻结的前十分片导入参考与 Astra 历史，仅限完整主板')
-    ap.add_argument('--replay-days', type=int, default=0, help='补最近 N 日主策略历史，不改已有日期')
+    ap.add_argument('--replay-days', type=int, default=0, help='按当前版本重算最近 N 日，保留真实快照')
     ap.add_argument('--skip-selection', action='store_true')
     ap.add_argument('--skip-backtest', action='store_true')
     ap.add_argument('--benchmark', default='csi300')
@@ -244,9 +244,20 @@ def main():
         family = tiger.publish(data_root, tiger_run)
         if family and any(family['versions'][k] != active['versions'][k] for k in tiger.KEYS):
             raise ValueError('Tiger 研究与日更版本不一致')
+    companion=active.get('pulse_companion')
+    def current_tag(k):
+        return active['versions'][k]+('+'+companion if k=='offensive_intraday' and companion else '')
+    if not args.limit and not args.skip_selection:
+        changes=[k for k in research_keys if old_map.get(k,{}).get('scan_version',
+                 old_map.get(k,{}).get('version'))!=current_tag(k) and
+                 not (k=='weak_to_strong' and old_map.get(k,{}).get('source')=='auction_live' and
+                      not old_map[k].get('scan_version'))]
+        if changes:
+            args.replay_days=max(args.replay_days,250,*(len(old_map.get(k,{}).get('history_dates',[])) for k in changes))
+            logger.info('策略版本变化 %s，重算 %d 日并保留原始快照',changes,args.replay_days)
     selections, themes = desk.select(ctx, [] if args.skip_selection else research_keys,
-                                     data_date, args.replay_days)
-    if not args.limit and {'offensive_intraday', 'index_rebound'}.intersection(selections):
+                                     data_date, args.replay_days, companion=companion)
+    if not args.limit and {'offensive_intraday', 'index_rebound', 'bottom_surge'}.intersection(selections):
         from front.minute_charts import live as export_charts
         export_charts(data_root, selections, include_archives=bool(args.replay_days))
     quote_codes = set()
@@ -258,7 +269,10 @@ def main():
         if not args.skip_selection:
             if name in selections:
                 daily = selections[name]
-                if args.replay_days:
+                meta['scan_version']=current_tag(name)
+                if not args.limit:
+                    replay.persist(directory,daily,data_date,current_tag(name))
+                elif args.replay_days:
                     replay.save(directory,{d: payload for d,payload in daily.items() if d!=data_date})
                 sel = daily[data_date]
                 sel.update(display=cls.display, benchmark=gen._bench_payload())
@@ -275,6 +289,9 @@ def main():
                     sel = live
             write_json(directory / "selection.json", sel)
             quote_codes.update(s["code"] for s in sel["stocks"] if not s.get("kline"))
+            if not args.limit and name in selections:
+                from src.data.selection_store import store
+                store(name,((d,kind,item) for d,kind,item in replay.frames(directory,data_date) if kind!='replay'))
             kept, codes_used = desk.follow(directory, ctx, bench_dates, args.history_display, data_date)
             quote_codes.update(codes_used)
             meta.update(selection_count=sel["count"], selection_date=sel["scan_date"],
@@ -288,13 +305,14 @@ def main():
                 meta.update(study=run if summary else None, has_backtest=bool(summary))
                 meta.pop("backtest_stats", None)
                 if name in tiger.KEYS and tiger_run:
-                    # 旧版固定期报告按原批次保留，不能用其前排指标代表月内倍价。
+                    # 旧版固定期报告按原批次保留，不能用其前排指标代表 60 日分布。
                     meta.update(study=tiger_run if family else None, has_backtest=bool(family),
                                 archive_study=run if summary else None, cuts=[], family='tiger')
                     meta.pop('research', None)
                 elif summary:
-                    v = next(v for v in summary["versions"] if v["tag"] == active["versions"][name])
+                    v = next(v for v in summary["versions"] if v["tag"] == active.get('study_versions',{}).get(name,active['versions'][name]))
                     meta["cuts"] = v.get("cuts",[])
+                    meta['entry_rule']=summary.get('entry_rule','next_open')
                     if summary.get('pulse_short'):
                         part = v["periods"]["test"]
                         meta["research"] = dict(first=part['first'],top=part['three'],tag=v["tag"],short=True,
@@ -349,6 +367,22 @@ def main():
             kept,used=desk.follow(data_root/key,ctx,bench_dates,args.history_display,data_date)
             item.update(history_dates=kept,history_total=len(kept),tracking=True)
             quote_codes.update(used)
+        if not args.limit:
+            from front.panorama import publish as publish_panorama
+            spikes=publish_panorama(data_root,ctx,data_date,DAILY_NAMES)
+            quote_codes.update(history_map)
+            for key in DAILY_NAMES:
+                path=data_root/key/'selection.json'
+                if not path.is_file():
+                    continue
+                current=desk.read(path)
+                for stock in current.get('stocks',[]):
+                    hits=[r for r in spikes.get(stock['code'],[]) if r[0]<current['scan_date']]
+                    if hits:
+                        stock['monster']=max(hits,key=lambda r:r[1])
+                    else:
+                        stock.pop('monster',None)
+                write_json(path,current)
         desk.write_quotes(data_root, quote_codes, ctx)
     # 侧边栏顺序：按 GENERATOR_CLASSES 排序；已从注册表移除的旧策略不再展示
     order = {c.name: i for i, c in enumerate(GENERATOR_CLASSES)}

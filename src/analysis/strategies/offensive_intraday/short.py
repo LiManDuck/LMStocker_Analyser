@@ -241,7 +241,7 @@ def explain(values,cfg):
     return v
 
 
-def signals(code,h,bars,tag):
+def inputs(code,h,bars):
     if not bars:
         return []
     with archive() as db:
@@ -250,5 +250,29 @@ def signals(code,h,bars,tag):
         from src.data.float_snapshot import shares_before
         snapshots=shares_before(db,code,max(bars))
         raw=raw_daily(db,code)
-    return [StrategySignal(code,h.dates[i],i,float(s),explain(v,CONFIGS[tag])) for i,v in features(code,h,bars,raw,snapshots)
+    return features(code,h,bars,raw,snapshots)
+
+
+def dual_signals(code,h,bars,tag,companion,calendar):
+    pos={d:i for i,d in enumerate(calendar)}
+    for i,v in inputs(code,h,bars):
+        day=h.dates[i]
+        if day not in pos:
+            continue
+        j=pos[day]
+        valid=j>=2 and calendar[j-2:j+1]==h.dates[i-2:i+1]
+        today=score(v,CONFIGS[tag])
+        rolling=score(v,CONFIGS[companion]) if valid else None
+        if today is None and rolling is None:
+            continue
+        info=explain(v,CONFIGS[tag if today is not None else companion])
+        if rolling is not None:
+            info.update(window_dates=v['window_dates'],cnt=v['cnt'])
+        info.update(day_score=today,rolling_score=rolling,forces=[v['prior_force'],v['prev_force'],v['last_force']]
+                    if valid and v['eligible_three'] else [None,None,v['last_force']])
+        yield StrategySignal(code,day,i,float(today if today is not None else rolling),info)
+
+
+def signals(code,h,bars,tag):
+    return [StrategySignal(code,h.dates[i],i,float(s),explain(v,CONFIGS[tag])) for i,v in inputs(code,h,bars)
             if (s:=score(v,CONFIGS[tag])) is not None]

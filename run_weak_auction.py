@@ -366,6 +366,8 @@ def main():
     if not any(x.get("name") == "weak_to_strong" for x in site.get("strategies", [])):
         log.error("请先构建含弱转强的站点，保留已有快照")
         return 1
+    from src.data.selection_store import store
+    store('weak_to_strong',[(today,'history',sel)])
     desk.archive(sdir, sel, today)
     write_json(sdir/"selection.json", sel)
     hist_dates = desk.track_auction(sdir, sel)

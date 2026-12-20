@@ -18,6 +18,29 @@ NAMES = {
 }
 
 
+def wilder(calendar,changes,period=14):
+    """涨跌幅连乘为指数后按价格差平滑，断档从头预热，完全走平记 50。"""
+    level=100.
+    gain=loss=0.
+    n=0
+    points=[]
+    for day in calendar:
+        value=changes.get(day)
+        if value is None or not math.isfinite(value) or value<=-1:
+            level,gain,loss,n=100.,0.,0.,0
+            points=[]
+            continue
+        diff=level*value
+        level+=diff
+        n+=1
+        weight=min(n,period)
+        gain+=(max(diff,0)-gain)/weight
+        loss+=(max(-diff,0)-loss)/weight
+        if n>=period:
+            points.append(round(100*gain/(gain+loss),2) if gain+loss else 50.)
+    return points[-20:]
+
+
 def aggregate(calendar, changes):
     """每列单独排名。月度逐日复合，缺任一日就不推算整月。"""
     if len(calendar)<2 or not changes:
@@ -51,7 +74,8 @@ def aggregate(calendar, changes):
             for name,series in values.items():
                 series.append(cells.get(name))
         return dict(columns=columns,rows=[dict(name=k,cells=v) for k,v in values.items() if any(v)])
-    return dict(as_of=days[-1],daily=matrix([(d,[d]) for d in days[-20:]]),
+    rsi={k:series for k,v in changes.items() if (series:=wilder(days,v))}
+    return dict(as_of=days[-1],rsi=rsi,daily=matrix([(d,[d]) for d in days[-20:]]),
                 monthly=matrix(list(months.items())[-12:]))
 
 

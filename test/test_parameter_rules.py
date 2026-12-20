@@ -42,7 +42,7 @@ class ParametersTest(unittest.TestCase):
         for key, version in active_versions(VARIANTS).items():
             self.assertTrue(any(version.tag in tags for tags in archive[key].values()))
         for tag, key in VERSION_KEYS.items():
-            self.assertEqual(archive[key]['tiger-v2-20261220'][tag], PARAMS[tag])
+            self.assertEqual(archive[key]['tiger-v3-20261221' if tag=='J3' else 'tiger-v2-20261220'][tag], PARAMS[tag])
         for k, versions in PARAMETERS.items():
             for tag, p in versions.items():
                 actual=archive[k]['astra-a4-20261216'][tag]['筛选']

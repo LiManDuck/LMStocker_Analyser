@@ -1095,6 +1095,131 @@
           }
         }
       }
+    },
+    "tiger-v3-20261221": {
+      "J3": {
+        "anchor": {
+          "lookback": 60,
+          "close_rule": "涨停",
+          "first_only": true,
+          "low_max_pct": 20.0,
+          "mean_volume_gt": 1.5,
+          "record_gt": 1.0
+        },
+        "box": {
+          "min_days": 10,
+          "max_days": 90,
+          "low_slack_pct": 4.0,
+          "high_slack_pct": 4.0,
+          "intraday_lt_pct": 7.0,
+          "amplitude_min_pct": null,
+          "shadow_min_pct": null,
+          "upper_min_pct": null,
+          "lower_min_pct": null
+        },
+        "trigger": {
+          "b_volume_min": null,
+          "breakout_pct": null
+        },
+        "strength": {
+          "minimum": null,
+          "volume_scale": 5.0,
+          "low_scale_pct": 20.0,
+          "b_volume_scale": 3.0,
+          "amplitude_scale_pct": 6.0,
+          "shadow_scale_pct": 50.0,
+          "days_weight": 70,
+          "days_scale": 90,
+          "record_weight": 0,
+          "volume_weight": 10,
+          "low_weight": 10,
+          "b_volume_weight": 10,
+          "amplitude_weight": 0,
+          "shadow_weight": 0
+        }
+      },
+      "J2": {
+        "anchor": {
+          "lookback": 60,
+          "close_rule": "涨停",
+          "first_only": true,
+          "low_max_pct": 20.0,
+          "mean_volume_gt": 1.5,
+          "record_gt": 1.0
+        },
+        "box": {
+          "min_days": 10,
+          "max_days": 90,
+          "low_slack_pct": 4.0,
+          "high_slack_pct": 4.0,
+          "intraday_lt_pct": 7.0,
+          "amplitude_min_pct": null,
+          "shadow_min_pct": null,
+          "upper_min_pct": null,
+          "lower_min_pct": null
+        },
+        "trigger": {
+          "b_volume_min": 1.5,
+          "breakout_pct": null
+        },
+        "strength": {
+          "minimum": null,
+          "volume_scale": 5.0,
+          "low_scale_pct": 20.0,
+          "b_volume_scale": 3.0,
+          "amplitude_scale_pct": 6.0,
+          "shadow_scale_pct": 50.0,
+          "days_weight": 70,
+          "days_scale": 90,
+          "record_weight": 0,
+          "volume_weight": 10,
+          "low_weight": 10,
+          "b_volume_weight": 10,
+          "amplitude_weight": 0,
+          "shadow_weight": 0
+        }
+      },
+      "J1": {
+        "anchor": {
+          "lookback": 60,
+          "close_rule": "涨停",
+          "first_only": true,
+          "low_max_pct": 20.0,
+          "mean_volume_gt": 1.5,
+          "record_gt": null
+        },
+        "box": {
+          "min_days": 10,
+          "max_days": 100,
+          "low_slack_pct": 4.0,
+          "high_slack_pct": 4.0,
+          "intraday_lt_pct": null,
+          "amplitude_min_pct": null,
+          "shadow_min_pct": null,
+          "upper_min_pct": null,
+          "lower_min_pct": null
+        },
+        "trigger": {
+          "b_volume_min": null,
+          "breakout_pct": null
+        },
+        "strength": {
+          "minimum": null,
+          "volume_scale": 5.0,
+          "low_scale_pct": 20.0,
+          "b_volume_scale": 3.0,
+          "amplitude_scale_pct": 6.0,
+          "shadow_scale_pct": 50.0,
+          "days_weight": 80,
+          "days_scale": 100,
+          "record_weight": 10,
+          "volume_weight": 5,
+          "low_weight": 5,
+          "b_volume_weight": 0,
+          "amplitude_weight": 0,
+          "shadow_weight": 0
+        }
+      }
     }
   },
   "tiger_strategy": {
@@ -1774,6 +1899,90 @@
             "下行波动分": 30,
             "P4比例": 0.7
           }
+        }
+      }
+    },
+    "tiger-v3-20261221": {
+      "E2": {
+        "anchor": {
+          "lookback": 60,
+          "close_rule": "涨停",
+          "first_only": true,
+          "low_max_pct": 20.0,
+          "mean_volume_gt": 1.5,
+          "record_gt": 1.0
+        },
+        "box": {
+          "min_days": 10,
+          "max_days": 90,
+          "low_slack_pct": 0.0,
+          "high_slack_pct": null,
+          "intraday_lt_pct": null,
+          "amplitude_min_pct": 3.0,
+          "shadow_min_pct": 0.8,
+          "upper_min_pct": 25.0,
+          "lower_min_pct": 25.0
+        },
+        "trigger": {
+          "b_volume_min": null,
+          "breakout_pct": 10.0
+        },
+        "strength": {
+          "minimum": null,
+          "volume_scale": 5.0,
+          "low_scale_pct": 20.0,
+          "b_volume_scale": 3.0,
+          "amplitude_scale_pct": 6.0,
+          "shadow_scale_pct": 50.0,
+          "days_weight": 20,
+          "days_scale": 90,
+          "record_weight": 0,
+          "volume_weight": 20,
+          "low_weight": 10,
+          "b_volume_weight": 0,
+          "amplitude_weight": 20,
+          "shadow_weight": 30
+        }
+      },
+      "E1": {
+        "anchor": {
+          "lookback": 60,
+          "close_rule": "涨停",
+          "first_only": true,
+          "low_max_pct": 20.0,
+          "mean_volume_gt": 1.5,
+          "record_gt": null
+        },
+        "box": {
+          "min_days": 1,
+          "max_days": null,
+          "low_slack_pct": 0.0,
+          "high_slack_pct": null,
+          "intraday_lt_pct": null,
+          "amplitude_min_pct": null,
+          "shadow_min_pct": null,
+          "upper_min_pct": null,
+          "lower_min_pct": null
+        },
+        "trigger": {
+          "b_volume_min": null,
+          "breakout_pct": 10.0
+        },
+        "strength": {
+          "minimum": null,
+          "volume_scale": 5.0,
+          "low_scale_pct": 20.0,
+          "b_volume_scale": 3.0,
+          "amplitude_scale_pct": 6.0,
+          "shadow_scale_pct": 50.0,
+          "days_weight": 10,
+          "days_scale": 20,
+          "record_weight": 40,
+          "volume_weight": 30,
+          "low_weight": 20,
+          "b_volume_weight": 0,
+          "amplitude_weight": 0,
+          "shadow_weight": 0
         }
       }
     }
@@ -2859,6 +3068,200 @@
           }
         }
       }
+    },
+    "daily-grid-20261221": {
+      "v3a": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "board_lookback": 30,
+          "vol_avg_days": 60,
+          "vol_mult": 3.0,
+          "vol_sustain": 1.2,
+          "bottom_lookback": 120,
+          "bottom_pos_max": 0.6,
+          "min_days_after": 5,
+          "max_days_after": 30,
+          "no_break_open": true,
+          "break_tolerance_pct": 0.5,
+          "no_lianban": true,
+          "max_gain_pct": 15.0,
+          "min_gain_pct": -8.0,
+          "price_max": 50.0,
+          "recent_days": 3,
+          "min_history_days": 130
+        },
+        "排序": {
+          "算法": "base",
+          "去重交易日": 10,
+          "评分规则": {
+            "低点抬升": 35,
+            "维持量": 30,
+            "底部位置": 35,
+            "要求抬升": true
+          }
+        }
+      },
+      "D1": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "board_lookback": 30,
+          "vol_avg_days": 60,
+          "vol_mult": 2.0,
+          "vol_sustain": 1.2,
+          "bottom_lookback": 120,
+          "bottom_pos_max": 0.6,
+          "min_days_after": 5,
+          "max_days_after": 30,
+          "no_break_open": true,
+          "break_tolerance_pct": 0.5,
+          "no_lianban": true,
+          "max_gain_pct": 15.0,
+          "min_gain_pct": -8.0,
+          "price_max": 50.0,
+          "recent_days": 3,
+          "min_history_days": 130
+        },
+        "排序": {
+          "算法": "base",
+          "去重交易日": 10,
+          "评分规则": {
+            "低点抬升": 35,
+            "维持量": 30,
+            "底部位置": 35,
+            "要求抬升": true
+          }
+        }
+      },
+      "D2": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "board_lookback": 30,
+          "vol_avg_days": 60,
+          "vol_mult": 2.5,
+          "vol_sustain": 1.2,
+          "bottom_lookback": 120,
+          "bottom_pos_max": 0.6,
+          "min_days_after": 5,
+          "max_days_after": 30,
+          "no_break_open": true,
+          "break_tolerance_pct": 0.5,
+          "no_lianban": true,
+          "max_gain_pct": 15.0,
+          "min_gain_pct": -8.0,
+          "price_max": 50.0,
+          "recent_days": 3,
+          "min_history_days": 130
+        },
+        "排序": {
+          "算法": "base",
+          "去重交易日": 10,
+          "评分规则": {
+            "低点抬升": 35,
+            "维持量": 30,
+            "底部位置": 35,
+            "要求抬升": true
+          }
+        }
+      },
+      "D3": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "board_lookback": 30,
+          "vol_avg_days": 60,
+          "vol_mult": 4.0,
+          "vol_sustain": 1.2,
+          "bottom_lookback": 120,
+          "bottom_pos_max": 0.6,
+          "min_days_after": 5,
+          "max_days_after": 30,
+          "no_break_open": true,
+          "break_tolerance_pct": 0.5,
+          "no_lianban": true,
+          "max_gain_pct": 15.0,
+          "min_gain_pct": -8.0,
+          "price_max": 50.0,
+          "recent_days": 3,
+          "min_history_days": 130
+        },
+        "排序": {
+          "算法": "base",
+          "去重交易日": 10,
+          "评分规则": {
+            "低点抬升": 35,
+            "维持量": 30,
+            "底部位置": 35,
+            "要求抬升": true
+          }
+        }
+      },
+      "D4": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "board_lookback": 30,
+          "vol_avg_days": 60,
+          "vol_mult": 3.0,
+          "vol_sustain": 1.2,
+          "bottom_lookback": 120,
+          "bottom_pos_max": 0.4,
+          "min_days_after": 5,
+          "max_days_after": 30,
+          "no_break_open": true,
+          "break_tolerance_pct": 0.5,
+          "no_lianban": true,
+          "max_gain_pct": 15.0,
+          "min_gain_pct": -8.0,
+          "price_max": 50.0,
+          "recent_days": 3,
+          "min_history_days": 130
+        },
+        "排序": {
+          "算法": "base",
+          "去重交易日": 10,
+          "评分规则": {
+            "低点抬升": 35,
+            "维持量": 30,
+            "底部位置": 35,
+            "要求抬升": true
+          }
+        }
+      },
+      "D5": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "board_lookback": 30,
+          "vol_avg_days": 60,
+          "vol_mult": 3.0,
+          "vol_sustain": 1.2,
+          "bottom_lookback": 120,
+          "bottom_pos_max": 0.8,
+          "min_days_after": 5,
+          "max_days_after": 30,
+          "no_break_open": true,
+          "break_tolerance_pct": 0.5,
+          "no_lianban": true,
+          "max_gain_pct": 15.0,
+          "min_gain_pct": -8.0,
+          "price_max": 50.0,
+          "recent_days": 3,
+          "min_history_days": 130
+        },
+        "排序": {
+          "算法": "base",
+          "去重交易日": 10,
+          "评分规则": {
+            "低点抬升": 35,
+            "维持量": 30,
+            "底部位置": 35,
+            "要求抬升": true
+          }
+        }
+      }
     }
   },
   "conditional_strength": {
@@ -3253,6 +3656,176 @@
             "收盘分位": 0.25,
             "下行波动分": 30,
             "P4比例": 0.7
+          }
+        }
+      }
+    },
+    "daily-grid-20261221": {
+      "R2a": {
+        "筛选": {
+          "window": 120,
+          "regime_sigma": 0.75,
+          "attack_sigma": 0.25,
+          "capture": 0.8,
+          "prior": 4.0,
+          "min_count": 10,
+          "threshold": 49.0,
+          "floor": 40.0,
+          "cooldown": 10
+        },
+        "排序": {
+          "算法": "cool",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.1,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 2.0,
+            "五日涨幅上限": null,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15
+          }
+        }
+      },
+      "D1": {
+        "筛选": {
+          "window": 120,
+          "regime_sigma": 0.75,
+          "attack_sigma": 0.25,
+          "capture": 0.8,
+          "prior": 4.0,
+          "min_count": 10,
+          "threshold": 46.0,
+          "floor": 40.0,
+          "cooldown": 10
+        },
+        "排序": {
+          "算法": "cool",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.1,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 2.0,
+            "五日涨幅上限": null,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15
+          }
+        }
+      },
+      "D2": {
+        "筛选": {
+          "window": 120,
+          "regime_sigma": 0.75,
+          "attack_sigma": 0.25,
+          "capture": 0.8,
+          "prior": 4.0,
+          "min_count": 10,
+          "threshold": 52.0,
+          "floor": 40.0,
+          "cooldown": 10
+        },
+        "排序": {
+          "算法": "cool",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.1,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 2.0,
+            "五日涨幅上限": null,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15
+          }
+        }
+      },
+      "D3": {
+        "筛选": {
+          "window": 120,
+          "regime_sigma": 0.75,
+          "attack_sigma": 0.25,
+          "capture": 0.8,
+          "prior": 4.0,
+          "min_count": 10,
+          "threshold": 55.0,
+          "floor": 40.0,
+          "cooldown": 10
+        },
+        "排序": {
+          "算法": "cool",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.1,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 2.0,
+            "五日涨幅上限": null,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15
+          }
+        }
+      },
+      "D4": {
+        "筛选": {
+          "window": 120,
+          "regime_sigma": 0.75,
+          "attack_sigma": 0.25,
+          "capture": 0.8,
+          "prior": 4.0,
+          "min_count": 10,
+          "threshold": 49.0,
+          "floor": 30.0,
+          "cooldown": 10
+        },
+        "排序": {
+          "算法": "cool",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.1,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 2.0,
+            "五日涨幅上限": null,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15
+          }
+        }
+      },
+      "D5": {
+        "筛选": {
+          "window": 120,
+          "regime_sigma": 0.75,
+          "attack_sigma": 0.25,
+          "capture": 0.8,
+          "prior": 4.0,
+          "min_count": 10,
+          "threshold": 49.0,
+          "floor": 45.0,
+          "cooldown": 10
+        },
+        "排序": {
+          "算法": "cool",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.1,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 2.0,
+            "五日涨幅上限": null,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15
           }
         }
       }
@@ -3850,6 +4423,236 @@
             "收盘分位": 0.25,
             "下行波动分": 30,
             "P4比例": 0.7
+          }
+        }
+      }
+    },
+    "daily-grid-20261221": {
+      "R2b": {
+        "筛选": {
+          "windows": [
+            5,
+            10,
+            15,
+            30
+          ],
+          "regime_threshold_pct": 2.0,
+          "down_weight": 1.0,
+          "sideways_weight": 1.0,
+          "up_weight": 1.0,
+          "signal_threshold": 8.0,
+          "require_strong": true,
+          "entry_mode": "cross",
+          "dedup_days": 20,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 20,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "reset",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.2,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 1.1,
+            "五日涨幅上限": 0.06,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15
+          }
+        }
+      },
+      "D1": {
+        "筛选": {
+          "windows": [
+            5,
+            10,
+            15,
+            30
+          ],
+          "regime_threshold_pct": 2.0,
+          "down_weight": 1.0,
+          "sideways_weight": 1.0,
+          "up_weight": 1.0,
+          "signal_threshold": 5.0,
+          "require_strong": true,
+          "entry_mode": "cross",
+          "dedup_days": 20,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 20,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "reset",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.2,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 1.1,
+            "五日涨幅上限": 0.06,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15
+          }
+        }
+      },
+      "D2": {
+        "筛选": {
+          "windows": [
+            5,
+            10,
+            15,
+            30
+          ],
+          "regime_threshold_pct": 2.0,
+          "down_weight": 1.0,
+          "sideways_weight": 1.0,
+          "up_weight": 1.0,
+          "signal_threshold": 10.0,
+          "require_strong": true,
+          "entry_mode": "cross",
+          "dedup_days": 20,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 20,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "reset",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.2,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 1.1,
+            "五日涨幅上限": 0.06,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15
+          }
+        }
+      },
+      "D3": {
+        "筛选": {
+          "windows": [
+            5,
+            10,
+            15,
+            30
+          ],
+          "regime_threshold_pct": 2.0,
+          "down_weight": 1.0,
+          "sideways_weight": 1.0,
+          "up_weight": 1.0,
+          "signal_threshold": 15.0,
+          "require_strong": true,
+          "entry_mode": "cross",
+          "dedup_days": 20,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 20,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "reset",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.2,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 1.1,
+            "五日涨幅上限": 0.06,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15
+          }
+        }
+      },
+      "D4": {
+        "筛选": {
+          "windows": [
+            5,
+            10,
+            15,
+            30
+          ],
+          "regime_threshold_pct": 2.0,
+          "down_weight": 1.0,
+          "sideways_weight": 1.0,
+          "up_weight": 1.0,
+          "signal_threshold": 8.0,
+          "require_strong": true,
+          "entry_mode": "cross",
+          "dedup_days": 10,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 20,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "reset",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.2,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 1.1,
+            "五日涨幅上限": 0.06,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15
+          }
+        }
+      },
+      "D5": {
+        "筛选": {
+          "windows": [
+            5,
+            10,
+            15,
+            30
+          ],
+          "regime_threshold_pct": 2.0,
+          "down_weight": 1.0,
+          "sideways_weight": 1.0,
+          "up_weight": 1.0,
+          "signal_threshold": 8.0,
+          "require_strong": true,
+          "entry_mode": "cross",
+          "dedup_days": 30,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 20,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "reset",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.2,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 1.1,
+            "五日涨幅上限": 0.06,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15
           }
         }
       }
@@ -6103,6 +6906,3388 @@
           }
         }
       }
+    },
+    "pulse-dual-20261221": {
+      "S0": {
+        "筛选": {
+          "pattern": "孤立",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "S1": {
+        "筛选": {
+          "pattern": "连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "S2": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "S3": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 5,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "S4": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 15,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "S5": {
+        "筛选": {
+          "pattern": "孤立",
+          "cap": 80.0,
+          "warm_days": 5,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "S6": {
+        "筛选": {
+          "pattern": "横盘",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "前日": 0.9,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "S7": {
+        "筛选": {
+          "pattern": "横盘",
+          "cap": 80.0,
+          "warm_days": 15,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "前日": 0.9,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "S8": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 50.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T1": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 5.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T2": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 8.0,
+          "relative_max": 2.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T3": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 8.0,
+          "relative_max": 2.0,
+          "retain": 0.5,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 0.85,
+            "低换手": 15,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T4": {
+        "筛选": {
+          "pattern": "高换手",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T5": {
+        "筛选": {
+          "pattern": "连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 5.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 0.85,
+            "低换手": 15,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T6": {
+        "筛选": {
+          "pattern": "横盘",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 5.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "前日": 0.9,
+            "前置量": 10,
+            "基础比例": 0.85,
+            "低换手": 15,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T8": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 8.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T9": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 0.85,
+            "低换手": 15,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T7": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 8.0,
+          "relative_max": 100.0,
+          "retain": 0.5,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 0.85,
+            "低换手": 15,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10a": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 1.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10b": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 3.0,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10c": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 15,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10d": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 60,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10e": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 0.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10f": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 75.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10g": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 3
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10h": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 8.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T11": {
+        "筛选": {
+          "pattern": "三日累计",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "排序": "三日强度之和除以三，无脉冲日记零",
+            "强日要求": "至少一天连续双脉冲",
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T11a": {
+        "筛选": {
+          "pattern": "三日累计",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 3
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "排序": "三日强度之和除以三，无脉冲日记零",
+            "强日要求": "至少一天连续双脉冲",
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T11b": {
+        "筛选": {
+          "pattern": "三日累计",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 4
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "排序": "三日强度之和除以三，无脉冲日记零",
+            "强日要求": "至少一天连续双脉冲",
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      }
+    },
+    "pulse-pair-20261221": {
+      "S0": {
+        "筛选": {
+          "pattern": "孤立",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "S1": {
+        "筛选": {
+          "pattern": "连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "S2": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "S3": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 5,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "S4": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 15,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "S5": {
+        "筛选": {
+          "pattern": "孤立",
+          "cap": 80.0,
+          "warm_days": 5,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "S6": {
+        "筛选": {
+          "pattern": "横盘",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "前日": 0.9,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "S7": {
+        "筛选": {
+          "pattern": "横盘",
+          "cap": 80.0,
+          "warm_days": 15,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "前日": 0.9,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "S8": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 50.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T1": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 5.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T2": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 8.0,
+          "relative_max": 2.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T3": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 8.0,
+          "relative_max": 2.0,
+          "retain": 0.5,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 0.85,
+            "低换手": 15,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T4": {
+        "筛选": {
+          "pattern": "高换手",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T5": {
+        "筛选": {
+          "pattern": "连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 5.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 0.85,
+            "低换手": 15,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T6": {
+        "筛选": {
+          "pattern": "横盘",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 5.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "前日": 0.9,
+            "前置量": 10,
+            "基础比例": 0.85,
+            "低换手": 15,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T8": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 8.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": false,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 1,
+            "低换手": null,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T9": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 0.85,
+            "低换手": 15,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T7": {
+        "筛选": {
+          "pattern": "加速",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 8.0,
+          "relative_max": 100.0,
+          "retain": 0.5,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.5,
+            "前日": 0.25,
+            "加速": 15,
+            "前置量": 10,
+            "基础比例": 0.85,
+            "低换手": 15,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10a": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 1.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10b": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 3.0,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10c": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 15,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10d": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 60,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10e": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 0.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10f": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 75.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10g": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 100.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 3
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      },
+      "T10h": {
+        "筛选": {
+          "pattern": "日内连续",
+          "cap": 80.0,
+          "warm_days": 0,
+          "min_warm": 1.25,
+          "turn_max": 8.0,
+          "relative_max": 100.0,
+          "retain": 0.0,
+          "turnover_score": true,
+          "pair_minutes": 30,
+          "pair_gain": 2.5,
+          "force_floor": 60.0,
+          "min_attacks": 2
+        },
+        "排序": {
+          "算法": "short",
+          "去重交易日": 1,
+          "评分规则": {
+            "当日": 0.35,
+            "双脉冲": 25,
+            "频率": 20,
+            "留存": 10,
+            "低换手": 10,
+            "单日脉冲": {
+              "period": "1",
+              "window_days": 3,
+              "pulse_min_pct": 1.5,
+              "pulse_lookback": 3,
+              "pulse_vol_mult": 2.5,
+              "score_cnt_mult": 3.0,
+              "score_cnt_cap": 15.0,
+              "score_zf_mult": 6.0,
+              "score_zf_cap": 25.0,
+              "score_vol_mult": 4.0,
+              "score_vol_cap": 20.0,
+              "score_hold_base": 25.0,
+              "score_lead_mult": 1.0,
+              "score_lead_cap": 15.0,
+              "min_pulses": 2,
+              "require_trend_up": true,
+              "min_last_pulses": 0,
+              "min_active_days": 1,
+              "last_weight": 0.0,
+              "close_retention": 0.0,
+              "strict_clock": true,
+              "price_max": 50.0,
+              "exclude_limitup_in_window": true,
+              "limit_up_pct_main": 9.5,
+              "limit_up_pct_gem": 19.5,
+              "score_threshold": 0.0,
+              "top_n": 0,
+              "max_hold_days": 5,
+              "exit_mode": "board_stop_5",
+              "recent_days": 1
+            }
+          }
+        }
+      }
     }
   },
   "railroad_strategy": {
@@ -6884,6 +11069,272 @@
             "收盘分位": 0.25,
             "下行波动分": 30,
             "P4比例": 0.7
+          }
+        }
+      }
+    },
+    "daily-grid-20261221": {
+      "v3a": {
+        "筛选": {
+          "rps_sum_min": 185.0,
+          "rps_mode": "cross_sectional",
+          "rps_120_days": 120,
+          "rps_250_days": 250,
+          "c_above_ma20": true,
+          "c_above_ma250_lookback": 30,
+          "c_above_ma250_min_days": 25,
+          "c_above_ma200_lookback": 30,
+          "c_above_ma200_min_days": 25,
+          "c_above_ma20_lookback": 10,
+          "c_above_ma20_min_days": 9,
+          "c_above_ma10_short_lookback": 4,
+          "c_above_ma10_short_min_days": 3,
+          "c_above_ma20_short_lookback": 4,
+          "c_above_ma20_short_min_days": 3,
+          "max_drawdown_20d": 0.15,
+          "close_to_250d_high_min": 0.8,
+          "ma20_rising_lookback": 5,
+          "ma10_above_ma20_lookback": 5,
+          "ma10_rising": true,
+          "ma20_rising": true,
+          "ma10_above_ma20": true,
+          "use_sxhc42": true,
+          "enable_turnover_filter": false,
+          "max_turnover_rate": 10.0,
+          "signal_dedup_bars": 8,
+          "recent_days": 3,
+          "min_avg_turnover": 0.0,
+          "turnover_lookback": 20,
+          "min_history_days": 270
+        },
+        "排序": {
+          "算法": "rail",
+          "去重交易日": 1,
+          "评分规则": {
+            "RPS": 40,
+            "贴线": 35,
+            "回撤": 25,
+            "均线乖离上限": 0.15
+          }
+        }
+      },
+      "D1": {
+        "筛选": {
+          "rps_sum_min": 185.0,
+          "rps_mode": "cross_sectional",
+          "rps_120_days": 120,
+          "rps_250_days": 250,
+          "c_above_ma20": true,
+          "c_above_ma250_lookback": 30,
+          "c_above_ma250_min_days": 25,
+          "c_above_ma200_lookback": 30,
+          "c_above_ma200_min_days": 25,
+          "c_above_ma20_lookback": 10,
+          "c_above_ma20_min_days": 9,
+          "c_above_ma10_short_lookback": 4,
+          "c_above_ma10_short_min_days": 3,
+          "c_above_ma20_short_lookback": 4,
+          "c_above_ma20_short_min_days": 3,
+          "max_drawdown_20d": 0.1,
+          "close_to_250d_high_min": 0.8,
+          "ma20_rising_lookback": 5,
+          "ma10_above_ma20_lookback": 5,
+          "ma10_rising": true,
+          "ma20_rising": true,
+          "ma10_above_ma20": true,
+          "use_sxhc42": true,
+          "enable_turnover_filter": false,
+          "max_turnover_rate": 10.0,
+          "signal_dedup_bars": 8,
+          "recent_days": 3,
+          "min_avg_turnover": 0.0,
+          "turnover_lookback": 20,
+          "min_history_days": 270
+        },
+        "排序": {
+          "算法": "rail",
+          "去重交易日": 1,
+          "评分规则": {
+            "RPS": 40,
+            "贴线": 35,
+            "回撤": 25,
+            "均线乖离上限": 0.15
+          }
+        }
+      },
+      "D2": {
+        "筛选": {
+          "rps_sum_min": 185.0,
+          "rps_mode": "cross_sectional",
+          "rps_120_days": 120,
+          "rps_250_days": 250,
+          "c_above_ma20": true,
+          "c_above_ma250_lookback": 30,
+          "c_above_ma250_min_days": 25,
+          "c_above_ma200_lookback": 30,
+          "c_above_ma200_min_days": 25,
+          "c_above_ma20_lookback": 10,
+          "c_above_ma20_min_days": 9,
+          "c_above_ma10_short_lookback": 4,
+          "c_above_ma10_short_min_days": 3,
+          "c_above_ma20_short_lookback": 4,
+          "c_above_ma20_short_min_days": 3,
+          "max_drawdown_20d": 0.2,
+          "close_to_250d_high_min": 0.8,
+          "ma20_rising_lookback": 5,
+          "ma10_above_ma20_lookback": 5,
+          "ma10_rising": true,
+          "ma20_rising": true,
+          "ma10_above_ma20": true,
+          "use_sxhc42": true,
+          "enable_turnover_filter": false,
+          "max_turnover_rate": 10.0,
+          "signal_dedup_bars": 8,
+          "recent_days": 3,
+          "min_avg_turnover": 0.0,
+          "turnover_lookback": 20,
+          "min_history_days": 270
+        },
+        "排序": {
+          "算法": "rail",
+          "去重交易日": 1,
+          "评分规则": {
+            "RPS": 40,
+            "贴线": 35,
+            "回撤": 25,
+            "均线乖离上限": 0.15
+          }
+        }
+      },
+      "D3": {
+        "筛选": {
+          "rps_sum_min": 185.0,
+          "rps_mode": "cross_sectional",
+          "rps_120_days": 120,
+          "rps_250_days": 250,
+          "c_above_ma20": true,
+          "c_above_ma250_lookback": 30,
+          "c_above_ma250_min_days": 25,
+          "c_above_ma200_lookback": 30,
+          "c_above_ma200_min_days": 25,
+          "c_above_ma20_lookback": 10,
+          "c_above_ma20_min_days": 9,
+          "c_above_ma10_short_lookback": 4,
+          "c_above_ma10_short_min_days": 3,
+          "c_above_ma20_short_lookback": 4,
+          "c_above_ma20_short_min_days": 3,
+          "max_drawdown_20d": 0.25,
+          "close_to_250d_high_min": 0.8,
+          "ma20_rising_lookback": 5,
+          "ma10_above_ma20_lookback": 5,
+          "ma10_rising": true,
+          "ma20_rising": true,
+          "ma10_above_ma20": true,
+          "use_sxhc42": true,
+          "enable_turnover_filter": false,
+          "max_turnover_rate": 10.0,
+          "signal_dedup_bars": 8,
+          "recent_days": 3,
+          "min_avg_turnover": 0.0,
+          "turnover_lookback": 20,
+          "min_history_days": 270
+        },
+        "排序": {
+          "算法": "rail",
+          "去重交易日": 1,
+          "评分规则": {
+            "RPS": 40,
+            "贴线": 35,
+            "回撤": 25,
+            "均线乖离上限": 0.15
+          }
+        }
+      },
+      "D4": {
+        "筛选": {
+          "rps_sum_min": 180.0,
+          "rps_mode": "cross_sectional",
+          "rps_120_days": 120,
+          "rps_250_days": 250,
+          "c_above_ma20": true,
+          "c_above_ma250_lookback": 30,
+          "c_above_ma250_min_days": 25,
+          "c_above_ma200_lookback": 30,
+          "c_above_ma200_min_days": 25,
+          "c_above_ma20_lookback": 10,
+          "c_above_ma20_min_days": 9,
+          "c_above_ma10_short_lookback": 4,
+          "c_above_ma10_short_min_days": 3,
+          "c_above_ma20_short_lookback": 4,
+          "c_above_ma20_short_min_days": 3,
+          "max_drawdown_20d": 0.15,
+          "close_to_250d_high_min": 0.8,
+          "ma20_rising_lookback": 5,
+          "ma10_above_ma20_lookback": 5,
+          "ma10_rising": true,
+          "ma20_rising": true,
+          "ma10_above_ma20": true,
+          "use_sxhc42": true,
+          "enable_turnover_filter": false,
+          "max_turnover_rate": 10.0,
+          "signal_dedup_bars": 8,
+          "recent_days": 3,
+          "min_avg_turnover": 0.0,
+          "turnover_lookback": 20,
+          "min_history_days": 270
+        },
+        "排序": {
+          "算法": "rail",
+          "去重交易日": 1,
+          "评分规则": {
+            "RPS": 40,
+            "贴线": 35,
+            "回撤": 25,
+            "均线乖离上限": 0.15
+          }
+        }
+      },
+      "D5": {
+        "筛选": {
+          "rps_sum_min": 190.0,
+          "rps_mode": "cross_sectional",
+          "rps_120_days": 120,
+          "rps_250_days": 250,
+          "c_above_ma20": true,
+          "c_above_ma250_lookback": 30,
+          "c_above_ma250_min_days": 25,
+          "c_above_ma200_lookback": 30,
+          "c_above_ma200_min_days": 25,
+          "c_above_ma20_lookback": 10,
+          "c_above_ma20_min_days": 9,
+          "c_above_ma10_short_lookback": 4,
+          "c_above_ma10_short_min_days": 3,
+          "c_above_ma20_short_lookback": 4,
+          "c_above_ma20_short_min_days": 3,
+          "max_drawdown_20d": 0.15,
+          "close_to_250d_high_min": 0.8,
+          "ma20_rising_lookback": 5,
+          "ma10_above_ma20_lookback": 5,
+          "ma10_rising": true,
+          "ma20_rising": true,
+          "ma10_above_ma20": true,
+          "use_sxhc42": true,
+          "enable_turnover_filter": false,
+          "max_turnover_rate": 10.0,
+          "signal_dedup_bars": 8,
+          "recent_days": 3,
+          "min_avg_turnover": 0.0,
+          "turnover_lookback": 20,
+          "min_history_days": 270
+        },
+        "排序": {
+          "算法": "rail",
+          "去重交易日": 1,
+          "评分规则": {
+            "RPS": 40,
+            "贴线": 35,
+            "回撤": 25,
+            "均线乖离上限": 0.15
           }
         }
       }
@@ -7929,6 +12380,446 @@
           }
         }
       }
+    },
+    "opening-grid-20261221": {
+      "R2a": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "win1_days": 5,
+          "win1_min": 1,
+          "win2_days": 10,
+          "win2_min": 2,
+          "require_green_y": true,
+          "open_up_pct": 1.0,
+          "vol_ratio": 1.5,
+          "volume_mode": "gap",
+          "vol_avg_days": 5,
+          "exclude_yiziban": true,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 1,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "cool",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.25,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 2.0,
+            "五日涨幅上限": null,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15,
+            "近十日板数上限": 3,
+            "高开上限百分数": 5
+          }
+        }
+      },
+      "D1": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "win1_days": 5,
+          "win1_min": 1,
+          "win2_days": 10,
+          "win2_min": 2,
+          "require_green_y": true,
+          "open_up_pct": 0.5,
+          "vol_ratio": 1.5,
+          "volume_mode": "gap",
+          "vol_avg_days": 5,
+          "exclude_yiziban": true,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 1,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "cool",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.25,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 2.0,
+            "五日涨幅上限": null,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15,
+            "近十日板数上限": 3,
+            "高开上限百分数": 5
+          }
+        }
+      },
+      "D2": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "win1_days": 5,
+          "win1_min": 1,
+          "win2_days": 10,
+          "win2_min": 2,
+          "require_green_y": true,
+          "open_up_pct": 1.5,
+          "vol_ratio": 1.5,
+          "volume_mode": "gap",
+          "vol_avg_days": 5,
+          "exclude_yiziban": true,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 1,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "cool",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.25,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 2.0,
+            "五日涨幅上限": null,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15,
+            "近十日板数上限": 3,
+            "高开上限百分数": 5
+          }
+        }
+      },
+      "D3": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "win1_days": 5,
+          "win1_min": 1,
+          "win2_days": 10,
+          "win2_min": 2,
+          "require_green_y": true,
+          "open_up_pct": 2.0,
+          "vol_ratio": 1.5,
+          "volume_mode": "gap",
+          "vol_avg_days": 5,
+          "exclude_yiziban": true,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 1,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "cool",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.25,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 2.0,
+            "五日涨幅上限": null,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15,
+            "近十日板数上限": 3,
+            "高开上限百分数": 5
+          }
+        }
+      },
+      "D4": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "win1_days": 5,
+          "win1_min": 1,
+          "win2_days": 10,
+          "win2_min": 1,
+          "require_green_y": true,
+          "open_up_pct": 1.0,
+          "vol_ratio": 1.5,
+          "volume_mode": "gap",
+          "vol_avg_days": 5,
+          "exclude_yiziban": true,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 1,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "cool",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.25,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 2.0,
+            "五日涨幅上限": null,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15,
+            "近十日板数上限": 3,
+            "高开上限百分数": 5
+          }
+        }
+      },
+      "D5": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "win1_days": 5,
+          "win1_min": 1,
+          "win2_days": 10,
+          "win2_min": 3,
+          "require_green_y": true,
+          "open_up_pct": 1.0,
+          "vol_ratio": 1.5,
+          "volume_mode": "gap",
+          "vol_avg_days": 5,
+          "exclude_yiziban": true,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 1,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "cool",
+          "去重交易日": 1,
+          "评分规则": {
+            "二十日涨幅上限": 0.25,
+            "六十日涨幅上限": 0.6,
+            "量比上限": 2.0,
+            "五日涨幅上限": null,
+            "形态": 25,
+            "二十日涨幅": 25,
+            "量比": 20,
+            "五日涨幅": 15,
+            "波动": 15,
+            "近十日板数上限": 3,
+            "高开上限百分数": 5
+          }
+        }
+      },
+      "auction": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "win1_days": 5,
+          "win1_min": 1,
+          "win2_days": 10,
+          "win2_min": 2,
+          "require_green_y": true,
+          "open_up_pct": 1.0,
+          "vol_ratio": 1.5,
+          "volume_mode": "auction",
+          "vol_avg_days": 5,
+          "exclude_yiziban": true,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 1,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "auction",
+          "去重交易日": 1,
+          "评分规则": {
+            "高开": 40,
+            "量比": 30,
+            "板数": 30
+          }
+        }
+      },
+      "Q1": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "win1_days": 5,
+          "win1_min": 1,
+          "win2_days": 10,
+          "win2_min": 2,
+          "require_green_y": true,
+          "open_up_pct": 1.0,
+          "vol_ratio": 1.0,
+          "volume_mode": "auction",
+          "vol_avg_days": 5,
+          "exclude_yiziban": true,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 1,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "auction",
+          "去重交易日": 1,
+          "评分规则": {
+            "高开": 40,
+            "量比": 30,
+            "板数": 30
+          }
+        }
+      },
+      "Q2": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "win1_days": 5,
+          "win1_min": 1,
+          "win2_days": 10,
+          "win2_min": 2,
+          "require_green_y": true,
+          "open_up_pct": 1.0,
+          "vol_ratio": 2.0,
+          "volume_mode": "auction",
+          "vol_avg_days": 5,
+          "exclude_yiziban": true,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 1,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "auction",
+          "去重交易日": 1,
+          "评分规则": {
+            "高开": 40,
+            "量比": 30,
+            "板数": 30
+          }
+        }
+      },
+      "Q3": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "win1_days": 5,
+          "win1_min": 1,
+          "win2_days": 10,
+          "win2_min": 2,
+          "require_green_y": true,
+          "open_up_pct": 1.0,
+          "vol_ratio": 2.5,
+          "volume_mode": "auction",
+          "vol_avg_days": 5,
+          "exclude_yiziban": true,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 1,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "auction",
+          "去重交易日": 1,
+          "评分规则": {
+            "高开": 40,
+            "量比": 30,
+            "板数": 30
+          }
+        }
+      },
+      "Q4": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "win1_days": 5,
+          "win1_min": 1,
+          "win2_days": 10,
+          "win2_min": 2,
+          "require_green_y": true,
+          "open_up_pct": 0.5,
+          "vol_ratio": 1.5,
+          "volume_mode": "auction",
+          "vol_avg_days": 5,
+          "exclude_yiziban": true,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 1,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "auction",
+          "去重交易日": 1,
+          "评分规则": {
+            "高开": 40,
+            "量比": 30,
+            "板数": 30
+          }
+        }
+      },
+      "Q5": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "win1_days": 5,
+          "win1_min": 1,
+          "win2_days": 10,
+          "win2_min": 2,
+          "require_green_y": true,
+          "open_up_pct": 1.5,
+          "vol_ratio": 1.5,
+          "volume_mode": "auction",
+          "vol_avg_days": 5,
+          "exclude_yiziban": true,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 1,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "auction",
+          "去重交易日": 1,
+          "评分规则": {
+            "高开": 40,
+            "量比": 30,
+            "板数": 30
+          }
+        }
+      },
+      "Q6": {
+        "筛选": {
+          "limit_up_pct_main": 9.5,
+          "limit_up_pct_gem": 19.5,
+          "win1_days": 5,
+          "win1_min": 1,
+          "win2_days": 10,
+          "win2_min": 2,
+          "require_green_y": true,
+          "open_up_pct": 2.0,
+          "vol_ratio": 1.5,
+          "volume_mode": "auction",
+          "vol_avg_days": 5,
+          "exclude_yiziban": true,
+          "exit_mode": "fixed_hold",
+          "drop_exit_pct": 8.0,
+          "max_hold_days": 1,
+          "recent_days": 1,
+          "min_history_days": 30
+        },
+        "排序": {
+          "算法": "auction",
+          "去重交易日": 1,
+          "评分规则": {
+            "高开": 40,
+            "量比": 30,
+            "板数": 30
+          }
+        }
+      }
     }
   },
   "index_rebound": {
@@ -8096,6 +12987,322 @@
           }
         },
         "退出": "board_stop_5"
+      }
+    },
+    "history-grid-20261221": {
+      "B2": {
+        "筛选": {
+          "drop": 0.15,
+          "acceleration": 0.025,
+          "max_loss": 0.3,
+          "max_early_gain": 0.35,
+          "drawdown": 0.65,
+          "rise": 0.9,
+          "slope": 0.17,
+          "excess": 0.65,
+          "delay": 3,
+          "volume_ratio": 1.0,
+          "exclude_coal": true
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": {
+            "抗跌": 20,
+            "拉升": 25,
+            "斜率": 25,
+            "超额": 20,
+            "量比": 10
+          }
+        }
+      },
+      "D1": {
+        "筛选": {
+          "drop": 0.15,
+          "acceleration": 0.025,
+          "max_loss": 0.3,
+          "max_early_gain": 0.35,
+          "drawdown": 0.65,
+          "rise": 0.6,
+          "slope": 0.17,
+          "excess": 0.65,
+          "delay": 3,
+          "volume_ratio": 1.0,
+          "exclude_coal": true
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": {
+            "抗跌": 20,
+            "拉升": 25,
+            "斜率": 25,
+            "超额": 20,
+            "量比": 10
+          }
+        }
+      },
+      "D2": {
+        "筛选": {
+          "drop": 0.15,
+          "acceleration": 0.025,
+          "max_loss": 0.3,
+          "max_early_gain": 0.35,
+          "drawdown": 0.65,
+          "rise": 1.2,
+          "slope": 0.17,
+          "excess": 0.65,
+          "delay": 3,
+          "volume_ratio": 1.0,
+          "exclude_coal": true
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": {
+            "抗跌": 20,
+            "拉升": 25,
+            "斜率": 25,
+            "超额": 20,
+            "量比": 10
+          }
+        }
+      },
+      "D3": {
+        "筛选": {
+          "drop": 0.15,
+          "acceleration": 0.025,
+          "max_loss": 0.3,
+          "max_early_gain": 0.35,
+          "drawdown": 0.65,
+          "rise": 1.5,
+          "slope": 0.17,
+          "excess": 0.65,
+          "delay": 3,
+          "volume_ratio": 1.0,
+          "exclude_coal": true
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": {
+            "抗跌": 20,
+            "拉升": 25,
+            "斜率": 25,
+            "超额": 20,
+            "量比": 10
+          }
+        }
+      },
+      "D4": {
+        "筛选": {
+          "drop": 0.15,
+          "acceleration": 0.025,
+          "max_loss": 0.15,
+          "max_early_gain": 0.35,
+          "drawdown": 0.65,
+          "rise": 0.9,
+          "slope": 0.17,
+          "excess": 0.65,
+          "delay": 3,
+          "volume_ratio": 1.0,
+          "exclude_coal": true
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": {
+            "抗跌": 20,
+            "拉升": 25,
+            "斜率": 25,
+            "超额": 20,
+            "量比": 10
+          }
+        }
+      },
+      "D5": {
+        "筛选": {
+          "drop": 0.15,
+          "acceleration": 0.025,
+          "max_loss": 0.5,
+          "max_early_gain": 0.35,
+          "drawdown": 0.65,
+          "rise": 0.9,
+          "slope": 0.17,
+          "excess": 0.65,
+          "delay": 3,
+          "volume_ratio": 1.0,
+          "exclude_coal": true
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": {
+            "抗跌": 20,
+            "拉升": 25,
+            "斜率": 25,
+            "超额": 20,
+            "量比": 10
+          }
+        }
+      }
+    },
+    "minutes-grid-20261221": {
+      "B2": {
+        "筛选": {
+          "drop": 0.15,
+          "acceleration": 0.025,
+          "max_loss": 0.3,
+          "max_early_gain": 0.35,
+          "drawdown": 0.65,
+          "rise": 0.9,
+          "slope": 0.17,
+          "excess": 0.65,
+          "delay": 3,
+          "volume_ratio": 1.0,
+          "exclude_coal": true
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": {
+            "抗跌": 20,
+            "拉升": 25,
+            "斜率": 25,
+            "超额": 20,
+            "量比": 10
+          }
+        }
+      },
+      "D1": {
+        "筛选": {
+          "drop": 0.15,
+          "acceleration": 0.025,
+          "max_loss": 0.3,
+          "max_early_gain": 0.35,
+          "drawdown": 0.65,
+          "rise": 0.6,
+          "slope": 0.17,
+          "excess": 0.65,
+          "delay": 3,
+          "volume_ratio": 1.0,
+          "exclude_coal": true
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": {
+            "抗跌": 20,
+            "拉升": 25,
+            "斜率": 25,
+            "超额": 20,
+            "量比": 10
+          }
+        }
+      },
+      "D2": {
+        "筛选": {
+          "drop": 0.15,
+          "acceleration": 0.025,
+          "max_loss": 0.3,
+          "max_early_gain": 0.35,
+          "drawdown": 0.65,
+          "rise": 1.2,
+          "slope": 0.17,
+          "excess": 0.65,
+          "delay": 3,
+          "volume_ratio": 1.0,
+          "exclude_coal": true
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": {
+            "抗跌": 20,
+            "拉升": 25,
+            "斜率": 25,
+            "超额": 20,
+            "量比": 10
+          }
+        }
+      },
+      "D3": {
+        "筛选": {
+          "drop": 0.15,
+          "acceleration": 0.025,
+          "max_loss": 0.3,
+          "max_early_gain": 0.35,
+          "drawdown": 0.65,
+          "rise": 1.5,
+          "slope": 0.17,
+          "excess": 0.65,
+          "delay": 3,
+          "volume_ratio": 1.0,
+          "exclude_coal": true
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": {
+            "抗跌": 20,
+            "拉升": 25,
+            "斜率": 25,
+            "超额": 20,
+            "量比": 10
+          }
+        }
+      },
+      "D4": {
+        "筛选": {
+          "drop": 0.15,
+          "acceleration": 0.025,
+          "max_loss": 0.15,
+          "max_early_gain": 0.35,
+          "drawdown": 0.65,
+          "rise": 0.9,
+          "slope": 0.17,
+          "excess": 0.65,
+          "delay": 3,
+          "volume_ratio": 1.0,
+          "exclude_coal": true
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": {
+            "抗跌": 20,
+            "拉升": 25,
+            "斜率": 25,
+            "超额": 20,
+            "量比": 10
+          }
+        }
+      },
+      "D5": {
+        "筛选": {
+          "drop": 0.15,
+          "acceleration": 0.025,
+          "max_loss": 0.5,
+          "max_early_gain": 0.35,
+          "drawdown": 0.65,
+          "rise": 0.9,
+          "slope": 0.17,
+          "excess": 0.65,
+          "delay": 3,
+          "volume_ratio": 1.0,
+          "exclude_coal": true
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": {
+            "抗跌": 20,
+            "拉升": 25,
+            "斜率": 25,
+            "超额": 20,
+            "量比": 10
+          }
+        }
       }
     }
   },
@@ -8551,6 +13758,336 @@
         "排序": {
           "算法": "raw",
           "去重交易日": 0
+        }
+      }
+    }
+  },
+  "bottom_surge": {
+    "history-grid-20261221": {
+      "M1": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 2.5,
+          "bottom_days": 60,
+          "low_max_pct": 25.0,
+          "min_angle": 80.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      },
+      "D1": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 1.5,
+          "bottom_days": 60,
+          "low_max_pct": 25.0,
+          "min_angle": 80.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      },
+      "D2": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 2.0,
+          "bottom_days": 60,
+          "low_max_pct": 25.0,
+          "min_angle": 80.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      },
+      "D3": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 3.0,
+          "bottom_days": 60,
+          "low_max_pct": 25.0,
+          "min_angle": 80.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      },
+      "D4": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 2.5,
+          "bottom_days": 60,
+          "low_max_pct": 25.0,
+          "min_angle": 75.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      },
+      "D5": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 2.5,
+          "bottom_days": 60,
+          "low_max_pct": 25.0,
+          "min_angle": 82.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      },
+      "D6": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 2.5,
+          "bottom_days": 60,
+          "low_max_pct": 25.0,
+          "min_angle": 85.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      },
+      "D7": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 2.5,
+          "bottom_days": 60,
+          "low_max_pct": 15.0,
+          "min_angle": 80.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      },
+      "D8": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 2.5,
+          "bottom_days": 60,
+          "low_max_pct": 40.0,
+          "min_angle": 80.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      }
+    },
+    "minutes-grid-20261221": {
+      "M1": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 2.5,
+          "bottom_days": 60,
+          "low_max_pct": 25.0,
+          "min_angle": 80.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      },
+      "D1": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 1.5,
+          "bottom_days": 60,
+          "low_max_pct": 25.0,
+          "min_angle": 80.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      },
+      "D2": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 2.0,
+          "bottom_days": 60,
+          "low_max_pct": 25.0,
+          "min_angle": 80.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      },
+      "D3": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 3.0,
+          "bottom_days": 60,
+          "low_max_pct": 25.0,
+          "min_angle": 80.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      },
+      "D4": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 2.5,
+          "bottom_days": 60,
+          "low_max_pct": 25.0,
+          "min_angle": 75.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      },
+      "D5": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 2.5,
+          "bottom_days": 60,
+          "low_max_pct": 25.0,
+          "min_angle": 82.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      },
+      "D6": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 2.5,
+          "bottom_days": 60,
+          "low_max_pct": 25.0,
+          "min_angle": 85.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      },
+      "D7": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 2.5,
+          "bottom_days": 60,
+          "low_max_pct": 15.0,
+          "min_angle": 80.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
+        }
+      },
+      "D8": {
+        "筛选": {
+          "volume_days": 30,
+          "peak_multiple": 2.5,
+          "bottom_days": 60,
+          "low_max_pct": 40.0,
+          "min_angle": 80.0,
+          "scale_pct": 0.2,
+          "volume_weight": 35.0,
+          "speed_weight": 45.0,
+          "bottom_weight": 20.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "量能、分钟速度和低位加权，权重见筛选快照"
         }
       }
     }

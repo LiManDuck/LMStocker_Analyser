@@ -12,6 +12,20 @@ def replayed(directory):
     return json.loads(gzip.decompress(path.read_bytes())) if path.exists() else {}
 
 
+def persist(directory,days,day,version):
+    from src.data.selection_store import load,store
+    key=directory.name
+    current=load(key,'replay')
+    old=replayed(directory)
+    if old and not current:
+        store(key,((d,'replay',r) for d,r in old.items()))
+        current=old
+    current={d:r for d,r in current.items() if d<day and r.get('version')==version}
+    current.update({d:r for d,r in days.items() if d<day})
+    store(key,((d,'replay',r) for d,r in current.items()),refresh=True)
+    pack(directory/'replay.bin',load(key,'replay'))
+
+
 def save(directory,days):
     if not days:
         return

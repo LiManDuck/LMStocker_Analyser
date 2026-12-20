@@ -7,7 +7,7 @@ from front.study import pack
 from front.charts import intraday_payload, kline_payload
 from front.strategies.base import jsonable, stock_marks
 from src.analysis.factor_report import HORIZONS, write_json
-from src.analysis.research_signals import RAIL, REBOUND, MINUTE_KEYS, WEAK, active_versions, describe, events
+from src.analysis.research_signals import PULSE, RAIL, REBOUND, MINUTE_KEYS, WEAK, active_versions, describe, events
 from src.analysis.strategies.registry import get_strategy
 from src.data.history_fetcher import align_benchmark
 from src.data.observations import auctions, board_map, database, minute_series
@@ -42,9 +42,22 @@ def aggregate(stocks, population=None):
     return groups
 
 
-def select(ctx, keys, day, replay_days=0, history_only=False):
+def pulse_orders(stocks,day_ready=True):
+    for field,score in [('day_rank','day_score'),('rolling_rank','rolling_score')]:
+        if field=='rolling_rank' and not day_ready:
+            for s in stocks:
+                s[score]=None
+        group=sorted((s for s in stocks if s.get(score)!=None),key=lambda s:(-s[score],s['code']))
+        for rank,stock in enumerate(group,1):
+            stock[field]=rank
+    stocks[:]=[s for s in stocks if s.get('day_rank') or s.get('rolling_rank')]
+    stocks.sort(key=lambda s:(s.get('day_rank',999999),s.get('rolling_rank',999999),s['code']))
+
+
+def select(ctx, keys, day, replay_days=0, history_only=False, companion=None):
     """一次遍历完成日更和近期历史回放。仅使用交易日对应的信号。"""
     versions = active_versions(keys)
+    dual=companion and PULSE in versions and versions[PULSE].style=='short'
     calendar = [d for d in ctx.bench_dates if d <= day]
     dates = set(calendar[-replay_days:]) if replay_days else set()
     dates.add(day)
@@ -71,7 +84,12 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
             for key, version in versions.items():
                 if not replay_days and h.dates[-1] != day:
                     continue
-                for s in events(key, version, code, h, aligned, lookup, minutes, av.get(code), legs, calendar=calendar):
+                if dual and key==PULSE:
+                    from src.analysis.strategies.offensive_intraday.short import dual_signals
+                    found=dual_signals(code,h,minutes,version.tag,companion,calendar)
+                else:
+                    found=events(key, version, code, h, aligned, lookup, minutes, av.get(code), legs, calendar=calendar)
+                for s in found:
                     if s.signal_date not in dates:
                         continue
                     if version.style=='short' and ',' in s.values['window_dates']:
@@ -82,6 +100,8 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
                     stock = dict(code=code, name=ctx.code2name.get(code, ""), score=s.score,
                                  price=round(float(h.closes[s.signal_index]), 3),
                                  detail=describe(key, v), values=v, signal_date=s.signal_date)
+                    if dual and key==PULSE:
+                        stock.update(day_score=v['day_score'],rolling_score=v['rolling_score'])
                     theme = themes.get(code)
                     if theme and theme["as_of"] <= s.signal_date:
                         stock.update(theme)
@@ -90,6 +110,10 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
             version = versions[key]
             for d in sorted(dates):
                 stocks = sorted(result[key][d], key=lambda x: (-x["score"], x["code"]))
+                if dual and key==PULSE:
+                    pos=calendar.index(d)
+                    ready=pos>=2 and all(minute_coverage[t]>=.8*len(ctx.universe_codes) for t in calendar[pos-2:pos+1])
+                    pulse_orders(stocks,ready)
                 for rank, stock in enumerate(stocks, 1):
                     stock["rank"] = rank
                     if d != day or history_only:
@@ -132,7 +156,13 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
                     if (thin or missing) and d != day:
                         del result[key][d]
                         continue
-                result[key][d] = dict(strategy=key, version=version.tag, scan_date=d, count=len(stocks),
+                tag=version.tag
+                if dual and key==PULSE:
+                    tag+='+'+companion
+                    note+='。近三日榜取三个交易日强度均值，至少一天连续进攻，当天可无脉冲。两榜独立排序。'
+                    if not ready:
+                        note+='三个交易日分钟截面不足，暂停近三日榜。'
+                result[key][d] = dict(strategy=key, version=tag, scan_date=d, count=len(stocks),
                                       stocks=stocks, themes=aggregate(stocks, population if d == day else None),
                                       kind="selection", note=note,
                                       source="daily" if d == day and not history_only else "replay")
@@ -185,6 +215,9 @@ def follow(directory, ctx, calendar, display, day):
             row = dict(day=d, code=code, name=stock.get("name",""), score=stock.get("score"),
                        rank=stock.get("rank") or rank, kind=kind, primary=primary, version=payload.get("version") or "旧版",
                        source=payload.get("source", "replay" if payload.get("recomputed") else "legacy"))
+            for field in ('rolling_rank','day_rank','rolling_score','day_score'):
+                if stock.get(field) is not None:
+                    row[field]=stock[field]
             previous = prior.get((d, code, row["version"], row["source"]), {})
             # 已到期的观测独立于滚动行情缓存保存。最新涨跌只允许用当天收盘计算。
             row.update({str(n): previous[str(n)] for n in HORIZONS if str(n) in previous})
@@ -195,10 +228,13 @@ def follow(directory, ctx, calendar, display, day):
             quotes.add(code)
             row["available"]=True
             start = h.dates.index(d)
-            base = h.closes[start]
+            opening=directory.name==WEAK
+            base = h.opens[start] if opening else h.closes[start]
             if base <= 0:
                 continue
-            row['signal_close']=round(float(base),3)
+            row['signal_close']=round(float(h.closes[start]),3)
+            if opening:
+                row.update(signal_open=round(float(base),3),session=round(float(h.closes[start]/base-1)*100,2))
             if h.dates[-1]==day and h.volumes[-1]>0:
                 row['current_close']=round(float(h.closes[-1]),3)
             for n in HORIZONS:
@@ -210,7 +246,7 @@ def follow(directory, ctx, calendar, display, day):
                 if h.dates[start+n] != calendar[i] or min(h.volumes[start:start+n+1]) <= 0:
                     break
                 row[str(n)] = round(float(h.closes[start+n]/base-1)*100, 2)
-            if h.dates[-1] == day and day > d and h.volumes[-1]>0:
+            if h.dates[-1] == day and (day > d or opening) and h.volumes[-1]>0:
                 row["latest"] = round(float(h.closes[-1]/base-1)*100, 2)
     write_json(directory/"tracking.json", dict(day=day, rows=tracked,frames=manifest))
     codes = sorted(matrix.values(), key=lambda x: (-len(x["hits"]), x["code"]))
