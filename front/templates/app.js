@@ -86,16 +86,12 @@
     mk.innerHTML = '<span>大盘 / 板块 / 概念</span>';
     mk.onclick = function () { location.hash = '#/market'; };
     nav.appendChild(mk);
+    overviewLink('rsi','超买超卖');
     const lab=document.createElement('button');
     lab.className='nav-item'+(cur==='lab'?' active':'');
     lab.textContent='策略对照';
     lab.onclick=()=>location.hash='#/lab';
     nav.appendChild(lab);
-    const find=document.createElement('input');
-    find.className='nav-filter';
-    find.placeholder='筛选策略或来源';
-    find.setAttribute('aria-label','筛选策略');
-    nav.appendChild(find);
     const title=document.createElement('div');
     title.className='group-title';
     title.textContent='短线策略';
@@ -163,14 +159,6 @@
       parent.appendChild(b);
     });
     if (groups.size) nav.appendChild(refs);
-    find.oninput=()=>{
-      const q=find.value.trim().toLowerCase();
-      nav.querySelectorAll('[data-strategy]').forEach(b=>{b.hidden=!b.dataset.strategy.includes(q);});
-      for (const el of [...groups.values(),refs,tiger,bottom]) {
-        el.hidden=!el.querySelector('[data-strategy]:not([hidden])');
-        el.open=q ? !el.hidden : !!el.querySelector('.active');
-      }
-    };
     $('foot').textContent = '数据日 ' + (site.data_date || '?') + ' · 生成 ' + (site.generated_at || '') + ' · 池 ' + (site.universe || '');
   }
 
@@ -635,7 +623,7 @@
   }
 
   /* ---------- 大盘 ---------- */
-  function renderMarket() {
+  function renderMarket(onlyRSI) {
     const token=routeId;
     var main = $('main');
     main.innerHTML = '<div class="loading">加载中…</div>';
@@ -647,6 +635,12 @@
       head.innerHTML = '<div><h1>大盘 / 板块 / 概念</h1><div class="sub">数据日 ' + esc((site && site.data_date) || '?') +
         ' · 指数 ' + esc(d.index_name || '') + ' · 生成 ' + esc(d.generated_at || '') + '</div></div>';
       main.appendChild(head);
+      if (onlyRSI) {
+        head.querySelector('h1').textContent='超买超卖';
+        head.querySelector('.sub').textContent='行业与概念指数 · 分别按最新可用收盘日统计';
+        desk.panorama.rsi(main,d.rotation);
+        return;
+      }
       desk.sectors(main,d,site);
 
       /* 1. 指数 K 线 + 成交额 */
@@ -794,7 +788,7 @@
     var name = activeName();
     var main = $('main');
     if (name === 'lab') {desk.overview(site);return;}
-    if (name === 'market') { renderMarket(); return; }
+    if (name === 'market'||name === 'rsi') { renderMarket(name === 'rsi'); return; }
     if(['trend','sentiment'].includes(name)){
       desk.panorama.page(name).catch(err=>{if(token===routeId)main.append(document.createTextNode(err.message));});
       return;

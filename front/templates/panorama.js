@@ -208,7 +208,10 @@ function createPanorama({$,make,select,search,table,tr,metric,esc,num,pc,unpack,
   }
   function rsi(root,data){
     const options=[['industry','申万行业'],['concept','概念指数']].filter(([k])=>Object.keys(data?.[k]?.rsi||{}).length);
-    if(!options.length)return;
+    if(!options.length){
+      root.append(make('p','empty','暂时没有满足 14 日预热要求的板块数据。'));
+      return;
+    }
     const box=make('section','panel'),bar=make('div','toolbar'),cards=make('div','cards'),body=make('div','theme-results');
     const type=select('RSI 分类',options,options[0][0]);
     const status=select('RSI 状态',[['','全部板块'],['hot','超买'],['cold','超卖'],['middle','中性']],'');
@@ -220,7 +223,7 @@ function createPanorama({$,make,select,search,table,tr,metric,esc,num,pc,unpack,
     function draw(){
       const t=data[type.value],rows=Object.entries(t.rsi).map(([name,v])=>{
         const x=v.at(-1);return {x,name,prev:v.at(-2),zone:x>70?'hot':x<30?'cold':'middle'};
-      }).sort((a,b)=>b.x-a.x);
+      }).filter(r=>Number.isFinite(r.x)).sort((a,b)=>status.value==='cold'?a.x-b.x:b.x-a.x);
       cards.innerHTML=metric('截至',t.as_of)+metric('超买',rows.filter(r=>r.zone==='hot').length)+metric('超卖',rows.filter(r=>r.zone==='cold').length)+metric('可比板块',rows.length);
       body.innerHTML=table(['板块','RSI 14','昨日','变化','状态'],rows.filter(r=>(!status.value||r.zone===status.value)&&r.name.includes(query.value.trim()))
         .map(r=>tr([esc(r.name),'<span class="theme-meter '+r.zone+'" style="--fill:'+r.x+'%">'+num(r.x)+'</span>',r.prev==null?'—':num(r.prev),r.prev==null?'—':num(r.x-r.prev),{hot:'超买',cold:'超卖',middle:'中性'}[r.zone]])));

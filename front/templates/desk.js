@@ -133,7 +133,6 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
       metric('上涨占比',b.up_ratio == null ? '—' : num(b.up_ratio,1)+'%') +
       metric('当日行情覆盖',(site.coverage ?? '—')+' <small>/ '+ (site.pool ?? '—') + '</small>'));
     root.append(stats);
-    panorama.rsi(root,d.rotation);
     panels.rotation(root,d.rotation);
     const promotion=(d.promotion||[]).slice(-15).reverse();
     if(promotion.length) {
