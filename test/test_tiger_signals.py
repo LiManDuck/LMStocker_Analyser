@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import numpy as np
 
-from src.analysis.tiger import EMEI, JIUYANG, find_signals, limit_flags
+from src.analysis.tiger import BASE_VERSIONS, EMEI, JIUYANG, PARAMS, find_signals, limit_flags
 from src.analysis.tiger_study import add_month, observe, rank_rows, totals
 from src.data.history_fetcher import StockHistory
 
@@ -29,7 +29,7 @@ def daily(gap=10, n=40):
 
 
 def signals(h, key=JIUYANG, calendar=None):
-    return find_signals(key, h.code, h, calendar, limits=limit_flags(h.code, h, snapshot=False))
+    return find_signals(key, h.code, h, calendar, version=BASE_VERSIONS[key], limits=limit_flags(h.code, h, snapshot=False))
 
 
 def observed(h, dates=None):
@@ -150,3 +150,62 @@ class TigerOutcomes(unittest.TestCase):
         self.assertEqual(stats["all"]["signals"], 2)
         self.assertEqual(stats[EMEI]["signals"], 2)
         self.assertEqual(stats[JIUYANG]["signals"], 1)
+
+
+class TigerV2(unittest.TestCase):
+    def scenario(self, key, gap=10):
+        h = daily(gap)
+        b = 61 + gap
+        h.volumes[b] = 300.
+        if key == EMEI:
+            h.highs[61:b] = 10.7
+            h.lows[61:b] = 10.3
+            h.highs[b] = 12.10
+        return h
+
+    def test_two_types_shared_min_max_days(self):
+        for key in (JIUYANG, EMEI):
+            for gap, expected in [(9, False), (10, True), (90, True), (91, False)]:
+                h = self.scenario(key, gap)
+                self.assertEqual(bool(find_signals(key, h.code, h)), expected, (key, gap))
+                h.volumes[0] = h.volumes[60]
+                self.assertFalse(find_signals(key, h.code, h))
+
+    def test_second_volume_and_seven_percent_intraday(self):
+        h = self.scenario(JIUYANG)
+        h.volumes[71] = 299.99
+        self.assertFalse(find_signals(JIUYANG, h.code, h))
+        h.volumes[71] = 300.
+        h.highs[65] = 10.5 * 1.07
+        self.assertFalse(find_signals(JIUYANG, h.code, h))
+        h.highs[65] -= .001
+        self.assertTrue(find_signals(JIUYANG, h.code, h))
+
+    def test_body_cannot_replace_long_wicks(self):
+        h = self.scenario(EMEI)
+        v = find_signals(EMEI, h.code, h)[0].values
+        self.assertEqual((v['upper_days'], v['lower_days']), (10, 10))
+        h.opens[61:69] = h.highs[61:69]
+        self.assertFalse(find_signals(EMEI, h.code, h))
+        h.opens[68] = h.closes[68]
+        self.assertTrue(find_signals(EMEI, h.code, h))
+        h.lows[71] = 9.99
+        self.assertFalse(find_signals(EMEI, h.code, h))
+
+    def test_optional_parameter_and_strict_rise(self):
+        from copy import deepcopy
+        params = deepcopy(PARAMS['E2'])
+        h = self.scenario(EMEI)
+        h.closes[60] = 10.8
+        params['anchor']['close_rule'] = 8.
+        self.assertFalse(find_signals(EMEI, h.code, h, params=params))
+        h.closes[60] += .01
+        self.assertTrue(find_signals(EMEI, h.code, h, params=params))
+        params['anchor']['close_rule'] = 9.
+        self.assertFalse(find_signals(EMEI, h.code, h, params=params))
+        h.closes[60] = 11.
+        params['box']['amplitude_min_pct'] = 4.
+        self.assertFalse(find_signals(EMEI, h.code, h, params=params))
+        params['box']['amplitude_min_pct'] = None
+        self.assertTrue(find_signals(EMEI, h.code, h, params=params))
+        self.assertEqual(PARAMS['E2']['box']['amplitude_min_pct'], 3.)
