@@ -45,7 +45,7 @@ function createEvidence({make,select,table,tr,esc,num,pc,ensureChart}) {
   }
   function rowsTable(points,goal,first='分组') {
     return table([first,'信号','有效日','完整','命中',goal,'净收益笔数','净正率','净中位数','下十分位','平均超额','净均值'],
-      points.map(p=>tr([esc(p.label)+(p.is_base?' · 基线':''),p.signals,p.days??'—',p.n,p.wins,
+      points.map(p=>tr([esc(p.label)+(p.is_base?' · 基线':''),p.signals,p.valid_days??p.days??'—',p.n,p.wins,
         '<b>'+percent(p.win)+'</b>',p.returns??p.n,percent(p.positive_rate),pc(p.median),pc(p.tail),pc(p.excess),pc(p.mean)],p.is_base?'selected':'')));
   }
   function chart(host,points,goal) {

@@ -1,6 +1,6 @@
 {
   "run": "rank-p5-20261216",
-  "tiger_run": "tiger-20261220",
+  "tiger_run": "tiger-v2-20261220",
   "overrides": {
     "weak_to_strong": "weak-next-20261216",
     "offensive_intraday": "pulse-short-20261216",
@@ -18,8 +18,8 @@
     "offensive_intraday": "T9",
     "index_rebound": "B2",
     "railroad_strategy": "v3a",
-    "tiger_capture": "J1",
-    "tiger_strategy": "E1",
+    "tiger_capture": "J2",
+    "tiger_strategy": "E2",
     "weak_to_strong": "R2a"
   },
   "reference_runs": {

@@ -40,6 +40,10 @@ class Variant:
     cooldown: int = 1
 
     def config(self, key):
+        if self.style == 'tiger':
+            from .tiger import PARAMS
+            from copy import deepcopy
+            return deepcopy(PARAMS[self.tag])
         if self.style=='short':
             from .strategies.offensive_intraday.short import CONFIGS
             return CONFIGS[self.tag]
@@ -288,7 +292,7 @@ def weak_score(gap, boards, ratio):
 def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction=None, legs=None, calendar=None):
     if version.style == "tiger":
         from .tiger import find_signals
-        return find_signals(key, code, h, calendar=calendar)
+        return find_signals(key, code, h, calendar=calendar, version=version.tag)
     if version.style=='rank':
         parent = next(v for v in VARIANTS[key] if v.tag == BASE[key])
         rows = events(key,parent,code,h,bench,lookup,minutes,auction,legs)
@@ -357,11 +361,11 @@ def active_versions(keys):
         if k not in VARIANTS:
             continue
         tag = configured[k]
-        if k in (CAP, TIGER) and tag in ('J1', 'E1'):
-            from .tiger import VERSIONS, NOTES
-            if tag != VERSIONS[k]:
+        if k in (CAP, TIGER) and tag in ('J1', 'E1', 'J2', 'E2'):
+            from .tiger import VERSIONS, BASE_VERSIONS, NOTE_BY_TAG
+            if tag not in (VERSIONS[k], BASE_VERSIONS[k]):
                 raise ValueError(f"Tiger 分支与版本不匹配 {k} {tag}")
-            selected[k] = Variant(tag, NOTES[k], style='tiger')
+            selected[k] = Variant(tag, NOTE_BY_TAG[tag], style='tiger')
         elif k == PULSE and tag in TESTS:
             selected[k] = Variant(tag, TESTS[tag][0], style='short')
         else:
@@ -375,6 +379,10 @@ def describe(key, v):
                           for k, label in (("resist","抗跌"),("attack","横盘进攻"),("follow","跟涨")))
     if key in (TIGER, CAP) and "target" in v:
         action = '二板确认' if key == CAP else f"首次触及 {v['trigger_price']:.2f}"
+        if key == CAP and v.get('b_vol_ratio') is not None:
+            action += f" · 二板量 {v['b_vol_ratio']:.2f} 倍 · 盘中最大涨幅 {v['max_intraday_pct']:.2f}%"
+        if key == TIGER and v.get('amplitude_pct') is not None:
+            action += f" · 振幅均值 {v['amplitude_pct']:.2f}% · 上下影各 {v['upper_days']}/{v['lower_days']} 日"
         record = ' · 60 日天量' if v.get('volume_record') else ''
         return (f"首板 {v['a_date']} · 量比 {v['vol_ratio']:.2f} 倍{record} · "
                 f"整理 {int(v['interval'])} 日 · {action} · 倍价 {v['target']:.2f}")

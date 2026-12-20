@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from front.study import pack
-from front.tiger import publish, validate
+from front.tiger import publish, validate, validate_experiment, validate_windows
 from src.analysis.tiger import JIUYANG, EMEI, VERSIONS
 from src.analysis.tiger_study import rank_rows, totals
 from src.analysis.research_signals import active_versions
@@ -56,3 +56,32 @@ class TigerExportTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(self.summary,self.rows+self.rows[:1])
 
+
+    def test_comparison_and_sweep_integrity(self):
+        summary = dict(self.summary, universe=30, stocks=26)
+        sweeps = {tag:[dict(factor="anchor.record_gt", points=[
+            dict(is_base=True, years={"2026":summary["totals"][key]}, **summary["totals"][key])
+        ])] for key,tag in VERSIONS.items()}
+        validate_experiment(summary, summary, sweeps)
+        with self.assertRaises(ValueError):
+            validate_experiment(summary, dict(summary, stocks=25), sweeps)
+        sweeps[VERSIONS[JIUYANG]][0]["points"][0]["wins"] += 1
+        with self.assertRaises(ValueError):
+            validate_experiment(summary, summary, sweeps)
+
+    def test_anchor_history_in_price_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"600001.bin"
+            pack(path, [list(range(160))])
+            validate_windows(path, [(60, 151)])
+            with self.assertRaises(ValueError):
+                validate_windows(path, [(59, 150)])
+            with self.assertRaises(ValueError):
+                validate_windows(path, [(61, 160)])
+
+    def test_active_parameters_isolated(self):
+        current = active_versions(VERSIONS)
+        first = current[JIUYANG].config(JIUYANG)
+        self.assertEqual(first['box']['intraday_lt_pct'],7.)
+        first['box']['intraday_lt_pct'] = None
+        self.assertEqual(current[JIUYANG].config(JIUYANG)['box']['intraday_lt_pct'],7.)
