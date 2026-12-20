@@ -16,7 +16,8 @@ from run_minute_study import SOURCE, STUDIES
 from src.analysis.factor_report import PERIODS, COST, write_json
 from src.analysis.price_exit import cents, first_touch
 from src.analysis.reliability import wilson, score_grade
-from src.analysis.strategies.offensive_intraday.short import TESTS, CONFIGS, features, score
+from src.analysis.strategies.offensive_intraday.short import TESTS, CONFIGS, features, score, WaveConfig
+from src.analysis.strategies.offensive_intraday import wave
 from src.data.minute_archive import DAILY_SOURCE, STOCK, archive, raw_daily, historical_minutes
 from src.data.history_fetcher import StockHistory
 
@@ -90,7 +91,26 @@ def compute(item):
     o,h,l,c,v=map(np.asarray,a)
     stock=StockHistory(code,c,v,h,l,o,dates)
     events=[]
-    for i,values in features(code,stock,bars,raw,calendar=market):
+    def groups():
+        yield None,{tag:cfg for tag,cfg in CONFIGS.items() if not isinstance(cfg,WaveConfig)}
+        families={}
+        for tag,cfg in CONFIGS.items():
+            if isinstance(cfg,WaveConfig):
+                families.setdefault(cfg.rules,{})[tag]=cfg
+        cached_inputs={}
+        for rules,variants in families.items():
+            key=wave.bounds(rules)
+            if key not in cached_inputs:
+                cached_inputs[key]={d:wave.candidates(b,rules) for d,b in bars.items()}
+            yield {d:wave.evaluate(data,rules) for d,data in cached_inputs[key].items()},variants
+
+    def all_features():
+        for prepared,variants in groups():
+            for i,values in features(code,stock,bars,raw,calendar=market,prepared=prepared):
+                yield i,values,variants
+
+    observations={}
+    for i,values,variants in all_features():
         day=dates[i]
         t=pos.get(day)
         if t is None:
@@ -99,9 +119,11 @@ def compute(item):
             values['eligible_three']=False
         if not values['eligible_three'] and not values['pairs']:
             continue
-        scores={tag:s for tag,cfg in CONFIGS.items() if (s:=score(values,cfg)) is not None}
+        scores={tag:s for tag,cfg in variants.items() if (s:=score(values,cfg)) is not None}
         if scores:
-            events.append([day,code,values,scores,observe(market[t+1:t+4],raw,bars)])
+            if day not in observations:
+                observations[day]=observe(market[t+1:t+4],raw,bars)
+            events.append([day,code,values,scores,observations[day]])
     write_json(cached,events)
     return events
 
@@ -187,7 +209,7 @@ def run(name,jobs,prepare):
         print(tag,len(trades),[(g['three']['n'],g['three']['hit']) for g in [periods[k] for k in ('train','validation','test')]])
     summary=dict(run=name,strategy=KEY,pulse_short=True,periods=PERIODS,start='2023-08-25',end='2026-08-06',
                  digest=digest,minute_digest=sha.hexdigest(),raw_digest=DAILY_SOURCE,stocks=len(pool),versions=versions,
-                 cost=COST,entry_rule='next_open',selected='T10',reason='T10 当日与 T11 近三日独立排名，T9 保留作同段对照。高换手、尾盘回落和样本量需分开检验')
+                 cost=COST,entry_rule='next_open',selected='W1',reason='W1 当日与 W3 近三日分别排名。整段量、波内和波后回吐均要通过。保留 T10、T11 同池对照，样本有限')
     write_json(root/KEY/'summary.json',summary)
     db.execute("INSERT OR REPLACE INTO meta VALUES('pulse_short',?)",(json.dumps(summary),))
     db.commit()

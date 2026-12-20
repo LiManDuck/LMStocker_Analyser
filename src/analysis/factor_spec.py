@@ -70,6 +70,10 @@ def score_spec(key, tag, style):
     if style=='short':
         from .strategies.offensive_intraday.short import DAY, CONFIGS
         cfg=CONFIGS[tag]
+        if hasattr(cfg,'rules'):
+            return dict(单波分项=['净涨幅','整段量倍数','上涨分钟量占比','波内抗跌','末端留存','确认期留存'],
+                        日强度='单波平均分 × 0.8 + 次数分 × 0.2',
+                        榜单='原始日强度 × 0.9 + 低换手奖励 10 分' if cfg.pattern=='日内连续' else '连续三日的日强度均值')
         return {**pulse_weights(cfg.pattern,cfg.turnover_score), '单日脉冲':asdict(DAY)}
     return SCORES.get(style,RAW_SCORE.get(key))
 

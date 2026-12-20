@@ -413,6 +413,11 @@ def describe(key, v):
     if key == SURGE:
         return (f"前 {v['volume_days']} 日最大量的 {v['peak_multiple']:.2f} 倍 · "
                 f"{v['attack']}–{v['finish']} 拉升 {v['minute_gain']:.2f}% · {v['angle']:.2f}°")
+    if key == PULSE and v.get('wave_days'):
+        valid=[(d,w) for d,waves in v['wave_days'].items() for w in waves if not w['rejected']]
+        d,w=max(valid,key=lambda item:item[1]['score'])
+        return (f"今日 {v['last_cnt']} 波 · 最强 {d[5:]} {w['end'][:2]}:{w['end'][2:]} "
+                f"+{w['gain']:.2f}% · 整段量 {w['ratio']:.2f} 倍 · 波后回吐 {w['after']:.0%} · 换手 {v['turnover']:.2f}%")
     if key == PULSE and 'pair_gap' in v:
         return (f"当日 {v['last_cnt']} 次 · {v['pair_start']}–{v['pair_end']} 间隔 {v['pair_gap']} 分钟 · "
                 f"双脉冲较弱一次 {v['pair_strength']:.2f}% · 强度 {v['last_force']:.1f} · 换手 {v['turnover']:.2f}%")

@@ -12,6 +12,7 @@ from ..base import StrategySignal
 from ...factor_spec import pulse_weights
 from .config import OffensiveIntradayConfig
 from .formula import window_score
+from . import wave
 from .signal import concat_window, _clock
 
 
@@ -78,6 +79,41 @@ for base,suffixes in [('T10','ij'),('T11','cd')]:
 
 CONFIGS = {k:ShortConfig(**p) for k,(_,p) in TESTS.items()}
 DAY = OffensiveIntradayConfig(strict_clock=True)
+
+
+@dataclass(frozen=True)
+class WaveConfig(ShortConfig):
+    pattern: str = '日内连续'
+    rules: wave.WaveRules = wave.WaveRules()
+    force_floor: float = 50.
+    turnover_score: bool = True
+    day_weight: float = .9
+    turn_scale: float = 12.
+
+
+for root,pattern in [('W1','日内连续'),('W3','三日累计')]:
+    for suffix,note,changes in [
+        ('','三分钟整段放量，上涨分钟量占比、波内回撤与随后五分钟回吐共同确认',{}),
+        ('a','整段放量降至 1.25 倍',dict(volume_min=1.25)),
+        ('b','整段放量升至 2.5 倍',dict(volume_min=2.5)),
+        ('c','确认期回吐上限收紧到 45%',dict(after_max=.45)),
+        ('d','确认期回吐上限放宽到 85%',dict(after_max=.85)),
+        ('e','不限制波内回撤',dict(inner_max=None)),
+        ('f','不限制上涨分钟量占比',dict(up_share_min=0.)),
+        ('g','仅要求 3 分钟间隔',dict(spacing=3)),
+        ('h','只取消峰后回吐硬过滤',dict(after_max=None)),
+        ('i','不设整段放量下限',dict(volume_min=0.)),
+        ('j','波内回撤上限 35%',dict(inner_max=.35)),
+        ('k','整段涨幅升至 3%',dict(gain_min=3.)),
+        ('l','整段涨幅降至 2%',dict(gain_min=2.)),
+        ('m','不限制拉升末端回吐',dict(end_max=None)),
+    ]:
+        cfg=WaveConfig(pattern=pattern,pair_gain=0.,rules=wave.WaveRules(**changes))
+        CONFIGS[root+suffix]=cfg
+        TESTS[root+suffix]=(pattern+' · '+note,{})
+    for suffix,n in [('p',5),('q',10)]:
+        CONFIGS[root+suffix]=WaveConfig(pattern=pattern,pair_gain=0.,seal_days=n)
+        TESTS[root+suffix]=(pattern+f' · 信号前 {n} 日内有收盘涨停',{})
 
 
 def day_force(bar):
@@ -154,7 +190,7 @@ def prior_boards(h,i,raw,calendar,market_pos,positions):
                 board_exact=bool(hits and hits[0][1] in raw))
 
 
-def features(code,h,bars,raw,snapshots=(),calendar=None):
+def features(code,h,bars,raw,snapshots=(),calendar=None,*,prepared=None):
     if not is_main_board_code(code) or not bars:
         return
     days=h.dates
@@ -162,7 +198,7 @@ def features(code,h,bars,raw,snapshots=(),calendar=None):
     if calendar is None:
         calendar=days
     market_pos={d:i for i,d in enumerate(calendar)}
-    force={d:day_force(b) for d,b in bars.items() if d in positions}
+    force={d:f for d,f in prepared.items() if d in positions} if prepared is not None else {d:day_force(b) for d,b in bars.items() if d in positions}
     last=max(raw,default='')
     estimates=live_float(code,[d for d in force if d>last],raw,snapshots) if max(force,default='')>last else {}
     for d,z in force.items():
@@ -210,8 +246,11 @@ def features(code,h,bars,raw,snapshots=(),calendar=None):
         amplitude=(h.highs[i]-h.lows[i])/h.closes[i-1]*100
         flat=abs(gain)<=1.5 and amplitude<=4 and vols[i]<=vols[i-1]*.85
         pairs3=[[b['force'],gap,gain] for b in (a,y,z) for gap,gain,*_ in b.get('pairs',[])]
+        if prepared is not None and not any(t.get('pairs') for t in (a,y,z)):
+            continue
+        wave_days={t:force[t]['waves'] for t in window if force.get(t)} if prepared is not None else None
         board=prior_boards(h,i,raw,calendar,market_pos,positions)
-        yield i,dict(**board,complete_three=a.get('force') is not None and all(force.get(t) is not None for t in window),prior_force=a['force'],pairs3=pairs3,eligible_three=eligible_three,pairs=z['pairs'],window_dates=','.join(window),cnt=a['cnt']+y['cnt']+z['cnt'],prev_cnt=y['cnt'],
+        yield i,dict(**board,**({'wave_days':wave_days} if wave_days is not None else {}),complete_three=a.get('force') is not None and all(force.get(t) is not None for t in window),prior_force=a['force'],pairs3=pairs3,eligible_three=eligible_three,pairs=z['pairs'],window_dates=','.join(window),cnt=a['cnt']+y['cnt']+z['cnt'],prev_cnt=y['cnt'],
                      last_cnt=z['cnt'],prior_cnt=a['cnt'],prev_force=y['force'],last_force=z['force'],
                      last_clock=z['last_clock'],retention=z['retention'],pullback=z['pullback'],
                      max_zf=z['max_zf'],flat=bool(flat),float_cap=round(float(cap),4),float_asof=asof,
@@ -227,8 +266,10 @@ def score(v,cfg):
         if t<cfg.min_attacks or v['last_force']<cfg.force_floor or v['float_cap']>cfg.cap or v['turnover']>cfg.turn_max:
             return None
         best=max((gain for gap,gain,*_ in v['pairs'] if gap<=cfg.pair_minutes),default=0.)
-        if best+1e-9<cfg.pair_gain:
+        if best<=0 or best+1e-9<cfg.pair_gain:
             return None
+        if isinstance(cfg,WaveConfig):
+            return round(cfg.day_weight*v['last_force']+(1-cfg.day_weight)*100*max(0,1-v['turnover']/cfg.turn_scale),3)
         weights=pulse_weights(cfg.pattern,True)
         return round(weights['当日']*v['last_force'] + weights['双脉冲']*min(1,best/4)
                      +weights['频率']*min(t/4,1) + weights['留存']*np.clip(v['retention'],0,1)
@@ -278,10 +319,12 @@ def explain(values,cfg):
         gap,gain,start,end=max((p for p in pairs if p[0]<=cfg.pair_minutes),key=lambda p:p[1])
         v.update(pair_gap=gap,pair_strength=round(gain,4),pair_start=start,pair_end=end,
                  window_dates=v['window_dates'].split(',')[-1],cnt=v['last_cnt'])
+    if 'wave_days' in v:
+        v['wave_days']={d:v['wave_days'][d] for d in v['window_dates'].split(',')}
     return v
 
 
-def inputs(code,h,bars,calendar=None):
+def inputs(code,h,bars,calendar=None,tag=None):
     if not bars:
         return []
     with archive() as db:
@@ -290,12 +333,16 @@ def inputs(code,h,bars,calendar=None):
         from src.data.float_snapshot import shares_before
         snapshots=shares_before(db,code,max(bars))
         raw=raw_daily(db,code)
-    return features(code,h,bars,raw,snapshots,calendar)
+    cfg=CONFIGS.get(tag)
+    prepared=None
+    if isinstance(cfg,WaveConfig):
+        prepared={d:wave.evaluate(wave.candidates(b,cfg.rules),cfg.rules) for d,b in bars.items()}
+    return features(code,h,bars,raw,snapshots,calendar,prepared=prepared)
 
 
 def dual_signals(code,h,bars,tag,companion,calendar):
     pos={d:i for i,d in enumerate(calendar)}
-    for i,v in inputs(code,h,bars,calendar):
+    for i,v in inputs(code,h,bars,calendar,tag):
         day=h.dates[i]
         if day not in pos:
             continue
@@ -308,11 +355,13 @@ def dual_signals(code,h,bars,tag,companion,calendar):
         info=explain(v,CONFIGS[tag if today is not None else companion])
         if rolling is not None:
             info.update(window_dates=v['window_dates'],cnt=v['cnt'])
+        if 'wave_days' in v and rolling is not None:
+            info['wave_days']=v['wave_days']
         info.update(day_score=today,rolling_score=rolling,forces=[v['prior_force'],v['prev_force'],v['last_force']]
                     if valid and v['complete_three'] else [None,None,v['last_force']])
         yield StrategySignal(code,day,i,float(today if today is not None else rolling),info)
 
 
 def signals(code,h,bars,tag):
-    return [StrategySignal(code,h.dates[i],i,float(s),explain(v,CONFIGS[tag])) for i,v in inputs(code,h,bars)
+    return [StrategySignal(code,h.dates[i],i,float(s),explain(v,CONFIGS[tag])) for i,v in inputs(code,h,bars,tag=tag)
             if (s:=score(v,CONFIGS[tag])) is not None]
