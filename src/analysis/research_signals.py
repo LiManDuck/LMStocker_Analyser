@@ -285,7 +285,10 @@ def weak_score(gap, boards, ratio):
     return round(40*max(0, 1-abs(gap-2)/3) + 30*min(1, ratio/3) + 30/max(1, boards), 3)
 
 
-def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction=None, legs=None):
+def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction=None, legs=None, calendar=None):
+    if version.style == "tiger":
+        from .tiger import find_signals
+        return find_signals(key, code, h, calendar=calendar)
     if version.style=='rank':
         parent = next(v for v in VARIANTS[key] if v.tag == BASE[key])
         rows = events(key,parent,code,h,bench,lookup,minutes,auction,legs)
@@ -354,7 +357,12 @@ def active_versions(keys):
         if k not in VARIANTS:
             continue
         tag = configured[k]
-        if k == PULSE and tag in TESTS:
+        if k in (CAP, TIGER) and tag in ('J1', 'E1'):
+            from .tiger import VERSIONS, NOTES
+            if tag != VERSIONS[k]:
+                raise ValueError(f"Tiger 分支与版本不匹配 {k} {tag}")
+            selected[k] = Variant(tag, NOTES[k], style='tiger')
+        elif k == PULSE and tag in TESTS:
             selected[k] = Variant(tag, TESTS[tag][0], style='short')
         else:
             selected[k] = next(v for v in VARIANTS[k] if v.tag == tag)
@@ -365,6 +373,11 @@ def describe(key, v):
     if key == PROB:
         return " · ".join(f"{label} {v[k]:.1f}%（{v[k+'_n']} 日）"
                           for k, label in (("resist","抗跌"),("attack","横盘进攻"),("follow","跟涨")))
+    if key in (TIGER, CAP) and "target" in v:
+        action = '二板确认' if key == CAP else f"首次触及 {v['trigger_price']:.2f}"
+        record = ' · 60 日天量' if v.get('volume_record') else ''
+        return (f"首板 {v['a_date']} · 量比 {v['vol_ratio']:.2f} 倍{record} · "
+                f"整理 {int(v['interval'])} 日 · {action} · 倍价 {v['target']:.2f}")
     if key in (TIGER, CAP):
         return f"A 日 {v['a_date']} · B/A 量 {v['vol_ratio']:.2f} 倍 · B 涨幅 {v['b_change']:.2f}%"
     if key == RAIL:

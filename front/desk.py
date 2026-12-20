@@ -71,7 +71,7 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
             for key, version in versions.items():
                 if not replay_days and h.dates[-1] != day:
                     continue
-                for s in events(key, version, code, h, aligned, lookup, minutes, av.get(code), legs):
+                for s in events(key, version, code, h, aligned, lookup, minutes, av.get(code), legs, calendar=calendar):
                     if s.signal_date not in dates:
                         continue
                     if version.style=='short':
@@ -100,7 +100,10 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
                     if not stock["marks"]:
                         stock["marks"].append({"date": d, "label": "信号"})
                     if rank <= ctx.chart_top:
-                        stock["kline"] = kline_payload(h, ctx.kline_days, (10,20,250) if key == RAIL else None)
+                        window = ctx.kline_days
+                        if version.style == 'tiger':
+                            window = max(window, int(stock['values']['interval']) + 7)
+                        stock["kline"] = kline_payload(h, window, (10,20,250) if key == RAIL else None)
                         if key in MINUTE_KEYS:
                             minutes = minute_series(db, code, d, 5)
                             stock["intraday"] = [intraday_payload(minutes[t], t)
@@ -110,7 +113,7 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
                 note = version.note
                 if version.style=='short':
                     note += '。仅估算流通市值不超过 80 亿，股本取信号日或此前 90 天内的可用记录。只跟踪未来三日触板，最早下一交易日买入'
-                if key.startswith("tiger"):
+                if key.startswith("tiger") and version.style != 'tiger':
                     note = note.replace("当日量比", "B/A 量比")
                 if key == WEAK:
                     note = note.replace("当日量比", "昨日量比")

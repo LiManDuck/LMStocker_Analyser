@@ -133,7 +133,7 @@ def stock_marks(name: str, vals: Dict, hist, row: Optional[Dict] = None) -> Dict
                 return ''
 
         add(a, 'A板' + _vol_tag(a))
-        add(b or last, 'B板(信号)' + _vol_tag(b or last))
+        add(b or last, ('首次触及' if name == 'tiger_strategy' and 'target' in v else 'B板(信号)') + _vol_tag(b or last))
     elif name == 'railroad_strategy':
         add(last, '信号')
     elif name in ('market_regime_strategy', 'conditional_strength'):
