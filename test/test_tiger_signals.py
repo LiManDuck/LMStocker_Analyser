@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import numpy as np
 
-from src.analysis.tiger import BASE_VERSIONS, EMEI, JIUYANG, PARAMS, find_signals, limit_flags
+from src.analysis.tiger import ORIGINAL_VERSIONS, EMEI, JIUYANG, PARAMS, find_signals, limit_flags
 from src.analysis.tiger_study import add_month, observe, rank_rows, totals
 from src.data.history_fetcher import StockHistory
 
@@ -29,14 +29,14 @@ def daily(gap=10, n=40):
 
 
 def signals(h, key=JIUYANG, calendar=None):
-    return find_signals(key, h.code, h, calendar, version=BASE_VERSIONS[key], limits=limit_flags(h.code, h, snapshot=False))
+    return find_signals(key, h.code, h, calendar, version=ORIGINAL_VERSIONS[key], limits=limit_flags(h.code, h, snapshot=False))
 
 
 def observed(h, dates=None):
     day_list = dates or h.dates
     s = signals(h)[0]
     return observe(JIUYANG, s, "模拟", h, limit_flags(h.code, h, snapshot=False), day_list,
-                   {d: i for i, d in enumerate(day_list)})
+                   {d: i for i, d in enumerate(day_list)}, horizon=None)
 
 
 class TigerShapes(unittest.TestCase):
@@ -174,7 +174,8 @@ class TigerV2(unittest.TestCase):
     def test_second_volume_and_seven_percent_intraday(self):
         h = self.scenario(JIUYANG)
         h.volumes[71] = 299.99
-        self.assertFalse(find_signals(JIUYANG, h.code, h))
+        self.assertFalse(find_signals(JIUYANG, h.code, h, version="J2"))
+        self.assertTrue(find_signals(JIUYANG, h.code, h, version="J3"))
         h.volumes[71] = 300.
         h.highs[65] = 10.5 * 1.07
         self.assertFalse(find_signals(JIUYANG, h.code, h))

@@ -13,9 +13,10 @@ from src.data.minute_archive import DAILY_SOURCE, DB
 
 JIUYANG = "tiger_capture"
 EMEI = "tiger_strategy"
-BASE_VERSIONS = {JIUYANG: "J1", EMEI: "E1"}
-VERSIONS = {JIUYANG: "J2", EMEI: "E2"}
-VERSION_KEYS = {v: k for versions in (VERSIONS, BASE_VERSIONS) for k, v in versions.items()}
+ORIGINAL_VERSIONS = {JIUYANG: "J1", EMEI: "E1"}
+BASE_VERSIONS = {JIUYANG: "J2", EMEI: "E2"}
+VERSIONS = {JIUYANG: "J3", EMEI: "E2"}
+VERSION_KEYS = {v: k for versions in (VERSIONS, BASE_VERSIONS, ORIGINAL_VERSIONS) for k, v in versions.items()}
 EPS = 1e-9
 
 # 每份快照互不共享可变子字典。筛选阈值为 None 时关闭对应条件。
@@ -44,7 +45,9 @@ def _parameters(j, new):
     return dict(anchor=anchor, box=box, trigger=trigger, strength=strength)
 
 
-PARAMS = {tag: _parameters(key == JIUYANG, tag.endswith("2")) for tag, key in VERSION_KEYS.items()}
+PARAMS = {tag: _parameters(key == JIUYANG, not tag.endswith("1")) for tag, key in VERSION_KEYS.items()}
+# J3 仅去掉二板量能的入选限制，评分仍按连续量比计分。
+PARAMS["J3"]["trigger"]["b_volume_min"] = None
 LABELS = {
     "anchor": "起点 A", "box": "整理区间", "trigger": "触发日 B", "strength": "强度评分",
     "lookback": "A 前回看日数", "close_rule": "A 收盘涨停或严格收涨超过（%）", "first_only": "A 前一日未封板",
@@ -68,6 +71,7 @@ NOTE_BY_TAG = {
     "J1": _OLD + "两板之间有 10–100 个完整交易日，期间无涨停，各日低点不低于 A 低点的 96%，高点不高于 A 高点的 104%。",
     "E1": _OLD + "A 后至少隔一日，全程含触发日守住 A 低点，首次盘中到达 A 高点的 110% 发出信号。",
     "J2": _NEW + "两板之间无涨停，每日最高涨幅严格小于 7%，均在 A 低点的 96% 与 A 高点的 104% 之间。B 收盘涨停且成交量至少为 A 的 1.5 倍。",
+    "J3": _NEW + "两板之间无涨停，每日最高涨幅严格小于 7%，均在 A 低点的 96% 与 A 高点的 104% 之间。B 收盘涨停，二板量比只计分。",
     "E2": _NEW + "至首次触及 A 高点 110% 时不破 A 低点。中间日均高低振幅至少 3%，上影和下影各自达到昨收 0.8% 的天数分别不低于 25%。",
 }
 SCORE_BY_TAG = {
@@ -76,6 +80,7 @@ SCORE_BY_TAG = {
     "J2": "70 × 时间分 + 10 × A 量能分 + 10 × 低位分 + 10 × B/A 量能分",
     "E2": "20 × 时间分 + 20 × A 量能分 + 10 × 低位分 + 20 × 振幅分 + 30 × 双侧影线分",
 }
+SCORE_BY_TAG["J3"] = SCORE_BY_TAG["J2"]
 NOTES = {key: NOTE_BY_TAG[tag] for key, tag in VERSIONS.items()}
 SCORES = {key: SCORE_BY_TAG[tag] for key, tag in VERSIONS.items()}
 SCORE_NOTE = ("分项均限制在 0 到 1。时间分为中间日数 / 90，A 量能分为 A 量比 / 5，"

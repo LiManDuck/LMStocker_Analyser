@@ -10,6 +10,17 @@ import numpy as np
 from .tiger import JIUYANG, EMEI, VERSIONS, EPS, LABELS, PARAMS
 
 COST_PCT = .1
+HORIZON = 60
+BUCKET_LABELS = ["1 倍及以下", "超过 1 倍至不足 1.2 倍", "1.2 至不足 1.5 倍",
+                 "1.5 至不足 2 倍", "2 至不足 3 倍", "3 倍及以上"]
+
+
+def bucket_index(multiple):
+    """恰为 1 倍落首档，1.2、1.5、2、3 的边界均落较高档。"""
+    if multiple <= 1 + EPS:
+        return 0
+    return 1 + bisect_right((1.2, 1.5, 2., 3.), multiple + EPS)
+
 
 
 def add_month(day):
@@ -19,17 +30,24 @@ def add_month(day):
     return date(year, month, min(d.day, calendar.monthrange(year, month)[1])).isoformat()
 
 
-def observe(key, signal, name, h, flags, dates, index, *, version=None, benchmark=None):
-    """日历固定 D+1。触达看最高价，买入日只计形态，独立验证后续可卖日。"""
+def observe(key, signal, name, h, flags, dates, index, *, version=None, benchmark=None, horizon=HORIZON):
+    """买入当天为第 1 个交易日，停牌或缺口不跨过。horizon=None 保留原月度口径。"""
+    if horizon is not None and horizon < 2:
+        raise ValueError("观察期至少包含入场与一个可卖交易日")
     i = signal.signal_index
     begin = index[signal.signal_date] + 1
-    target = signal.values["target"]
+    anchor_target = signal.values["target"]
     row = dict(key=key, version=version or VERSIONS[key], code=signal.code, name=name,
-               day=signal.signal_date, score=signal.score, values=signal.values, target=target,
+               day=signal.signal_date, score=signal.score, values=signal.values, bars=0,
+               target=anchor_target if horizon is None else None, a_target=anchor_target,
                start=None, price=None, end=None, last=None, peak=None, peak_day=None,
-               hit_day=None, sellable_day=None, mature=False, win=None, sellable_win=None,
-               status="待开盘", entry_day=None, entry_exact=None,
-               net=None, benchmark=None, excess=None, positive=None, end_close=None)
+               sellable_peak=None, sellable_peak_day=None, mature=False, status="待开盘",
+               entry_day=None, entry_exact=None, net=None, benchmark=None, excess=None,
+               positive=None, end_close=None)
+    for prefix in ("", "a_"):
+        for field in ("hit_day", "sellable_day", "win", "sellable_win", "multiple", "bucket",
+                      "sellable_multiple", "sellable_bucket"):
+            row[prefix + field] = None
     if begin >= len(dates):
         return row
     row["entry_day"] = dates[begin]
@@ -46,28 +64,37 @@ def observe(key, signal, name, h, flags, dates, index, *, version=None, benchmar
         row["status"] = "开盘近涨停"
         return row
     start = dates[begin]
-    expiry = add_month(start)
+    if horizon is None:
+        expiry = add_month(start)
+        stop = bisect_right(dates, expiry)
+    else:
+        stop = min(len(dates), begin + horizon)
+        expiry = dates[stop - 1] if stop - begin == horizon else None
+        row["target"] = 2 * float(h.opens[i + 1])
     row.update(start=start, price=float(h.opens[i + 1]), end=expiry)
-    for k in range(begin, bisect_right(dates, expiry)):
+    for k in range(begin, stop):
         day = dates[k]
         j = i + 1 + k - begin
-        if not valid(j, day):
+        if not valid(j, day) or h.highs[j] < h.opens[j]:
             row["status"] = "区间缺口"
             return row
         high = float(h.highs[j])
+        row["bars"] += 1
         row["last"] = day
         if row["peak"] is None or high > row["peak"]:
             row.update(peak=high, peak_day=day)
-        if high >= target - EPS:
-            row["hit_day"] = row["hit_day"] or day
-            if day != start:
-                row["sellable_day"] = row["sellable_day"] or day
-    if expiry > dates[-1]:
+        if k > begin and (row["sellable_peak"] is None or high > row["sellable_peak"]):
+            row.update(sellable_peak=high, sellable_peak_day=day)
+        for prefix in ("", "a_"):
+            if high >= row[prefix + "target"] - EPS:
+                row[prefix + "hit_day"] = row[prefix + "hit_day"] or day
+                if k > begin:
+                    row[prefix + "sellable_day"] = row[prefix + "sellable_day"] or day
+    if expiry is None or expiry > dates[-1]:
         row["status"] = "提前触及" if row["hit_day"] else "观察中"
         return row
-    # 统一到满一个自然月的最后市场交易日。基准按同日起止开收盘，不另扣费用。
-    last = i + 1 + index[row["last"]] - begin
-    if h.closes[last] <= 0:
+    last = i + row["bars"]
+    if not h.closes[last] > 0:
         row["status"] = "区间缺口"
         return row
     price = float(h.closes[last])
@@ -76,8 +103,17 @@ def observe(key, signal, name, h, flags, dates, index, *, version=None, benchmar
     if benchmark is not None:
         market = round((benchmark[row["last"]][1] / benchmark[start][0] - 1) * 100, 6)
         row.update(benchmark=market, excess=round(net - market, 6))
-    row.update(mature=True, win=bool(row["hit_day"]), sellable_win=bool(row["sellable_day"]),
-               status="命中" if row["hit_day"] else "未命中")
+    for prefix in ("", "a_"):
+        reference = row[prefix + "target"] / 2
+        for phase in ("", "sellable_"):
+            if row[phase + "peak"] is None:
+                continue
+            ratio = row[phase + "peak"] / reference
+            row[prefix + phase + "multiple"] = ratio
+            row[prefix + phase + "bucket"] = bucket_index(ratio)
+        row[prefix + "win"] = bool(row[prefix + "hit_day"])
+        row[prefix + "sellable_win"] = bool(row[prefix + "sellable_day"])
+    row.update(mature=True, status="命中" if row["win"] else "未命中")
     return row
 
 
@@ -109,7 +145,21 @@ def summarize(rows):
     n = len(complete)
     net = [r["net"] for r in complete if r.get("net") is not None]
     extra = [r["excess"] for r in complete if r.get("excess") is not None]
-    return dict(tail=round(float(np.quantile(net, .1)), 5) if net else None, returns=len(net),
+    extras = {}
+    for prefix in ("", "sellable_", "a_", "a_sellable_"):
+        bins = [0] * len(BUCKET_LABELS)
+        for r in complete:
+            bucket = r.get(prefix + "bucket")
+            if bucket is not None:
+                bins[bucket] += 1
+        extras[prefix + "buckets"] = bins
+    anchor_wins = sum(bool(r.get("a_win")) for r in complete)
+    anchor_sellable = sum(bool(r.get("a_sellable_win")) for r in complete)
+    return dict(**extras, a_wins=anchor_wins, a_win=round(anchor_wins * 100 / n, 4) if n else None,
+                a_sellable=anchor_sellable, a_sellable_win=round(anchor_sellable * 100 / n, 4) if n else None,
+                open_limit=sum(r["status"] == "开盘近涨停" for r in rows),
+                a_early=sum(r["status"] in ("观察中", "提前触及") and bool(r.get("a_hit_day")) for r in rows),
+                tail=round(float(np.quantile(net, .1)), 5) if net else None, returns=len(net),
                 mean=round(fmean(net), 5) if net else None, median=round(median(net), 5) if net else None,
                 positive_rate=round(100 * sum(x > 0 for x in net) / len(net), 4) if net else None,
                 excess=round(fmean(extra), 5) if extra else None,

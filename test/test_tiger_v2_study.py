@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 
 from src.analysis.strategies.base import StrategySignal
-from src.analysis.tiger import BASE_VERSIONS, EMEI, JIUYANG, Limits, PARAMS, VERSIONS
+from src.analysis.tiger import ORIGINAL_VERSIONS, EMEI, JIUYANG, Limits, PARAMS, VERSIONS
 from src.analysis.tiger_study import observe, rank_rows, summarize, sweep_grid, sweep_plans
 
 
@@ -25,13 +25,13 @@ class StudyV2Test(unittest.TestCase):
     def test_net_at_one_month_and_benchmark(self):
         s, h, flags, days, market = self.scenario()
         idx = {d: i for i, d in enumerate(days)}
-        r = observe(EMEI, s, "样本", h, flags, days, idx, version="E1", benchmark=market)
+        r = observe(EMEI, s, "样本", h, flags, days, idx, version="E1", benchmark=market, horizon=None)
         self.assertEqual((r["end"], r["last"]), ("2026-02-28", "2026-02-27"))
         self.assertEqual((r["net"], r["benchmark"], r["excess"]), (29.9, 5., 24.9))
         self.assertFalse(r["win"])
         self.assertTrue(r["positive"])
         self.assertEqual(summarize([r])["positive_rate"], 100.)
-        pending = observe(EMEI, s, "样本", h, flags, days[:-1], idx, benchmark=market)
+        pending = observe(EMEI, s, "样本", h, flags, days[:-1], idx, benchmark=market, horizon=None)
         self.assertIsNone(pending["net"])
         self.assertIsNone(summarize([pending])["excess"])
         self.assertEqual(summarize([pending])["returns"], 0)
@@ -48,7 +48,7 @@ class StudyV2Test(unittest.TestCase):
                 copy[section][name] = v
                 self.assertEqual(snapshot, copy)
                 self.assertNotEqual(snapshot, base)
-            self.assertNotEqual(base, PARAMS[BASE_VERSIONS[key]])
+            self.assertNotEqual(base, PARAMS[ORIGINAL_VERSIONS[key]])
 
     def test_summary_nulls_are_not_zero(self):
         outcome = dict(mature=True, win=False, sellable_win=False, key=JIUYANG, day="2026-06-15",

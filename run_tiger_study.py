@@ -14,10 +14,10 @@ from config.stock_universe import get_strategy_stocks, is_main_board_code, symbo
 from front.study import pack
 from src.analysis.factor_report import write_json
 from src.analysis.tiger import (
-    JIUYANG, EMEI, NOTE_BY_TAG, SCORE_BY_TAG, SCORE_NOTE, BASE_SCORE_NOTE,
+    JIUYANG, EMEI, NOTE_BY_TAG, SCORE_BY_TAG, SCORE_NOTE,
     VERSIONS, BASE_VERSIONS, PARAMS, LABELS, Scan, _anchor, _features, _snapshot, limit_flags,
 )
-from src.analysis.tiger_study import COST_PCT, observe, rank_rows, sweep_plans, sweep_results, totals
+from src.analysis.tiger_study import COST_PCT, HORIZON, BUCKET_LABELS, observe, rank_rows, sweep_plans, sweep_results, totals
 from src.data.history_fetcher import StockHistory, local_history
 from src.data.minute_archive import DAILY_SOURCE
 from src.data.observations import CACHE
@@ -53,7 +53,7 @@ def describe_example(scan, code, key, name, start, day, matched, tag):
         text = (f"A 低点 {v['a_low']:.2f}，期间最低 {v['min_low']:.2f}。"
                 f"触发价 {v['trigger_price']:.2f}，当日最高 {v['b_high']:.2f}。"
                 "按首次触及规则处理，不等上影线后再次突破。")
-    if tag.endswith("2"):
+    if not tag.endswith("1"):
         if not v["volume_record"]:
             text += "A 量未超过前 60 日最大量。"
         if key == JIUYANG:
@@ -219,7 +219,8 @@ def run(out):
                         r = observe(key, signal, name, h, flags, dates, market, benchmark=market_prices)
                         paths[token] = {field: r[field] for field in (
                             "key", "code", "day", "start", "status", "mature", "win", "sellable_win",
-                            "net", "excess")}
+                            "net", "excess", "bucket", "sellable_bucket", "a_bucket", "a_sellable_bucket",
+                            "a_win", "a_sellable_win", "a_hit_day")}
                     experiments[key][factor, value].append(dict(paths[token], score=signal.score))
         if anchors:
             first = max(0, h.dates.index(min(anchors)) - 60)
@@ -238,7 +239,7 @@ def run(out):
                        current=len(current), coverage=dict(counts), versions=version_map, baseline=baseline,
                        notes={k: NOTE_BY_TAG[tag] for k,tag in version_map.items()},
                        scores={k: SCORE_BY_TAG[tag] for k,tag in version_map.items()},
-                       score_note=BASE_SCORE_NOTE if baseline else SCORE_NOTE,
+                       score_note=SCORE_NOTE, horizon=HORIZON, bucket_labels=BUCKET_LABELS,
                        params=PARAMS, labels=LABELS, cost=COST_PCT, totals=totals(records),
                        years={y: totals([r for r in records if r["day"].startswith(y)]) for y in years},
                        examples=sorted(diagnostics, key=lambda x: x["day"]))
@@ -256,7 +257,7 @@ def run(out):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--run", default="tiger-v2-" + date.today().strftime("%Y%m%d"), help="新的冻结研究批次名")
+    parser.add_argument("--run", default="tiger-v3-" + date.today().strftime("%Y%m%d"), help="新的冻结研究批次名")
     parser.add_argument("--report-only", action="store_true", help="仅读取已有冻结批次生成文档，不再回测")
     args = parser.parse_args()
     if not args.run.startswith("tiger-") or Path(args.run).name != args.run:
