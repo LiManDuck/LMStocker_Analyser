@@ -42,7 +42,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     astra_index:[22,[20],'宽度信号'], astra_repair:[12,[5],'分歧修复']
   };
   if(tiger)presets[key]=[18,[],rejected?'未通过':emei?'首次触及':'二板确认'];
-  const [before,averages,signal]=presets[key]||[20,[5,20],'信号'];
+  const [before,averages,signal]=row.waveCase?[8,[],'复核日 · 未达双波']:presets[key]||[20,[5,20],'信号'];
   const surge=key==='bottom_surge',pulse=key==='offensive_intraday', rebound=key==='index_rebound', minute=pulse||rebound||surge;
   const relative=strategyNeedsBenchmark(key);
   const days=v.window_dates?.split(',')||[];
@@ -130,9 +130,9 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     fact('近 5 日收盘板',v.board_5,' 次',0);fact('近 10 日收盘板',v.board_10,' 次',0);
     if(v.last_board)fact('上次涨停',v.last_board);
 
-    range(k.dates.indexOf(days[0]),'观察开始');
-    fact('昨日 → 今日强度',[v.prev_force,v.last_force].map(x=>num(x,1)||'—').join(' → '));
-    fact('进攻',v.cnt,' 次',0);fact('流通市值',v.float_cap,' 亿');fact('换手',v.turnover,'%');
+    if(days.length>1)range(k.dates.indexOf(days[0]),'观察开始');
+    if(v.last_force!=null)fact('昨日 → 今日强度',[v.prev_force,v.last_force].map(x=>num(x,1)||'—').join(' → '));
+    fact(v.wave_days?'窗口有效波':'原版脉冲',v.cnt,' 次',0);fact('流通市值',v.float_cap,' 亿');fact('换手',v.turnover,'%');
   } else if(rebound) {
     fact('指数下跌',v.index_drop,'%');fact('同期个股',v.stock_hold,'%');
     fact('随后拉升',v.attack_gain,'%');fact('斜率',v.attack_slope,'% / 分',3);
@@ -298,18 +298,87 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     const paths=days.map(d=>data[code+'@'+d+(rebound?'@'+v.trough+'@'+v.attack:'')]);
     if(!paths.some(Boolean))throw Error('missing data');
     const marks=j=>paths[j]?.marks?.[profile]||[];
-    if(pulse) {
-      days.forEach((d,j)=>{
-        const b=el('button','btn',d.slice(5)+' · '+(paths[j]?marks(j).length+' 次':'缺失'));
-        b.disabled=!paths[j];
-        b.onclick=()=>show(j);
-        bar.append(b);
+    const waves=j=>v.wave_days?.[days[j]]??paths[j]?.waves;
+    const modern=!!v.wave_days||row.waveCase;
+    let review=modern||(!row.short&&!row.horizon);
+    const footer=el('div','caption');
+    host.append(footer);
+    function drawWave(j,all,align){
+      const src=paths[j],list=waves(j), accepted=list.filter(w=>!w.rejected.length);
+      const quote=align(src.close),volume=align(src.volume.map(x=>x/100)),path=align(src.pct);
+      const avg=align(src.volume.map((_,i,x)=>{
+        const prev=x.slice(Math.max(0,i-20),i);
+        return prev.length<5?null:prev.reduce((a,b)=>a+b,0)/prev.length/100;
+      }));
+      const asShare=f=>num(100*f,1)+'%';
+      const hands=n=>Math.round(n).toLocaleString('zh-CN')+' 手';
+      const axis={type:'category',data:all,axisTick:{show:false},axisLine:{lineStyle:{color:'#c4d2df'}}};
+      const shade=accepted.map(w=>[{xAxis:w.start,itemStyle:{color:'#e7a44230'}},{xAxis:w.end}]);
+      chart.classList.add('wave-chart');
+      const graph=ensureChart(chart,{
+        animation:false,axisPointer:{link:[{xAxisIndex:[0,1]}]},
+        grid:[{left:53,right:15,top:28,bottom:127},{left:53,right:15,bottom:44,height:65}],
+        tooltip:{trigger:'axis',confine:true,backgroundColor:ink,borderWidth:0,textStyle:{color:'#fff',fontSize:12},
+          formatter:items=>{
+            const i=items[0]?.dataIndex;
+            if(i==null||quote[i]==null)return '此分钟无报价';
+            const result=list.find(w=>w.end===all[i]);
+            return '<b>'+clock(all[i])+'　'+num(quote[i])+' 元　'+pct(path[i])+'</b><br>成交 '+hands(volume[i])+
+              (avg[i]>0?'<br>此前均量 '+hands(avg[i])+' · '+num(volume[i]/avg[i])+' 倍':'')+
+              (result?'<br>'+(result.rejected.length?'已过滤':'有效攻击波')+' · 三分钟 '+pct(result.gain):'');
+          }},
+        xAxis:[{...axis,axisLabel:{show:false}},{...axis,gridIndex:1,axisLabel:{formatter:clock,color:'#567187',hideOverlap:true}}],
+        yAxis:[{scale:true,splitNumber:4,axisLabel:{formatter:'{value}%',color:'#567187'},splitLine:{lineStyle:{color:'#e1eaf2'}}},
+          {gridIndex:1,min:0,splitNumber:2,axisLabel:{color:'#567187',fontSize:10,formatter:x=>x>=10000?num(x/10000,1)+'万':x},splitLine:{show:false}}],
+        dataZoom:[{type:'inside',xAxisIndex:[0,1],zoomOnMouseWheel:'ctrl',moveOnMouseWheel:false},
+          {type:'slider',xAxisIndex:[0,1],bottom:3,height:14,brushSelect:false,showDetail:false}],
+        series:[{name:'分时',type:'line',data:path,symbol:'none',lineStyle:{color:blue,width:2},
+          markArea:{silent:true,data:shade},
+          markPoint:{silent:true,symbol:'circle',symbolSize:10,itemStyle:{color:'#df8719',borderColor:'#fff',borderWidth:1.5},
+            data:accepted.map((w,i)=>({coord:[w.end,path[all.indexOf(w.end)]],name:clock(w.end),
+              label:{show:true,formatter:clock(w.end),position:i%2?'bottom':'top',fontSize:11,color:'#8e500e',
+                backgroundColor:'#fff4d9',padding:[3,4],borderRadius:4}}))}},
+          {name:'分钟成交量（手）',type:'bar',xAxisIndex:1,yAxisIndex:1,barMaxWidth:16,
+            data:volume.map((value,i)=>({value,itemStyle:{color:quote[i-1]==null||quote[i]===quote[i-1]?'#99adc0':quote[i]>quote[i-1]?red:green}}))},
+          {name:'前 20 分钟均量',type:'line',xAxisIndex:1,yAxisIndex:1,data:avg,symbol:'none',lineStyle:{color:purple,width:1.6}}]
       });
-    } else if(surge)bar.append(el('b','',esc(v.attack+' → '+v.finish+' · '+num(v.angle)+'°')));
-    else bar.append(el('b','',esc(indexName)+' 跌段 → 企稳 → 个股拉升'));
-    host.append(el('div','caption',surge?'橙点标记最快的相邻一分钟，两点价差相对前一分钟收盘计算。':pulse?'以首条分钟价为零。橙点为独立脉冲，点时间可查 3 分钟涨幅和当分钟量比。每格为一个交易分钟，午休不计。':
-      '以跌段起点同归零。灰区为指数下跌，蓝线为确认时刻，橙区为个股拉升。'));
-    const last=paths.findLastIndex((path,j)=>path&&marks(j).length);
+      const full=el('button','btn','全日');
+      full.onclick=()=>{
+        graph.dispatchAction({type:'dataZoom',start:0,end:100});
+        for(const c of details.children)c.setAttribute('aria-pressed','false');
+      };
+      bar.append(full);
+      details.className='wave-list';
+      const passed=accepted.length;
+      if(!list.length)details.textContent='未出现符合候选条件的完整三分钟拉升。';
+      for(const w of [...accepted,...list.filter(w=>w.rejected.length)]){
+        const skip=w.rejected.length>0;
+        const card=el('button','wave-card'+(skip?' skipped':''),
+          '<strong>'+clock(w.start)+'–'+clock(w.end)+'　'+pct(w.gain)+'</strong><b>'+
+          (skip?'已过滤':'有效 · '+num(w.score,1)+' 分')+'</b>'+
+          '<span>成交 '+hands(w.amount/100)+' · 整段量比 '+num(w.ratio)+' 倍 · 上涨分钟占量 '+asShare(w.up)+'</span>'+
+          '<span>起点 '+num(w.base)+' → 峰值 '+num(w.peak)+' → 段末 '+num(w.close)+' · 确认最低 '+num(w.after_low)+'</span>'+
+          '<span>波内回撤 '+asShare(w.inner)+' · 段末回吐 '+asShare(w.giveback)+' · 5 分钟回吐 '+asShare(w.after)+'</span>'+
+          '<span>基准 '+w.pre_n+' 分钟均量 '+hands(w.pre/100)+' · '+clock(w.check)+' 确认</span>'+
+          (skip?'<em>'+esc(w.rejected.join(' · '))+'</em>':''));
+        card.setAttribute('aria-pressed','false');
+        card.onclick=()=>{
+          for(const c of details.children)c.setAttribute('aria-pressed',String(c===card));
+          graph.dispatchAction({type:'dataZoom',startValue:Math.max(0,all.indexOf(w.start)-8),endValue:Math.min(all.length-1,all.indexOf(w.check)+7)});
+          graph.dispatchAction({type:'showTip',seriesIndex:0,dataIndex:all.indexOf(w.end)});
+        };
+        details.append(card);
+      }
+      footer.textContent=(modern?'':'按 W1 复核，原排名不变。')+'有效 '+passed+' 波，过滤 '+(list.length-passed)+' 波。点击各段可放大。橙点仅标有效波末，价格相对首分钟归零。量柱按分钟收盘变化着色，单位为手。紫线是每分钟前最多 20 根均量，整段量比固定使用拉升前基准。回撤与回吐均按峰值减起点的价差计算。';
+    }
+    if(surge){
+      bar.append(el('b','',esc(v.attack+' → '+v.finish+' · '+num(v.angle)+'°')));
+      footer.textContent='橙点标记最快的相邻一分钟，两点价差相对前一分钟收盘计算。';
+    }else if(rebound){
+      bar.append(el('b','',esc(indexName)+' 跌段 → 企稳 → 个股拉升'));
+      footer.textContent='以跌段起点同归零。灰区为指数下跌，蓝线为确认时刻，橙区为个股拉升。';
+    }
+    const last=paths.findLastIndex((path,j)=>path&&(pulse&&review?waves(j)?.some(w=>!w.rejected.length):marks(j).length));
     requestAnimationFrame(()=>{if(host.isConnected)show(last>=0?last:paths.findLastIndex(Boolean));});
     function show(j) {
       const source=paths[j], events=marks(j);
@@ -323,7 +392,31 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
       const positions=new Map(source.times.map((t,i)=>[t,i]));
       const align=values=>all.map(t=>values[positions.get(t)]??null);
       const path=pulse||surge?{times:all,pct:align(source.pct)}:source;
-      if(pulse)Array.from(bar.children).forEach((b,x)=>b.classList.toggle('active',x===j));
+      if(pulse){
+        bar.replaceChildren();
+        details.replaceChildren();
+        days.forEach((day,i)=>{
+          const count=review&&waves(i)?waves(i).filter(w=>!w.rejected.length).length+' 波':marks(i).length+' 次';
+          const b=el('button','btn'+(i===j?' active':''),day.slice(5)+' · '+(paths[i]?count:'缺失'));
+          b.disabled=!paths[i];
+          b.onclick=()=>show(i);
+          bar.append(b);
+        });
+        if(!modern&&source.volume&&waves(j)){
+          const toggle=el('button','btn wave-toggle',review?'查看原版标记':'按 W1 复核');
+          toggle.onclick=()=>{review=!review;show(j);};
+          bar.append(toggle);
+        }
+        if(review&&source.volume&&waves(j))return drawWave(j,all,align);
+        if(modern){
+          footer.textContent='该日缺少可复核的分钟量价，未绘制攻击波。';
+          window.echarts.getInstanceByDom(chart)?.clear();
+          return;
+        }
+        chart.classList.remove('wave-chart');
+        details.className='event-strip';
+        footer.textContent='原版标记。以首条分钟价归零，橙点为当时识别的脉冲。点时间可查 3 分钟涨幅和当分钟量比。';
+      }
       const trigger=(t,label,color)=>{
         const b=el('button','event-tag',clock(t)+' '+esc(label));
         b.style.setProperty('--c',color);

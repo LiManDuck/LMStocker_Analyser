@@ -1,4 +1,4 @@
-"""只导出信号窗口的相对价格与事件，不复制整库 OHLCV。按代码末两位分片。"""
+"""只导出信号窗口的分钟量价与事件，不复制整库 OHLCV。按代码末两位分片。"""
 import argparse
 from collections import defaultdict
 from dataclasses import replace
@@ -11,6 +11,7 @@ import numpy as np
 
 from front.study import pack
 from src.analysis.research_signals import PULSE, REBOUND, SURGE
+from src.analysis.strategies.offensive_intraday import wave
 from src.analysis.strategies.offensive_intraday.config import OffensiveIntradayConfig
 from src.analysis.strategies.offensive_intraday.formula import rolling_mean, window_score
 from src.analysis.strategies.offensive_intraday.signal import _clock
@@ -38,7 +39,9 @@ def pulse_path(bar):
             events.append([times[i],round(100*(float(close[i]/close[i-3])-1),2),
                            round(float(volume[i]/avg),2) if avg>0 else 0])
         marks[name]=events
-    return dict(times=times,pct=np.round((close/close[0]-1)*100,3).tolist(),marks=marks)
+    review=wave.evaluate(wave.candidates(bar))
+    return dict(times=times,pct=np.round((close/close[0]-1)*100,3).tolist(),marks=marks,
+                close=close.tolist(),volume=volume.tolist(),waves=review['waves'] if review else None)
 
 
 def rebound_path(bar,index,values):
@@ -87,6 +90,8 @@ def live(directory,selections,include_archives=False):
     for key in (PULSE,REBOUND,SURGE):
         if key not in selections:
             continue
+        if key==PULSE:
+            requested['002561'].append((key,'2026-12-14',dict(window_dates='2026-12-14')))
         snapshots=list(selections[key].items())
         if include_archives:
             for path in (directory/key/'history').glob('????-??-??.json'):

@@ -3,7 +3,7 @@
   "tiger_run": "tiger-v3-20261221",
   "overrides": {
     "weak_to_strong": "opening-grid-20261221",
-    "offensive_intraday": "pulse-seal-20261221",
+    "offensive_intraday": "pulse-wave-20261221",
     "index_rebound": "minutes-grid-20261221",
     "bottom_volume_board": "daily-grid-20261221",
     "conditional_strength": "daily-grid-20261221",
@@ -23,7 +23,7 @@
     "bottom_volume_board": "v3a",
     "conditional_strength": "R2a",
     "market_regime_strategy": "R2b",
-    "offensive_intraday": "T10",
+    "offensive_intraday": "W1",
     "index_rebound": "B2",
     "railroad_strategy": "v3a",
     "tiger_capture": "J3",
@@ -39,7 +39,7 @@
   "reference_overrides": {
     "ref_new_stock_drawdown": "ref-s2-20261216"
   },
-  "pulse_companion": "T11",
+  "pulse_companion": "W3",
   "study_versions": {
     "weak_to_strong": "auction"
   }

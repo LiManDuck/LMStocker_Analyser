@@ -176,6 +176,18 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
     root.append(panel);
   }
 
+  function waveSummary(stock,mode) {
+    const v=stock.values;
+    if(!v?.wave_days)return stock.detail;
+    const daily=Object.entries(v.wave_days).sort(([a],[b])=>a.localeCompare(b));
+    const waves=(mode==='day'?daily.slice(-1):daily).flatMap(([d,list])=>list
+      .filter(w=>!w.rejected.length).map(w=>({...w,date:d}))).sort((a,b)=>b.score-a.score);
+    const best=waves[0];
+    if(!best)return stock.detail;
+    return (mode==='day'?'今日':'三日')+waves.length+' 波 · 最强 '+best.date.slice(5)+' '+best.end.slice(0,2)+':'+best.end.slice(2)+
+      ' · '+fmt(best.score)+' 分 · +'+fmt(best.gain)+'% · 整段量 '+fmt(best.ratio)+' 倍 · 波后回吐 '+fmt(100*best.after)+'% · 换手 '+fmt(v.turnover)+'%';
+  }
+
   function selectionTools(main, stocks, data, show) {
     if(data.strategy==='offensive_intraday'&&stocks.some(s=>s.day_rank||s.rolling_rank)){
       const bar=make('div','toolbar'),inner=make('div');
@@ -185,15 +197,20 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
         const other=mode==='rolling'?'day':'rolling';
         const eligible=stocks.filter(s=>!seals.value||s.values['board_'+seals.value]>0);
         const subset=eligible.filter(s=>s[mode+'_rank']).map(s=>({...s,score:s[mode+'_score'],rank:s[mode+'_rank'],
-          detail:(s[other+'_rank']?'另一榜第 '+s[other+'_rank']+' · ':'')+s.detail})).sort((a,b)=>a.rank-b.rank);
+          rankingTag:data.version?.split('+')[mode==='day'?0:1],
+          detail:(s[other+'_rank']?'另一榜第 '+s[other+'_rank']+' · ':'')+waveSummary(s,mode)})).sort((a,b)=>a.rank-b.rank);
         bar.replaceChildren();
-        for(const [key,label] of [['day','当天进攻强度 · T10'],['rolling','近三日强度 · T11']]){
+        const [one,three]=(data.version||'T10+T11').split('+');
+        for(const [key,label] of [['day','当天进攻强度 · '+one],['rolling','近三日强度 · '+three]]){
           const b=make('button','btn'+(key===mode?' chosen':''),label+'　'+eligible.filter(s=>s[key+'_rank']).length+' 只');
           b.setAttribute('aria-pressed',String(key===mode));b.onclick=()=>choose(key);bar.append(b);
         }
         bar.append(seals);
         seals.onchange=()=>choose(mode);
-        inner.replaceChildren(make('p','caption','近 5 / 10 日均排除信号日，只认收盘涨停。筛选保留原榜名次。'),make('p','caption',mode==='day'?'只按信号日评分。日强度 35%、双脉冲 25 分、频率 20 分、留存与低换手各 10 分。':
+        inner.replaceChildren(make('p','caption','近 5 / 10 日均排除信号日，只认收盘涨停。筛选保留原榜名次。'),make('p','caption',one.startsWith('W')?
+          (mode==='day'?'同一时段 6–30 分钟内出现两波有效拉升，日强度至少 50 分。日强度占 90%，低换手最多加 10 分。':
+          '三天中至少一天满足双波及强度要求，按三天日强度均值排序。无有效波记 0，缺日或有封板不纳入。'):
+          mode==='day'?'只按信号日评分。日强度 35%、双脉冲 25 分、频率 20 分、留存与低换手各 10 分。':
           '近三个交易日的原始强度取均值，至少一天符合双脉冲条件。零脉冲日记 0，缺分钟或三日有封板不纳入。'));
         if(!subset.length){
           inner.append(make('p','note','当前条件没有入选股票。'));show([]);return;
@@ -301,8 +318,8 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
           resist:'抗跌',attack:'横盘进攻',follow:'上涨跟随',resist_n:'下跌样本',attack_n:'横盘样本',follow_n:'上涨样本',
           shape_score:'原始强度',r5:'近 5 日涨幅 %',r20:'近 20 日涨幅 %',r60:'近 60 日涨幅 %',sigma20:'20 日波动 %',
           vol20:'20 日量比',rps120:'RPS120',rps250:'RPS250',max_drawdown_20d:'20 日回撤 %',ma20_gap:'均线乖离 %',
-          vol_ratio:'量比',bottom_pos:'首板位置',sustain_ratio:'维持倍数',open_up_pct:'高开 %',cnt:'脉冲数',
-          max_zf:'最大拉升 %',pullback:'回落 %',avg_excess_pct:'平均超额 %',break_pct:'破位 %',interval:'间隔日'};
+          vol_ratio:'量比',bottom_pos:'首板位置',sustain_ratio:'维持倍数',open_up_pct:'高开 %',cnt:v.wave_days?'有效波数':'脉冲数',
+          max_zf:'最大拉升 %',pullback:v.wave_days?'当日最大确认期回吐 %':'回落 %',avg_excess_pct:'平均超额 %',break_pct:'破位 %',interval:'间隔日'};
         const list=Object.entries(fields).filter(([k])=>typeof v[k]==='number')
           .map(([k,label])=>'<span>'+label+' <b>'+num(v[k],k.endsWith('_n')?0:2)+'</b></span>');
         body.append(make('div','attributes',list.join('')));
@@ -461,6 +478,11 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
   }
 
   const paramLabel={
+    rules:'单波条件',minutes:'拉升分钟数',pre_minutes:'波前量能窗口',pre_minimum:'最少基准分钟数',candidate_pct:'候选涨幅 %',
+    confirm_minutes:'确认分钟数',gain_min:'单波涨幅下限 %',volume_min:'整段量比下限',up_share_min:'上涨分钟量占比下限',
+    inner_max:'波内回撤上限',end_max:'段末回吐上限',after_max:'确认期回吐上限',spacing:'两波最短间隔',
+    gain_full:'涨幅满分 %',volume_full:'量比满分',count_full:'满分波数',quality_weight:'单波均分权重',
+    day_weight:'日强度权重',turn_scale:'换手奖励归零 %',wave_weights:'单波各项分值',
     pattern:'形态',cap:'流通市值上限（亿）',warm_days:'前置放量天数',min_warm:'启用放量时的倍数下限',
     turn_max:'换手上限 %',relative_max:'相对换手上限',retain:'末次脉冲保留',turnover_score:'低换手加分',
     window_days:'观察日数',window:'窗口',lookback:'回看天数',min_pulses:'窗口最少脉冲',min_last_pulses:'末日最少脉冲',
@@ -515,14 +537,15 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
     const versions=data.versions;
     const tagged=v=>({tag:v.tag,params:data.archive?.[v.tag]||{筛选:v.config,排序:{算法:v.style,去重交易日:v.cooldown}}});
     const lines=versions.map((o,i)=>{
-      const previous=versions[i-1];
+      const family=o.tag.match(/^(W[13])[a-z]$/);
+      const previous=family?versions.find(x=>x.tag===family[1]):versions[i-1];
       return '<details class="rule-version" '+(o===current?'open':'')+'><summary><b>'+esc(o.tag)+'</b>　'+note(o)+'</summary>'+
         '<p>'+esc(ranking(meta,o))+'</p>'+
         evidence.diff(previous?tagged(previous):null,tagged(o),paramLabel)+'</details>';
     });
     return '<section class="panel rules"><div class="chart-title">版本历史与参数 · '+esc(data.run)+'</div>'+
       '<p class="conditions">'+esc(meta.conditions||'')+'</p>'+
-      '<p class="caption">按批次中的版本顺序与上一行对照。高亮为发生变化的参数，展开可查看完整键值。'+
+      '<p class="caption">按批次与上一行对照，W 系列后缀版与 W1 或 W3 对照。高亮为发生变化的参数，展开可查看完整键值。'+
       (data.archive?'历史版本按冻结配置和原算法补录。':'此批次只显示原始快照字段。')+
       '相邻版本可有多处差异。'+(data.entry_rule==='same_open'?'信号当天':'信号次日')+'开盘观察，旧模拟器的持有、退出与其他板块参数不参与本页研究。</p>'+
       lines.join('')+'</section>';
@@ -611,7 +634,7 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
             (band.value==='all'||grade(r)===Number(band.value))&&
             ({all:true,first:r.rank===1,top:r.rank<=3,hit:r.first_hit>0,miss:r.first_hit===0})[scope.value]);
           const visible=hits.slice(page*30,page*30+30);
-          body.innerHTML=table(['日期','名称 / 代码','排名','强度 / 档','三日脉冲数','昨日 → 今日强度','换手','流通亿','首次触板','首次封板','次日开盘','退出 / 价格','净收益','走势'],
+          body.innerHTML=table(['日期','名称 / 代码','排名','强度 / 档',v.tag.startsWith('W')?'三日有效波数':'三日脉冲数','昨日 → 今日强度','换手','流通亿','首次触板','首次封板','次日开盘','退出 / 价格','净收益','走势'],
             visible.map((r,i)=>{
               const a=r.values;
               return tr([esc(r.day),esc(r.name)+' '+esc(r.code),r.rank,fmt(r.score)+' / '+grade(r),
@@ -654,7 +677,7 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
     if(!root.isConnected)return;
     const controls=make('div','toolbar');
     const current=run===meta.study?meta.research?.tag:null;
-    const title=v=>v.tag+(v.tag==='T11'?' · 近三日':v.tag==='T10'?' · 当天':v.tag===current?' · 主版本':v.tag===data.selected?' · 研究选择':'');
+    const title=v=>v.tag+(['W3','T11'].includes(v.tag)?' · 近三日':['W1','T10'].includes(v.tag)?' · 当天':v.tag===current?' · 主版本':v.tag===data.selected?' · 研究选择':'');
     const version=select('参数版本',data.versions.map(v=>[v.tag,title(v)]),data.versions.some(v=>v.tag===current)?current:data.selected);
     const period=select('样本期',Object.entries(years).filter(([k])=>k!=='early'||data.extended),'test');
     if(!data.entry_rule&&meta.name==='weak_to_strong')data.entry_rule='same_open';
@@ -778,5 +801,5 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
     await draw();
   }
 
-  return { panorama, tiger, overview, sectors, selectionTools, study, tracking, candles, close, unpack, history:panels.history };
+  return { panorama, tiger, overview, sectors, selectionTools, study, tracking, candles, inspect, close, unpack, history:panels.history };
 }

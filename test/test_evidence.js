@@ -33,3 +33,13 @@ test('历史曲线只纳入一个可核实的数值参数差异',()=>{
   const real=source.offensive_intraday['pulse-short-20261216'];
   assert.ok(api.contrasts({archive:real,versions:Object.keys(real).map(tag=>({tag}))}).some(g=>g.key==='筛选.turn_max'));
 });
+test('量价波的硬过滤关闭单列，不能当作零，日榜和三日榜不混算',()=>{
+  const archive=require('../docs/strategies/parameters.json').offensive_intraday['pulse-wave-20261221'];
+  const groups=api.contrasts({archive,versions:Object.keys(archive).map(tag=>({tag}))});
+  const after=groups.find(g=>g.key==='筛选.rules.after_max'&&g.items.some(x=>x.version.tag==='W1'));
+  assert.equal(after.items.map(x=>x.version.tag).join(','),'W1c,W1,W1d,W1h');
+  assert.equal(after.items.at(-1).value,null);
+  const vol=groups.find(g=>g.key==='筛选.rules.volume_min'&&g.items.some(x=>x.version.tag==='W3'));
+  assert.equal(vol.items.map(x=>x.version.tag).join(','),'W3i,W3a,W3,W3b');
+  assert.equal(vol.items[0].value,0);
+});

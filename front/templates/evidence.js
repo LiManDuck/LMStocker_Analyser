@@ -126,17 +126,17 @@ function createEvidence({make,select,table,tr,esc,num,pc,ensureChart}) {
     controls.onchange=draw;
     draw();
   }
-  // 仅将同批次、同算法且恰好有一个数值键不同的版本放在一起。
+  // 仅将同批次、同算法且恰好有一个数值键不同（含显式关闭）的版本放在一起。
   function contrasts(data) {
     const versions=data.versions.filter(v=>data.archive?.[v.tag]).map(v=>[v,flatten(data.archive[v.tag])]);
     const groups=[];
     for(const [v,base] of versions){
       for(const [key,x] of Object.entries(base)){
-        if(!Number.isFinite(x)||!key.startsWith('筛选.'))continue;
-        const matches=versions.filter(([,b])=>Number.isFinite(b[key])&&Object.keys(base).length===Object.keys(b).length&&
+        if(!(Number.isFinite(x)||x===null)||!key.startsWith('筛选.'))continue;
+        const matches=versions.filter(([,b])=>(Number.isFinite(b[key])||b[key]===null)&&Object.keys(base).length===Object.keys(b).length&&
           Object.keys(base).every(k=>k===key||JSON.stringify(base[k])===JSON.stringify(b[k])));
         if(matches[0][0]!==v||new Set(matches.map(([,b])=>b[key])).size<2)continue;
-        groups.push({key,items:matches.sort((a,b)=>a[1][key]-b[1][key]).map(([version,b])=>({version,value:b[key]}))});
+        groups.push({key,items:matches.sort((a,b)=>(a[1][key]??Infinity)-(b[1][key]??Infinity)).map(([version,b])=>({version,value:b[key]}))});
       }
     }
     return groups;
@@ -146,6 +146,7 @@ function createEvidence({make,select,table,tr,esc,num,pc,ensureChart}) {
     host.replaceChildren();
     host.hidden=!groups.length;
     if(!groups.length)return;
+    if(data.pulse_short)groups.sort((a,b)=>Number(b.key.startsWith('筛选.rules.'))-Number(a.key.startsWith('筛选.rules.')));
     const picker=select('版本因子',groups.map(({key,items},i)=>[i,(labels[key.split('.').at(-1)]||key)+' · '+items.map(x=>x.version.tag).join(' / ')]),0);
     const bar=make('div','toolbar'),body=make('div'),caption=make('p','caption');
     const short=data.pulse_short;
@@ -156,7 +157,7 @@ function createEvidence({make,select,table,tr,esc,num,pc,ensureChart}) {
       const group=groups[picker.value];
       const points=group.items.map(({version:v,value})=>{
         const s=v.periods[period],a=short?s[rank.value]:s[rank.value==='all'?'horizons':'top'][horizon];
-        return {label:v.tag+' · '+value,signals:s.signals,days:a.days,n:a.n,
+        return {label:v.tag+' · '+(value??'关闭'),signals:s.signals,days:a.days,n:a.n,
           wins:short?a.hits:a.win==null?0:Math.round(a.n*a.win/100),win:short?a.hit:a.win,
           positive_rate:a.win,median:a.median,returns:short?a.closed:a.n,tail:a.tail,excess:a.excess,mean:a.mean};
       });

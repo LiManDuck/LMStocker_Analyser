@@ -160,7 +160,7 @@ def select(ctx, keys, day, replay_days=0, history_only=False, companion=None):
                 tag=version.tag
                 if dual and key==PULSE:
                     tag+='+'+companion
-                    note+='。近三日榜取三个交易日强度均值，至少一天连续进攻，当天可无脉冲。两榜独立排序。'
+                    note=note.rstrip('。')+'。近三日榜取三个交易日强度均值，至少一天连续进攻，当天可无进攻。两榜独立排序。'
                     if not ready:
                         note+='三个交易日分钟截面不足，暂停近三日榜。'
                 result[key][d] = dict(strategy=key, version=tag, scan_date=d, count=len(stocks),

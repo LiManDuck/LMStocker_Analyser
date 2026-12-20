@@ -399,3 +399,19 @@ td code { font-family:ui-monospace,monospace; }
   .theme-curve {height:270px}
   .theme-results {max-height:294px}
 }
+
+/* 量价联动。灰色候选只用于复核，不在价格线上标记。 */
+.wave-chart { height:336px; }
+.wave-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(335px,100%),1fr)); gap:8px; font-size:12px; margin-top:8px; }
+.wave-card { cursor:pointer; text-align:left; background:#fff; border:1px solid #dfebf4; border-left:3px solid #e6a236; border-radius:7px; padding:9px 11px; font:inherit; line-height:1.7; color:#425f74; }
+.wave-card strong { color:#153958; font-size:13px; }
+.wave-card b { float:right; color:#925000; }
+.wave-card span,.wave-card em { display:block; font-style:normal; }
+.wave-card.skipped { border-left-color:#8ca1b2; background:#f1f5f8; }
+.wave-card.skipped b,.wave-card em { color:#80523b; }
+.wave-card[aria-pressed=true],.wave-card:hover { border-color:#28668a; }
+.minute-focus .btn.active { background:#1d5463; color:#fff; }
+@media (max-width:600px) {
+  .wave-chart { height:302px; }
+  .wave-card { font-size:11px; padding:7px; }
+}

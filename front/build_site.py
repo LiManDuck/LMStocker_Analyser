@@ -326,6 +326,8 @@ def main():
                     meta["cuts"] = v.get("cuts",[])
                     meta['entry_rule']=summary.get('entry_rule','next_open')
                     if summary.get('pulse_short'):
+                        meta["rank_cuts"] = {o["tag"]:o["cuts"] for o in summary["versions"]
+                                             if o["tag"] in (v["tag"],companion) and o.get("cuts")}
                         part = v["periods"]["test"]
                         meta["research"] = dict(first=part['first'],top=part['three'],tag=v["tag"],short=True,
                                                 candidate=summary["selected"], reason=summary["reason"])

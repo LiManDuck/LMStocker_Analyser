@@ -383,6 +383,7 @@
           html += '<td><button class="btn js-expand" data-i="' + i + '">展开K线</button></td></tr>';
         } else {
           const v=s.values;
+          const cuts=s.rankingTag?meta.rank_cuts?.[s.rankingTag]:payload.version===meta.research?.tag?meta.cuts:null;
           const volume=payload.source==='auction_live' && v?.prev_auction_days && v.auction_volume!=null
             ? esc(v.volume_source||'竞价')+' '+num(v.auction_volume,0)+' 手 · 前 '+num(v.prev_auction_days,0)+' 日首笔均量 '+num(v.prev_auction_avg,2)+' 手'
             : '';
@@ -391,8 +392,8 @@
             '<td><b>' + esc(s.name) + '</b>' + (s.monster?'<span class="spike" title="'+esc(s.monster[2]+' 至 '+s.monster[0])+'">历史妖股 · '+num(s.monster[1],0)+'%</span>':'')+'<div class="industry">' + esc(s.industry||'') + '</div></td>' +
             '<td class="num">' + num(s.price) + '</td>' +
             '<td class="num">' + num(s.score, 2) +
-              (meta.cuts?.length && s.score!=null && payload.version===meta.research?.tag && payload.source!=='auction_live'
-               ? ' <small>档 '+(1+meta.cuts.filter(x=>s.score>x).length)+'</small>' : '') + '</td>' +
+              (cuts?.length && s.score!=null && payload.source!=='auction_live'
+               ? ' <small>档 '+(1+cuts.filter(x=>s.score>x).length)+'</small>' : '') + '</td>' +
             '<td class="desc">' + (v?.forces?'<strong>前天 → 昨天 → 当天　'+v.forces.map(x=>x==null?'—':num(x,1)).join(' → ')+'</strong><br>':'')+esc(s.detail || '')+(v?.board_10!=null?'<div class="industry">近 5 / 10 日封板 '+v.board_5+' / '+v.board_10+' 次'+(v.last_board?' · 最近 '+esc(v.last_board)+(v.board_exact?'':'（复权估算）'):'')+'</div>':'')+'<div class="industry">'+(volume || esc((s.concepts||[]).slice(-4).join(' · ')))+'</div></td>' +
             '<td><button class="btn js-expand" data-i="' + i + '">展开K线</button></td></tr>';
         }
@@ -457,6 +458,14 @@
     main.innerHTML = '';
     main.appendChild(renderPageHead({...meta,version:data?.version || meta.version}));
     main.appendChild(renderTabs(meta, 'selection'));
+    if(meta.name==='offensive_intraday'){
+      const strip=document.createElement('div');
+      strip.className='toolbar';
+      strip.innerHTML='<button class="btn wave-case">复核徐家汇 · 2026-12-14</button><span class="caption">一波有效，一波回吐。展开选股也可对照分时量和过滤原因。</span>';
+      strip.firstChild.onclick=()=>desk.inspect({code:'002561',name:'徐家汇',day:'2026-12-14',version:'W1 形态复核',
+        values:{window_dates:'2026-12-14'},panorama:true,waveCase:true});
+      main.appendChild(strip);
+    }
     if (data && data.note) {
       var n = document.createElement('div');
       n.className = 'note';
