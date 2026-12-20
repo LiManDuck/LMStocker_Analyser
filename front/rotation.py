@@ -105,9 +105,12 @@ def industry_moves(histories,calendar,labels=None):
 
 
 def concept_moves(calendar,root=CACHE/'market'/'concept_index'):
+    from config.concepts import market_topic
     changes={}
     for path in sorted(root.glob('*.json')):
         data=json.loads(path.read_text())
+        if not market_topic(data['name']):
+            continue
         prices=data['closes']
         changes[data['name']]={d:prices[d]/prices[p]-1 for p,d in zip(calendar,calendar[1:])
                                if prices.get(p,0)>0 and prices.get(d,0)>0}

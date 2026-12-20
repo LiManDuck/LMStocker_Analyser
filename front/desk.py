@@ -2,6 +2,7 @@
 import json
 from collections import Counter, defaultdict
 
+from config.concepts import classify_boards
 from config.stock_universe import is_main_board_code
 from front.study import pack
 from front.charts import intraday_payload, kline_payload
@@ -22,6 +23,8 @@ def theme_counts(stocks):
     for s in stocks:
         if s.get("industry"):
             counts[("行业", s["industry"])] += 1
+        for t in set(s.get("topics", [])):
+            counts[("上位概念", t)] += 1
         for t in set(s.get("concepts", [])):
             counts[("板块", t)] += 1
     return counts
@@ -63,7 +66,7 @@ def select(ctx, keys, day, replay_days=0, history_only=False, companion=None):
     dates.add(day)
     result = {k: defaultdict(list) for k in keys}
     with database() as db:
-        themes = board_map(db, day)
+        themes = classify_boards(board_map(db, day))
         mapped = [themes[code] for code in ctx.universe_codes if code in themes and
                   code in ctx.history_map and ctx.history_map[code].dates[-1] == day]
         population = (len(mapped), theme_counts(mapped)) if mapped else None
@@ -125,7 +128,7 @@ def select(ctx, keys, day, replay_days=0, history_only=False, companion=None):
                     if not stock["marks"]:
                         stock["marks"].append({"date": d, "label": "信号"})
                     if rank <= ctx.chart_top:
-                        window = ctx.kline_days
+                        window = max(120, ctx.kline_days) if version.style in ('active','balanced') else ctx.kline_days
                         if version.style == 'tiger':
                             window = max(window, int(stock['values']['interval']) + 62)
                         stock["kline"] = kline_payload(h, window, (10,20,250) if key == RAIL else None)
@@ -136,6 +139,8 @@ def select(ctx, keys, day, replay_days=0, history_only=False, companion=None):
                             if key == REBOUND:
                                 stock["intraday"].append(intraday_payload(market[d], d+" 沪深300"))
                 note = version.note
+                if version.style == 'balanced':
+                    note += '。箱宽按最高价 / 最低价 − 1，日振幅按高低价差 / 昨收，波动率按收盘涨跌幅标准差。活跃度筛选版，未通过训练和验证双段收益提升标准。'
                 if version.style=='short':
                     note += '。仅估算流通市值不超过 80 亿，股本取信号日或此前 90 天内的可用记录。只跟踪未来三日触板，最早下一交易日买入'
                 if key.startswith("tiger") and version.style != 'tiger':

@@ -424,7 +424,9 @@ def main():
             'data_date': data_date,
             'universe': args.universe, 'strategies': strategies}
     logger.info('数据日期(K线最后一天): %s', data_date)
-    site.update(coverage=coverage, pool=len(codes))
+    from config.concepts import VERSION, PARENT, FINE
+    site.update(coverage=coverage, pool=len(codes),
+                taxonomy=dict(version=VERSION, parents=PARENT, fine_only=sorted(FINE - set(PARENT))))
     if family:
         site['tiger'] = family
     write_json(Path(site_path), site)

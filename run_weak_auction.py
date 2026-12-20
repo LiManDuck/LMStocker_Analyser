@@ -366,10 +366,11 @@ def main():
     if not any(x.get("name") == "weak_to_strong" for x in site.get("strategies", [])):
         log.error("请先构建含弱转强的站点，保留已有快照")
         return 1
+    from config.concepts import classify_boards
     from src.data.observations import board_map
     from src.data.selection_store import store
     with database() as db:
-        themes=board_map(db,today)
+        themes=classify_boards(board_map(db,today))
     for stock in stocks:
         stock.update(themes.get(stock['code'],{}))
     sel['themes']=desk.aggregate(stocks)

@@ -178,7 +178,7 @@ function createReview({panorama,make,select,search,table,tr,metric,menuLink,pc,f
       panel.onclick=e=>{const b=e.target.closest('[data-i]');if(b)inspect(rows[b.dataset.i],null);};
       const aggregation=make('div');
       body.replaceChildren(...(rows.length?[make('div','cards',stats(rows))]:[]),panel,aggregation);
-      panorama.history(aggregation,meta,day).catch(()=>{aggregation.textContent='概念快照暂不可用';});
+      panorama.history(aggregation,meta,day,data).catch(()=>{aggregation.textContent='概念快照暂不可用';});
     }
     if(root.isConnected)draw();
   }

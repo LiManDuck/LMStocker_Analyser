@@ -16,6 +16,7 @@ import json
 import glob
 from collections import Counter, defaultdict
 from pathlib import Path
+from config.concepts import market_topic
 from src.analysis.factor_report import write_json
 from src.data.history_fetcher import local_history
 from datetime import datetime
@@ -133,6 +134,8 @@ def sector_strength(history_map, themes, day, calendar):
             continue
         info = themes[code]
         groups["行业", info["industry"]].append(returns)
+        for tag in info.get("topics", []):
+            groups["上位概念", tag].append(returns)
         for tag in info["concepts"]:
             groups["板块", tag].append(returns)
     rows = []
@@ -185,7 +188,7 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None, themes=
         rws = d.get('rows') or []
         if not dt or not rws:
             continue
-        rws = sorted([x for x in rws if x.get('change_pct') is not None],
+        rws = sorted([x for x in rws if x.get('change_pct') is not None and market_topic(x.get('name'))],
                      key=lambda x: x['change_pct'], reverse=True)[:8]
         hot_concepts[dt] = rws
 
@@ -203,12 +206,12 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None, themes=
         if ps and (not data_date or str(d.get('date', ''))[:10] <= data_date):
             concept_periods = {
                 'date': d.get('date', ''),
-                'periods': {k: sorted([x for x in v if x.get('change_pct') is not None],
+                'periods': {k: sorted([x for x in v if x.get('change_pct') is not None and market_topic(x.get('name'))],
                                       key=lambda x: x['change_pct'], reverse=True)[:20]
                             for k, v in ps.items()},
             }
         else:
-            rows_ = sorted([x for x in (d.get('rows') or []) if x.get('change_pct') is not None],
+            rows_ = sorted([x for x in (d.get('rows') or []) if x.get('change_pct') is not None and market_topic(x.get('name'))],
                            key=lambda x: x['change_pct'], reverse=True)[:20]
             concept_periods = {'date': d.get('date', ''), 'periods': {'即时': rows_}}
 

@@ -2,7 +2,7 @@
 from collections import defaultdict
 from datetime import date
 import json
-import re
+from config.concepts import classify_boards, VERSION, GROUPS
 
 import numpy as np
 
@@ -11,10 +11,6 @@ from src.analysis.tiger import limit_flags
 from src.data.observations import board_map,database
 from .study import pack
 
-STYLE=re.compile(r'板块$|^昨日|^近[一二三五十0-9]|^连续|^高[市股]|^低[市股]|^破|^风险|^ST|^融资|^融券|'
-                 r'增持|减持|分红|预增|预减|亏损|业绩|定增|重仓|机构|调研|建仓|基金|增仓|减仓|持股|'
-                 r'沪股通|深股通|证金|社保|股东|增发|股权质押|解禁|回购|涨停|龙虎榜|指数|成份|'
-                 r'富时|标准普尔|中证|上证|深证|深成|沪深|MSCI|QFII|[大小中]盘股|市值|高送转|转债')
 
 
 def three_years(day):
@@ -49,13 +45,13 @@ def publish(root,ctx,day,keys):
     flows={}
     ready=defaultdict(int)
     with database() as db:
-        boards=board_map(db,day)
+        boards=classify_boards(board_map(db,day))
     for code,h in ctx.history_map.items():
         if not is_main_board_code(code):
             continue
         group=boards.get(code,{})
-        tags=sorted({t for t in group.get('concepts',[]) if not STYLE.search(t)})
-        info[code]=[ctx.code2name.get(code,''),group.get('industry',''),tags,group.get('as_of')]
+        tags=group.get('concepts',[])
+        info[code]=[ctx.code2name.get(code,''),group.get('industry',''),tags,group.get('as_of'),group.get('topics',[])]
         spans=monsters(h,pos,start,day)
         if spans:
             history[code]=spans
@@ -84,6 +80,6 @@ def publish(root,ctx,day,keys):
                 events[r['day']].append([r['code'],r['rank'],r.get('latest'),r.get('day_rank'),r.get('rolling_rank'),r.get('as_of')])
         flows[key]=events
     pack(root/'panorama.bin',dict(day=day,calendar=dates,limits=limits,coverage=ready,flows=flows,
-         stocks=info,history=history,start=start,first=dates[30] if len(dates)>30 else None,
+         taxonomy=VERSION,groups=GROUPS,stocks=info,history=history,start=start,first=dates[30] if len(dates)>30 else None,
          membership=max((g['as_of'] for g in boards.values()),default=None)))
     return history
