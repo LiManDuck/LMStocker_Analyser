@@ -66,7 +66,7 @@ flowchart TD
 
 | 入口 | 负责的口径 |
 |---|---|
-| [run_strategy_grid.py](../../run_strategy_grid.py) | `daily` 对照三态、底部爆量、阶段与火车轨。`auction` 当日开盘，`minutes` 近期主板，`archive` 历史分钟。后面三组复用指定日线批次 |
+| [run_strategy_grid.py](../../run_strategy_grid.py) | `daily` 对照三态、底部爆量、阶段与火车轨。`conditional` 和 `balanced` 分别冻结三态 C、V 两组。`auction` 当日开盘，`minutes` 近期主板，`archive` 历史分钟。后面三组复用指定日线批次 |
 | [run_pulse_study.py](../../run_pulse_study.py) | 信号后 3 个交易日触板、封板、可卖与退出。W1 和 W3 分开排名，逐波条件用各版本自身参数 |
 | [run_tiger_study.py](../../run_tiger_study.py) | 两分支按日、股去重，次日开盘起 60 个交易日的最高倍数分布。与旧固定期实验分开 |
 | [run_factor_study.py](../../run_factor_study.py) | 通用固定期及延长历史比较。`--compare-active` 遇当前 Tiger 或短线分时会拒绝。旧弱转强入场依批次元数据核对 |

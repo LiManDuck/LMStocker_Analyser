@@ -12,9 +12,9 @@
 
 [Tiger 总回测](https://tocker-front.limanduck.workers.dev/#/tiger) 记录 2023-12-19 至 2026-12-18 的主板全量信号。可按版本、年份、形态与原名次筛选。J3/E2 完整观察 262 笔，2 笔区间最高达到次日开盘价的 3 倍，8 笔达到 2 倍。[参数与实验规范](docs/spec/strategy_versions.md)适用于全仓。详见[总报告](docs/research/tiger-v3-20261221/README.md)和[逐笔记录](docs/research/tiger-v3-20261221/signals.csv)。
 
-[短线看盘](https://tocker-front.limanduck.workers.dev/#/sentiment) 复盘每日涨停、年度月度概念曲线和历史妖股。[主升浪总览](https://tocker-front.limanduck.workers.dev/#/trend) 按量化火车轨汇总年内信号。见[计算方法](docs/spec/panorama.md)与[新回测](docs/research/strategy-grid-20261221/README.md)。运行 `python -m scripts.refresh_tracking` 只刷新最近一个月的选股走势，`--offline` 使用本地行情。
+[短线看盘](https://tocker-front.limanduck.workers.dev/#/sentiment) 按[仓库概念表](config/concepts.json)汇总每日涨停、月度曲线和历史妖股，可切换细分概念与行业。[主升浪总览](https://tocker-front.limanduck.workers.dev/#/trend) 按量化火车轨汇总年内信号。见[计算方法](docs/spec/panorama.md)与[新回测](docs/research/strategy-grid-20261221/README.md)。运行 `python -m scripts.refresh_tracking` 只刷新最近一个月的选股走势，`--offline` 使用本地行情。
 
-[大盘轮动](https://tocker-front.limanduck.workers.dev/#/market) 可查近 20 个交易日、近 12 个月的行业和概念排名。[各策略回测](https://tocker-front.limanduck.workers.dev/#/lab) 支持按月、日、年核对原始排名与逐笔结果。普通历史选股从信号收盘观察，回测从次日开盘计算。弱转强以信号当日开盘为起点。点击股票，查看该策略的关键价位、信号和后续走势。详见[页面说明](docs/spec/frontend.md)。
+[大盘轮动](https://tocker-front.limanduck.workers.dev/#/market) 可查近 20 个交易日、近 12 个月的行业和概念排名。[超买超卖](https://tocker-front.limanduck.workers.dev/#/rsi) 独立展示行业和概念指数 RSI。[各策略回测](https://tocker-front.limanduck.workers.dev/#/lab) 支持按月、日、年核对原始排名与逐笔结果。普通历史选股从信号收盘观察，回测从次日开盘计算。弱转强以信号当日开盘为起点。点击股票，查看该策略的关键价位、信号和后续走势。详见[页面说明](docs/spec/frontend.md)。
 
 ## 策略总览
 
@@ -24,7 +24,7 @@
 | momentum_12_1 | 12-1 月动量 | 过去12个月(刨除最近1个月)经典动量，沪深300 基线调整（仅后端，前端已隐藏） |
 | momentum_12_1_weekly | 12-1 周动量 | 同上，周尺度（仅后端，前端已隐藏） |
 | fifty_two_week_high | 52周新高距离 | George-Hwang 经典变体（仅后端，前端已隐藏） |
-| conditional_strength | 三态条件强度 | 用三种市场状态下的条件成功率筛选，按过热程度重新排序，汇总行业与概念 |
+| conditional_strength | 三态条件强度 | [V1](docs/strategies/core/conditional_strength/README.md) 在三态达标后按箱宽、振幅、强涨次数与波动率过滤，保留 R2a 收益对照 |
 | tiger_capture / tiger_strategy | [Tiger 策略](docs/research/tiger-v3-20261221/README.md) | 底部双涨停 J3 与底部震荡向上 E2，按首板放量筛选，合并去重统计 60 日最高倍数分布 |
 | railroad_strategy | 量化火车轨 | 陶博士 SXHCG 公式：RPS120+RPS250 + 均线多头 + 小回撤 + 右侧趋势 |
 | market_regime_strategy | 大盘阶段分析 | 按5/10/15/30日划分大盘(下跌/震荡/上升)，选出抗跌/进攻/共振的强势票 |

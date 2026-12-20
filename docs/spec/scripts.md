@@ -187,3 +187,22 @@ python -m front.build_site --offline --require-today --strategies daily --replay
 3. `python run_tiger_study.py --run tiger-v3-20261221 --report-only` 从相应冻结数据生成逐版文档、总报告与完整 CSV。新版本换成对应研究批次名。核对分支原始笔数、重叠优先规则、每年完整样本和命中数。
 4. `config/research.json` 的 `tiger_run` 选择总回测，`versions` 中两个旧策略键映射 J3、E2。运行 `python -m front.build_site --offline --strategies daily --replay-days 250 --history-display 30 --top 40 --out ../LMStocker_front`。先核验模板、数据和分支版本，再发布。
 5. 普通日更重算最新信号和历史价格，沿用冻结研究。更新三年样本时另建批次。旧的 `run_factor_study.py` 固定期研究保留作归档，不能拿其涨幅作为 60 日最高倍数分布。执行 `node --test test/test_pattern_charts.js` 检查图表渲染逻辑。
+
+## 三态活跃度与概念维护
+
+本轮两组分别对应 `state-active-20261221` 和 `state-balanced-20261221`。复跑前指定两个未使用的批次名，示例只在价格指纹和已发布的 daily-grid 一致时复用旧分片。
+
+```bash
+python -m config.concepts
+python run_strategy_grid.py conditional --run "$NEW_ACTIVE"
+python run_strategy_grid.py balanced --run "$NEW_BALANCED"
+python -m front.study "$NEW_ACTIVE" --price-run daily-grid-20261221
+python -m front.study "$NEW_BALANCED" --price-run daily-grid-20261221
+python -m front.catalog
+```
+
+若报价已经更新，去掉第一批的 `--price-run`，第二批仅在指纹一致时复用第一批。确认结果后再调整 `config/research.json` 的日更与研究指向。字典维护见[上位概念](panorama.md#维护上位概念)，不会自动修改研究中的选股。复算当期主策略使用以下命令，旧版原件另留。
+
+```bash
+python -m front.build_site --offline --strategies daily --replay-days 250 --history-display 30 --top 40 --out ../LMStocker_front
+```
