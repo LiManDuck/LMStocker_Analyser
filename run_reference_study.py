@@ -16,6 +16,7 @@ from src.analysis.strategies.registry import STRATEGY_REGISTRY
 from src.analysis.strategies.ref_khunter.strategies import make_momentum_lookup
 from src.analysis.strategies.trailroad_strategy.rps import compute_rps_matrix, make_rps_lookup
 from src.analysis.research_signals import VARIANTS
+from src.analysis.factor_spec import reference_parameters
 from config.stock_universe import is_main_board_code
 
 
@@ -28,17 +29,6 @@ def from_snapshot(source, path):
     db.execute("INSERT INTO meta SELECT * FROM base.meta WHERE key != 'versions'")
     db.commit()
     return db
-
-
-def reference_parameters(strategy):
-    """冻结实际用到的阈值及评分字段，避免历史研究只留下回看长度。"""
-    config = dict(lookback=strategy.lookback_days)
-    if strategy.defaults:
-        config.update(条件=strategy.params, 强度字段=strategy.score_field)
-    else:
-        config.update(条件={k: v for k, v in vars(strategy).items() if not k.startswith('_') and k != 'params'},
-                      强度字段='距窗口最高收盘的比例' if strategy.name == 'fifty_two_week_high' else '超额动量')
-    return config
 
 
 def replay(source, path, listing_only=False):

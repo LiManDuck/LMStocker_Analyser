@@ -7,6 +7,7 @@ from functools import partial
 import numpy as np
 
 from .strategies.base import StrategySignal
+from .factor_spec import SCORES, heat_spec
 from .front_rank import BASE, TRAIT, EXPERIMENTS, rerank
 from .strategies.bottom_volume_board.signal import find_signals as bottom
 from .strategies.conditional_strength import conditional_signals
@@ -172,12 +173,13 @@ def heat_score(key, s, h, strict):
     # 双虎以放量突破为必要形态，限制 B/A 量比，不对 B 日施加缩量要求。
     breakout = key in (TIGER, CAP)
     ratio = s.values["vol_ratio"] if breakout else volume
-    max_rise = {RAIL: .35, REGIME: .20, WEAK: .25, PROB: .10}.get(key, .25)
-    if r20 > max_rise or r60 > (1. if key == RAIL else .6) or ratio > (2.5 if breakout else 2.):
+    p = heat_spec(key, strict)
+    max_rise = p['二十日涨幅上限']
+    if r20 > max_rise or r60 > p['六十日涨幅上限'] or ratio > p['量比上限']:
         return None
-    if strict and (r5 > (.15 if breakout else .06) or ratio > (2. if breakout else 1.1)):
+    if p['五日涨幅上限'] is not None and r5 > p['五日涨幅上限']:
         return None
-    if key == WEAK and (s.values["limit_up_10d"] > 3 or s.values["open_up_pct"] > 5):
+    if key == WEAK and (s.values["limit_up_10d"] > p['近十日板数上限'] or s.values["open_up_pct"] > p['高开上限百分数']):
         return None
     if key == BOTTOM:
         window = h.lows[s.values["board_index"]+1:i+1]
@@ -191,8 +193,8 @@ def heat_score(key, s, h, strict):
            BOTTOM: s.values.get("sustain_ratio", 0)/3}.get(key, .5)
     s.values.update(r5=round(100*r5, 2), r20=round(100*r20, 2), r60=round(100*r60, 2),
                     vol20=round(volume, 2), sigma20=round(100*volatility, 2), shape_score=s.score)
-    return (25*unit(fit) + 25*unit(1-r20/max_rise) + 20*unit(1.5-ratio/1.5)
-            + 15*unit(1-r5/.2) + 15*unit(1-volatility/.065))
+    return (p['形态']*unit(fit) + p['二十日涨幅']*unit(1-r20/max_rise) + p['量比']*unit(1.5-ratio/1.5)
+            + p['五日涨幅']*unit(1-r5/.2) + p['波动']*unit(1-volatility/.065))
 
 
 def regime_events(code, h, bench, cfg):
@@ -246,6 +248,7 @@ def intraday_events(code, h, minutes, cfg):
 
 
 def quality(signal, h, style):
+    p = SCORES.get(style)
     v, i = signal.values, signal.signal_index
     c = h.closes[i]
     def unit(x):
@@ -257,36 +260,37 @@ def quality(signal, h, style):
         strength = (c - h.lows[i]) / max(.01, h.highs[i] - h.lows[i])
         rise = c / h.closes[max(0, i-20)] - 1
         v.update(contraction=round(float(contraction), 3), support=round(float(support), 3))
-        return 35*unit(1.3-contraction) + 25*unit((support-.97)*12) + 20*unit(strength) + 20*unit(1-rise*3)
+        return p['缩量']*unit(1.3-contraction) + p['支撑']*unit((support-.97)*12) + p['收盘位置']*unit(strength) + p['二十日涨幅']*unit(1-rise*3)
     if style == "rail":
         distance = c / v["ma20"] - 1
         v["ma20_gap"] = round(float(distance)*100, 2)
-        if distance > .15:
+        if distance > p['均线乖离上限']:
             return None
-        return 40*unit((v["rps_sum"]-180)/20) + 35*unit(1-distance/.15) + 25*unit(1-v["max_drawdown_20d"]/25)
+        return p['RPS']*unit((v["rps_sum"]-180)/20) + p['贴线']*unit(1-distance/p['均线乖离上限']) + p['回撤']*unit(1-v["max_drawdown_20d"]/25)
     if style == "moderate":
         rise = c / h.closes[i-20] - 1
         v["rise20"] = round(float(rise)*100, 2)
-        if rise > .25:
+        if rise > p['二十日涨幅上限']:
             return None
-        return 40*unit(signal.score/20) + 35*unit(1-rise/.25) + 25*unit(1-abs(c/h.closes[i-5]-1)/.15)
+        return p['原始强度']*unit(signal.score/20) + p['二十日涨幅']*unit(1-rise/p['二十日涨幅上限']) + p['五日涨幅']*unit(1-abs(c/h.closes[i-5]-1)/.15)
     if style == "base":
         lows = h.lows[v["board_index"]+1:i+1]
         mid = len(lows)//2
         lift = lows[mid:].min() / lows[:mid].min() - 1
-        if lift <= 0:
+        if p['要求抬升'] and lift <= 0:
             return None
         v["lift"] = round(float(lift)*100, 2)
-        return 35*unit(lift/.06) + 30*unit(v["sustain_ratio"]/3) + 35*(1-v["bottom_pos"])
+        return p['低点抬升']*unit(lift/.06) + p['维持量']*unit(v["sustain_ratio"]/3) + p['底部位置']*(1-v["bottom_pos"])
     if style in ("gap", "auction"):
-        if style == "gap" and (v["open_up_pct"] > 4 or v["limit_up_10d"] > 3):
+        if style == "gap" and (v["open_up_pct"] > p['高开上限百分数'] or v["limit_up_10d"] > p['近十日板数上限']):
             return None
-        return weak_score(v["open_up_pct"], v["limit_up_10d"], v["vol_ratio"])
+        return weak_score(v["open_up_pct"], v["limit_up_10d"], v["vol_ratio"], style)
     return signal.score
 
 
-def weak_score(gap, boards, ratio):
-    return round(40*max(0, 1-abs(gap-2)/3) + 30*min(1, ratio/3) + 30/max(1, boards), 3)
+def weak_score(gap, boards, ratio, style='auction'):
+    p = SCORES[style]
+    return round(p['高开']*max(0, 1-abs(gap-2)/3) + p['量比']*min(1, ratio/3) + p['板数']/max(1, boards), 3)
 
 
 def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction=None, legs=None, calendar=None):

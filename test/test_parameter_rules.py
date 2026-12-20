@@ -5,7 +5,7 @@ import numpy as np
 
 from src.analysis.astra import PARAMETERS, rules
 from src.analysis.strategies.registry import STRATEGY_REGISTRY
-from run_reference_study import reference_parameters
+from src.analysis.factor_spec import reference_parameters
 
 
 class ParametersTest(unittest.TestCase):
@@ -29,3 +29,25 @@ class ParametersTest(unittest.TestCase):
         self.assertTrue(rules(f,params)['astra_repair'][3][0].all())
         self.assertEqual(PARAMETERS['astra_repair']['A4']['条件']['量比<'],1)
 
+
+    def test_registered_versions_and_immutable_snapshots(self):
+        import json
+        from front.catalog import ARCHIVE
+        from src.analysis.tiger import PARAMS, VERSION_KEYS
+        from src.analysis.astra import SOURCES
+        from src.analysis.research_signals import VARIANTS, active_versions
+        from src.analysis.factor_spec import snapshot
+        archive = json.loads(ARCHIVE.read_text())
+        self.assertFalse((set(STRATEGY_REGISTRY) | set(SOURCES)) - set(archive))
+        for key, version in active_versions(VARIANTS).items():
+            self.assertTrue(any(version.tag in tags for tags in archive[key].values()))
+        for tag, key in VERSION_KEYS.items():
+            self.assertEqual(archive[key]['tiger-v2-20261220'][tag], PARAMS[tag])
+        for k, versions in PARAMETERS.items():
+            for tag, p in versions.items():
+                actual=archive[k]['astra-a4-20261216'][tag]['筛选']
+                self.assertEqual({field:actual[field] for field in p},p)
+        sample={'tag':'P2','config':{'window':3},'style':'rank','cooldown':1}
+        one=snapshot('bottom_volume_board',sample)
+        one['排序']['评分规则']['形态']=0
+        self.assertEqual(snapshot('bottom_volume_board',sample)['排序']['评分规则']['形态'],35)

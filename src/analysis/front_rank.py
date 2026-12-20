@@ -3,6 +3,8 @@ from dataclasses import replace
 
 import numpy as np
 
+from .factor_spec import rank_spec
+
 BASE = {
     'bottom_volume_board':'v3a', 'conditional_strength':'R2a', 'market_regime_strategy':'R2b',
     'offensive_intraday':'v3', 'railroad_strategy':'v3a', 'tiger_capture':'v4',
@@ -74,30 +76,31 @@ def rerank(key,tag,signal,h,benchmark):
     stable = unit(1-(sigma-.8)/4)
     calm = unit(1-abs(recent+1)/12)
     mild = unit(1-abs(r20-4)/25)
-    score = 35*quality+30*stable+20*calm+15*mild
-    if tag=='P2' and (sigma>(4.5 if breakout else 3) or recent>6 or r20>25):
+    p = rank_spec(key, tag)
+    score = p['形态']*quality+p['稳定']*stable+p['短涨幅']*calm+p['二十日涨幅']*mild
+    if tag=='P2' and (sigma>p['波动上限百分数'] or recent>p['短涨幅上限百分数'] or r20>p['二十日涨幅上限百分数']):
         return None
     if tag=='P3':
-        if benchmark is None or not np.isfinite(benchmark[i-19:i+1]).all():
+        if benchmark is None or not np.isfinite(benchmark[i+1-p['指数均线']:i+1]).all():
             return None
-        if benchmark[i]<np.mean(benchmark[i-19:i+1]):
+        if benchmark[i]<np.mean(benchmark[i+1-p['指数均线']:i+1]):
             return None
         vol = v['vol_ratio'] if breakout else ratio
-        score = .8*score+20*unit(1-abs(vol-(1.5 if breakout else .8))/2)
+        score = p['P1比例']*score+p['量比分']*unit(1-abs(vol-p['理想量比'])/2)
     if tag in ('P4','P5'):
         raw = signal.score
         if key=='tiger_capture':
             raw = 100*unit((raw-9)/2)
         if key=='tiger_strategy':
             raw = 100*unit(raw/3)
-        score = 60*unit(raw/100)+.4*score
+        score = p['原始分']*unit(raw/100)+p['P1比例']*score
         if tag=='P5':
             span = h.highs[i]-h.lows[i]
             ranges = (h.highs[i-20:i]-h.lows[i-20:i])/h.closes[i-20:i]
-            if span>0 and span/c[-1]>1.5*np.median(ranges) and (c[-1]-h.lows[i])/span<.25:
+            if span>0 and span/c[-1]>p['振幅倍数']*np.median(ranges) and (c[-1]-h.lows[i])/span<p['收盘分位']:
                 return None
             downside = np.sqrt(np.mean(np.minimum(c[1:]/c[:-1]-1,0)**2))
-            score = .7*score+30*unit(1-downside/.035)
+            score = p['P4比例']*score+p['下行波动分']*unit(1-downside/.035)
     fields = dict(v, 原始分=signal.score, 形态分=round(quality*35,3),
                   波动率=round(sigma,3), 五日涨幅=round(r5,3), 二十日涨幅=round(r20,3))
     return replace(signal,score=round(score,4),values=fields)

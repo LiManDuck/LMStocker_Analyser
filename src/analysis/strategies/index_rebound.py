@@ -7,6 +7,7 @@ import numpy as np
 
 from config.stock_universe import is_main_board_code
 from src.data.observations import CACHE, database, minute_series
+from ..factor_spec import RAW_SCORE
 from .base import Strategy, StrategyResult, StrategySignal
 
 
@@ -135,9 +136,10 @@ def candidates(code,h,minutes,legs,cfg):
                 continue
             def unit(x):
                 return max(0.,min(1.,float(x)))
-            parts=dict(hold=20*unit(1-dip/.8),rise=25*unit(rise/2.5),
-                       slope=25*unit(slope/.6),excess=20*unit(excess/2),
-                       volume=10*unit(ratio/3))
+            weights=RAW_SCORE['index_rebound']
+            parts=dict(hold=weights['抗跌']*unit(1-dip/.8),rise=weights['拉升']*unit(rise/2.5),
+                       slope=weights['斜率']*unit(slope/.6),excess=weights['超额']*unit(excess/2),
+                       volume=weights['量比']*unit(ratio/3))
             score=round(sum(parts.values()),3)
             if d not in best or score>best[d].score:
                 v=dict(window_dates=d,industry_code=sector,fall_start=times[t-5],trough=times[t],

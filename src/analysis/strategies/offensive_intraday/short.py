@@ -9,6 +9,7 @@ import numpy as np
 from config.stock_universe import is_main_board_code
 from src.data.minute_archive import CACHE, archive, raw_daily
 from ..base import StrategySignal
+from ...factor_spec import pulse_weights
 from .config import OffensiveIntradayConfig
 from .formula import window_score
 from .signal import concat_window, _clock
@@ -164,10 +165,14 @@ def score(v,cfg):
         return None
     a,b=v['last_force'],v['prev_force']
     momentum=min(1,max(0,(a-b)/30))
-    points=.5*a+.25*b+15*momentum if cfg.pattern!='横盘' else .9*b
-    points+=10*min(1,v['warm5']/1.5)
-    if cfg.turnover_score:
-        points=.85*points+15*max(0,1-v['turnover']/8)
+    weights=pulse_weights(cfg.pattern,cfg.turnover_score)
+    points=weights['前日']*b
+    if cfg.pattern!='横盘':
+        points+=weights['当日']*a
+        points+=weights['加速']*momentum
+    points+=weights['前置量']*min(1,v['warm5']/1.5)
+    if weights['低换手'] is not None:
+        points=weights['基础比例']*points+weights['低换手']*max(0,1-v['turnover']/8)
     return round(points,3)
 
 
