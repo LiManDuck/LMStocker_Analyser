@@ -1,16 +1,16 @@
 # 策略总表
 
-[策略开发规范](../spec/strategy_versions.md) · [各策略版本参数档案](parameters.json) · [Tiger 单因子实验](../research/tiger-v2-20261220/sweeps.md)
+[策略开发规范](../spec/strategy_versions.md) · [各策略版本参数档案](parameters.json) · [Tiger 单因子实验](../research/tiger-v3-20261221/sweeps.md)
 
 按来源和用途查找。每项详情保留算法、为何修改、是否采用和逐版报告。当前限沪深主板六位 60、00 开头。指数仅作状态和对照，采集不限板别。
 
 [正式研究台](https://tocker-front.limanduck.workers.dev/) · [主策略再优化](../research/rank-p5-20261216/README.md) · [实验设计](../research/astra-20261216/design.md) · [专项核验](../research/astra-20261216/README.md) · [资料索引](../ref_proj/2026-12/README.md)
 
-[分时实验与次日入场](../research/minute-20261216/README.md)单独列出近期指数与长历史代理行情。所有策略含竞价信号均以次一交易日开盘为买点，次日才可卖。历史批次阅读时以原报告口径为准。
+[分时实验与次日入场](../research/minute-20261216/README.md)单独列出近期指数与长历史代理行情。[12 月 21 日实验](../research/strategy-grid-20261221/README.md)中竞价按信号当天开盘、其他策略按下一交易日开盘，次日才可卖。历史批次阅读时以原报告口径为准。
 
 ## 如何读分数
 
-训练为 2023-08-25 至 2025-06-30，验证为 2025 下半年，复查为 2026 年至 12 月 15 日，复查走势已看过。五日指入场后再过五个交易日。前排按原始分降序，同分按代码升序，先排再去除不可观察样本。收益必须严格为正才算胜。缺失用横线表示。
+训练为 2023-08-25 至 2025-06-30，验证为 2025 下半年，复查为 2026 年至所在批次截止日，复查走势已看过。五日指入场后再过五个交易日。前排按原始分降序，同分按代码升序，先排再去除不可观察样本。收益必须严格为正才算胜。缺失用横线表示。
 
 档 1 至 5 由每版训练分数的 20%、40%、60%、80% 分位确定，原分不同单位不能跨策略直接比较。移植、早期动量和 Astra 每日保留前十，原主策略按完整信号池分档。Wilson 区间仅作逐笔参考，另给前三 20 个交易日分块区间。少于 30 个有效日、档位空缺和跨段反转都需要谨慎。分数不是概率。
 
@@ -22,11 +22,12 @@
 
 | 策略 | 简述 | 当前状态 |
 |---|---|---|
-| [Tiger 策略](../research/tiger-v2-20261220/README.md) | [底部双涨停](core/tiger_capture/README.md) 与 [底部震荡向上](core/tiger_strategy/README.md)，同日同股去重，观察买入后一个月内触及首板价两倍 | 主策略 J2 / E2 |
+| [Tiger 策略](../research/tiger-v3-20261221/README.md) | [底部双涨停](core/tiger_capture/README.md) 与 [底部震荡向上](core/tiger_strategy/README.md)，同日同股去重，统计买入后 60 个交易日最高价倍数六档 | 主策略 J3 / E2 |
 | [三态条件强度](core/conditional_strength/README.md) | 分市场状态看相对强度能否延续 | 主策略 R2a |
-| [进攻型分时](core/offensive_intraday/README.md) | 小票连续两日进攻且末日增强，三日内能否触板 | 按需分时 T9 |
-| [止跌后进攻](core/index_rebound/README.md) | 指数急跌时抗跌，确认企稳后才拉升 | 按需分时 B2 |
-| [较顺向火车轨](core/railroad_strategy/README.md) | 高相对强度股票的有序回调 | 主策略 v3a |
+| [进攻型分时](core/offensive_intraday/README.md) | 当天与近三日分榜，筛近 5 / 10 日收盘涨停 | T10 与 T11 |
+| [底部放量异动](core/bottom_surge/README.md) | 低位日量达到前 30 日天量 2.5 倍，一分钟陡升 | 分时 M1 |
+| [止跌后进攻](core/index_rebound/README.md) | 指数急跌时抗跌，确认企稳后才拉升 | 分时 B2 |
+| [量化火车轨](core/railroad_strategy/README.md) | 高相对强度股票的有序回调 | 主策略 v3a |
 | [大盘阶段分析](core/market_regime_strategy/README.md) | 多窗口对照下跌抗跌和上涨共振 | 主策略 R2b |
 | [弱转强(竞价)](core/weak_to_strong/README.md) | 近期有板、昨日阴线、今天高开 | 主策略 R2a |
 | [底部爆量首板(埋伏)](core/bottom_volume_board/README.md) | 底部首板后量能和支撑是否延续 | 主策略 v3a |

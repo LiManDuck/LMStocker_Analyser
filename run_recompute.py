@@ -84,7 +84,8 @@ def main():
     from src.analysis.strategies.registry import get_strategy
 
     # 默认不重算分钟级策略（依赖 1 分钟数据，近期才有）
-    MINUTE = {'offensive_intraday','index_rebound'}
+    from src.analysis.research_signals import MINUTE_KEYS
+    MINUTE = set(MINUTE_KEYS)
     if args.strategies.strip().lower() == 'all':
         names = [n for n in GENERATORS if n not in MINUTE]
     else:
@@ -160,7 +161,8 @@ def main():
     ctx = BuildContext(args.out, history_map, bench_closes, {}, code2name,
                        chart_top=args.top, kline_days=args.kline_days, repo_root=ROOT,
                        universe_codes=codes, bench_dates=bench_dates)
-    selected, _ = desk.select(ctx, primary, latest, len(target), history_only=True)
+    companion=desk.read(Path(ROOT)/'config/research.json').get('pulse_companion')
+    selected, _ = desk.select(ctx, primary, latest, len(target), history_only=True,companion=companion)
     for date in target:
         need = [n for n in names if date >= per_strategy.get(n, "") and
                 (args.force or not (data/n/"history"/(date+".json")).exists())]
@@ -189,6 +191,14 @@ def main():
     site = desk.read(data/"site.json")
     quotes = set()
     for name in names:
+        if name in primary:
+            from front import replay
+            from src.data.selection_store import store
+            frames=selected[name]
+            window={d:r for d,r in frames.items() if d in target and d>=per_strategy.get(name,'')}
+            if window:
+                replay.persist(data/name,window,latest,next(iter(window.values()))['version'])
+            store(name,((d,kind,r) for d,kind,r in replay.frames(data/name,latest) if kind!='replay'))
         kept, codes_used = desk.follow(data/name, ctx, bench_dates, 35, ctx.data_date)
         quotes.update(codes_used)
         for meta in site.get("strategies", []):

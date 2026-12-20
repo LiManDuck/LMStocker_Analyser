@@ -31,13 +31,16 @@
 
 ## 当前研究基线
 
-- 先看 [文档导航](docs/README.md) 与 `config/research.json`。九个主策略键，七项日线与两项按需分时，Tiger 两键合并展示，移植参考 19 项，Astra 研究 5 项。研究选版和日更版本分开。
+- 先看 [文档导航](docs/README.md) 与 `config/research.json`。十个主策略键，七项日线与三项分时，Tiger 两键合并展示，移植参考 19 项，Astra 研究 5 项。研究选版和日更版本分开。
 - 数据获取可保留全市场名录，新增策略入口统一调用 `get_strategy_stocks`。主板截面排名必须先过滤股票池。独立脚本、参考策略、强制重算和邮件输出同样适用。
 - 日更、历史研究、通用回测复用 `src/analysis/research_signals.py`。新规则需登记新版本并保留原参数和研究批次，不按未来走势回写旧信号。2026 年走势已经看过，后续不能当作从未使用的盲测期。
 - 当日信号、回放和早盘竞价要区分来源。空结果不补旧票。不用当日收盘信息反推开盘决策，题材映射不能早于其采集日生效。观察期起点、可用日期、样本覆盖和成交假设需在页面及报告说明。
-- 复盘侧重排名与后续路径。研究参照开盘、跟踪参照收盘。亏损样本、负超额和短历史必须如实展示。
+- 复盘侧重排名与后续路径。研究参照开盘、跟踪参照收盘，竞价两者都按信号日开盘。亏损样本、负超额和短历史必须如实展示。
 
-- Tiger 统一由 `src/analysis/tiger.py` 产出两支信号。底部双涨停 J2 沿用 `tiger_capture`，底部震荡向上 E2 沿用 `tiger_strategy`。用 `run_tiger_study.py` 跑全量三年与月内首板倍价，按信号年统计，同日同股合计优先 J2。不得套用旧固定期报告或前十截断。
+- Tiger 统一由 `src/analysis/tiger.py` 产出两支信号。底部双涨停 J3 沿用 `tiger_capture`，底部震荡向上 E2 沿用 `tiger_strategy`。用 `run_tiger_study.py` 跑全量三年与买入后 60 日最高价六档分布，按信号年统计，同日同股合计优先 J3。不得套用旧固定期报告或前十截断。
+
+- 进攻型分时 T10 当天与 T11 近三日分别排名，近 5 / 10 日封板只数信号日前交易日。真实选股和回放按版本存入 `cache/selections.sqlite3`，变更策略重刷回放，历史原件不改。日更与 `python -m scripts.refresh_tracking` 默认只续最近一个月，老记录按各自更新日解释。
+- [本轮研究](docs/research/strategy-grid-20261221/README.md)与[看盘说明](docs/spec/panorama.md)记录估算口径。概念回溯只供观察，禁止进入历史排名。
 
 ## 图表和回放
 
@@ -79,7 +82,7 @@ python -m front.build_site --strategies tiger_capture --universe main_board \
 
 - 日K缓存：`cache/history_deep/`（腾讯 fqkline，800 根/只）；缓存校验「最后一根K线落后>2天」→ 自动重取；日更 `--force-history` 全量重拉。
 - 历史选股：`data/<策略>/history/<数据日>.json`（不删除）；`changes.json` 近 N 日命中矩阵。
-- 前端 SPA 位于 `front/templates/{index.html,app.js,desk.js,patterns.js,review.js,evidence.js,tiger.js,style.css}`，ECharts 在 vendor。前端修改先改模板再构建相邻仓，勿只改生成文件。
+- 前端 SPA 位于 `front/templates/{index.html,app.js,desk.js,patterns.js,review.js,evidence.js,tiger.js,panorama.js,style.css}`，ECharts 在 vendor。前端修改先改模板再构建相邻仓，勿只改生成文件。
 - `cache/observations.sqlite3` 保存分钟、板块、首笔量。研究快照在 `cache/studies/`，静态分片在前端 `data/studies/`。日更不会自动重跑研究。
 - 策略插件：`src/analysis/strategies/registry.py`；前端生成器：`front/strategies/__init__.py`。
 - 前端仓：`/Users/a1-6/code/LMStocker_front`，部署 `npx --prefer-offline wrangler@4.173.1 deploy`（worker `tocker-front`，URL `https://tocker-front.limanduck.workers.dev`）。
@@ -90,7 +93,7 @@ python -m front.build_site --strategies tiger_capture --universe main_board \
 - 东财 push2 会临时限流（5 分钟~更久）：先重试/回退，别在失败时密集重试。
 - 同花顺 `stock_fund_flow_concept_ths` 支持 即时/3日排行/5日排行/10日排行/20日排行。
 - 深交所名录 SSL 易断：重试 4 次 + 合并旧数据（绝不能覆盖成残缺列表）。
-- 分时默认不纳入日更。近期 bars 用 sh000300，历史分钟在 cache/minute_history.sqlite3，按来源、代码、日期隔离。用 scripts.sample_minutes 增量入库，历史样本与真实指数截面分开。按需运行 `sync_observations.py bars`、`boards`、`auction`。bars 同步当日股本估值，也可单跑 float，严禁跨日回填。详见运行手册。
+- 日更默认采集分钟和板块，分时源故障时可用 --skip-minute。近期 bars 用 sh000300，历史分钟在 cache/minute_history.sqlite3，按来源、代码、日期隔离。用 scripts.sample_minutes 增量入库，历史样本与真实指数截面分开。按需运行 `sync_observations.py bars`、`boards`、`auction`。bars 同步当日股本估值，也可单跑 float，严禁跨日回填。详见运行手册。
 - `.env` 未配置 QQ SMTP 时日报会跳过发送，需设置 `EMAIL_ADDRESS` / `EMAIL_PASSWORD` / `TO_EMAIL`（模板见 `.env.example`）。
 - 弱转强竞价已改走腾讯 `qt.gtimg.cn`（实时行情）+ `day/query`（09:30 首笔量代理，不等于已验证的 09:25 竞价量），不再依赖东财盘前快照（易限流）。
 
