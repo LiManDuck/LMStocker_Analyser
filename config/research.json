@@ -1,26 +1,35 @@
 {
   "run": "rank-p5-20261216",
-  "tiger_run": "tiger-v2-20261220",
+  "tiger_run": "tiger-v3-20261221",
   "overrides": {
-    "weak_to_strong": "weak-next-20261216",
-    "offensive_intraday": "pulse-short-20261216",
-    "index_rebound": "minute-recent-20261216"
+    "weak_to_strong": "opening-grid-20261221",
+    "offensive_intraday": "pulse-dual-20261221",
+    "index_rebound": "minutes-grid-20261221",
+    "bottom_volume_board": "daily-grid-20261221",
+    "conditional_strength": "daily-grid-20261221",
+    "market_regime_strategy": "daily-grid-20261221",
+    "railroad_strategy": "daily-grid-20261221",
+    "bottom_surge": "minutes-grid-20261221"
   },
-  "recent_runs": {"offensive_intraday": "minute-recent-20261216"},
+  "recent_runs": {
+    "offensive_intraday": "minute-recent-20261216"
+  },
   "sample_runs": {
     "offensive_intraday": "minute-history-20261216",
-    "index_rebound": "minute-history-20261216"
+    "index_rebound": "history-grid-20261221",
+    "bottom_surge": "history-grid-20261221"
   },
   "versions": {
     "bottom_volume_board": "v3a",
     "conditional_strength": "R2a",
     "market_regime_strategy": "R2b",
-    "offensive_intraday": "T9",
+    "offensive_intraday": "T10",
     "index_rebound": "B2",
     "railroad_strategy": "v3a",
-    "tiger_capture": "J2",
+    "tiger_capture": "J3",
     "tiger_strategy": "E2",
-    "weak_to_strong": "R2a"
+    "weak_to_strong": "R2a",
+    "bottom_surge": "M1"
   },
   "reference_runs": {
     "Astra": "astra-a4-20261216",
@@ -29,5 +38,9 @@
   },
   "reference_overrides": {
     "ref_new_stock_drawdown": "ref-s2-20261216"
+  },
+  "pulse_companion": "T11",
+  "study_versions": {
+    "weak_to_strong": "auction"
   }
 }

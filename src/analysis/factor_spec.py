@@ -5,6 +5,7 @@ from dataclasses import asdict
 from functools import lru_cache
 
 RAW_SCORE = {
+    'bottom_surge': '量能、分钟速度和低位加权，权重见筛选快照',
     'bottom_volume_board': '首板放量倍数', 'market_regime_strategy': '多窗口加权贡献 × 100',
     'railroad_strategy': 'RPS120 + RPS250', 'weak_to_strong': '近十日涨停次数',
     'conditional_strength': '三态调和均值', 'offensive_intraday': '窗口脉冲与末日强度加权',
@@ -52,6 +53,8 @@ def rank_spec(key, tag):
 
 @lru_cache(maxsize=None)
 def pulse_weights(pattern, turnover_score):
+    if pattern=='三日累计':
+        return dict(排序='三日强度之和除以三，无脉冲日记零',强日要求='至少一天连续双脉冲')
     if pattern=='日内连续':
         return dict(当日=.35, 双脉冲=25, 频率=20, 留存=10, 低换手=10)
     shape = dict(前日=.9) if pattern=='横盘' else dict(当日=.5,前日=.25,加速=15)

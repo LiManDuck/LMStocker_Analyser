@@ -66,6 +66,10 @@ for tag, note, options in (
 ):
     TESTS[tag] = (note, dict(pattern='日内连续', turnover_score=True, **options))
 
+for tag,n in [('T11',2),('T11a',3),('T11b',4)]:
+    TESTS[tag]=(f'近三日按日强度均值排，至少一天满足双脉冲，全窗至少 {n} 次，允许当日横盘',
+                dict(pattern='三日累计',min_attacks=n))
+
 CONFIGS = {k:ShortConfig(**p) for k,(_,p) in TESTS.items()}
 DAY = OffensiveIntradayConfig(strict_clock=True)
 
@@ -130,7 +134,7 @@ def features(code,h,bars,raw,snapshots=()):
             continue
         window=days[i-2:i+1]
         a,y,_=[force.get(t) for t in window]
-        if not z['cnt'] and (not y or y['cnt']<2):
+        if not z['cnt'] and (not y or y['cnt']<2) and (not a or a['cnt']<2):
             continue
         if d<=last:
             r=raw.get(d)
@@ -152,7 +156,7 @@ def features(code,h,bars,raw,snapshots=()):
         if blocked(d):
             continue
         eligible_three = a is not None and y is not None and not any(map(blocked,window[:-1]))
-        a=a or dict(cnt=0)
+        a=a or dict(cnt=0,force=0.)
         y=y or dict(cnt=0,force=0.)
         vols=h.volumes
         back=days[i-20:i]
@@ -168,7 +172,8 @@ def features(code,h,bars,raw,snapshots=()):
         gain=(h.closes[i]/h.closes[i-1]-1)*100
         amplitude=(h.highs[i]-h.lows[i])/h.closes[i-1]*100
         flat=abs(gain)<=1.5 and amplitude<=4 and vols[i]<=vols[i-1]*.85
-        yield i,dict(eligible_three=eligible_three,pairs=z['pairs'],window_dates=','.join(window),cnt=a['cnt']+y['cnt']+z['cnt'],prev_cnt=y['cnt'],
+        pairs3=[[b['force'],gap,gain] for b in (a,y,z) for gap,gain,*_ in b.get('pairs',[])]
+        yield i,dict(prior_force=a['force'],pairs3=pairs3,eligible_three=eligible_three,pairs=z['pairs'],window_dates=','.join(window),cnt=a['cnt']+y['cnt']+z['cnt'],prev_cnt=y['cnt'],
                      last_cnt=z['cnt'],prior_cnt=a['cnt'],prev_force=y['force'],last_force=z['force'],
                      last_clock=z['last_clock'],retention=z['retention'],pullback=z['pullback'],
                      max_zf=z['max_zf'],flat=bool(flat),float_cap=round(float(cap),4),float_asof=asof,
@@ -190,6 +195,12 @@ def score(v,cfg):
                      +weights['低换手']*max(0,1-v['turnover']/12),3)
     if not v.get('eligible_three',True):
         return None
+    if cfg.pattern=='三日累计':
+        if (v['cnt']<cfg.min_attacks or v['float_cap']>cfg.cap or v['turnover']>cfg.turn_max or
+            not any(force>=cfg.force_floor and gap<=cfg.pair_minutes and gain+1e-9>=cfg.pair_gain
+                    for force,gap,gain in v['pairs3'])):
+            return None
+        return round((v['prior_force']+v['prev_force']+v['last_force'])/3,3)
     if cfg.pattern=='孤立':
         if t!=1 or y:
             return None
@@ -222,6 +233,7 @@ def explain(values,cfg):
     v=dict(values)
     pairs=v.pop('pairs',[])
     v.pop('eligible_three',None)
+    v.pop('pairs3',None)
     if cfg.pattern=='日内连续':
         gap,gain,start,end=max((p for p in pairs if p[0]<=cfg.pair_minutes),key=lambda p:p[1])
         v.update(pair_gap=gap,pair_strength=round(gain,4),pair_start=start,pair_end=end,

@@ -31,7 +31,7 @@ HISTORY = ('2023-08-25','2026-08-06')
 
 def variants(history):
     return {key:[v for v in VARIANTS[key] if not history or key == REBOUND or
-                 v.tag == 'v3' or v.tag.startswith('v5')] for key in MINUTE_KEYS}
+                 v.tag == 'v3' or v.tag.startswith('v5')] for key in (PULSE,REBOUND)}
 
 
 def read_minutes(code, history):

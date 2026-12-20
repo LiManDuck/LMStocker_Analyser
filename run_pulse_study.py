@@ -187,7 +187,7 @@ def run(name,jobs,prepare):
         print(tag,len(trades),[(g['three']['n'],g['three']['hit']) for g in [periods[k] for k in ('train','validation','test')]])
     summary=dict(run=name,strategy=KEY,pulse_short=True,periods=PERIODS,start='2023-08-25',end='2026-08-06',
                  digest=digest,minute_digest=sha.hexdigest(),raw_digest=DAILY_SOURCE,stocks=len(pool),versions=versions,
-                 cost=COST,entry_rule='next_open',selected='T10',reason='按日内双脉冲假设指定，T9 保留作同段对照。高换手、尾盘回落和样本量需分开检验')
+                 cost=COST,entry_rule='next_open',selected='T10',reason='T10 当日与 T11 近三日独立排名，T9 保留作同段对照。高换手、尾盘回落和样本量需分开检验')
     write_json(root/KEY/'summary.json',summary)
     db.execute("INSERT OR REPLACE INTO meta VALUES('pulse_short',?)",(json.dumps(summary),))
     db.commit()

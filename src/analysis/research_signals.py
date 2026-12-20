@@ -28,7 +28,8 @@ BOTTOM = "bottom_volume_board"
 WEAK = "weak_to_strong"
 PULSE = "offensive_intraday"
 REBOUND = "index_rebound"
-MINUTE_KEYS = (PULSE, REBOUND)
+SURGE = 'bottom_surge'
+MINUTE_KEYS = (PULSE, REBOUND, SURGE)
 PROB = "conditional_strength"
 
 
@@ -53,6 +54,7 @@ class Variant:
 
 
 VARIANTS = {
+    SURGE: [Variant('M1','昨收距前60日低点≤25%，量≥前30日最大量2.5倍，一分钟角度>80°，单位为0.2个百分点/分')],
     CAP: [
         Variant("v4", "双板间隔 10–90 日，B/A 量 ≥ 1.5，破位容差 2%"),
         Variant("v5a", "量比 ≥ 1.0，按缩量整理与回踩支撑排序", dict(retest_volume_mult=1.), "support"),
@@ -305,6 +307,9 @@ def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction
         from .strategies.offensive_intraday.short import signals
         return signals(code,h,minutes,version.tag)
     cfg = version.config(key)
+    if key == SURGE:
+        from .strategies.bottom_surge import signals
+        return signals(code,h,minutes,cfg)
     if key == PULSE:
         return intraday_events(code, h, minutes, cfg)
     if key == REBOUND:
@@ -405,6 +410,12 @@ def describe(key, v):
         return (f"指数 {v['fall_start']}–{v['trough']} 跌 {v['index_drop']}%，个股 {v['stock_hold']:+.2f}% · "
                 f"{v['confirm']} 止跌确认 · {v['attack']}–{v['finish']} 拉升 {v['attack_gain']}% · "
                 f"斜率 {v['attack_slope']}%/分 · 量比 {v['attack_volume']}")
+    if key == SURGE:
+        return (f"前 {v['volume_days']} 日最大量的 {v['peak_multiple']:.2f} 倍 · "
+                f"{v['attack']}–{v['finish']} 拉升 {v['minute_gain']:.2f}% · {v['angle']:.2f}°")
+    if key == PULSE and 'pair_gap' in v:
+        return (f"当日 {v['last_cnt']} 次 · {v['pair_start']}–{v['pair_end']} 间隔 {v['pair_gap']} 分钟 · "
+                f"双脉冲较弱一次 {v['pair_strength']:.2f}% · 强度 {v['last_force']:.1f} · 换手 {v['turnover']:.2f}%")
     if key == PULSE and 'turnover' in v:
         return (f"近三日 {v['prior_cnt']} / {v['prev_cnt']} / {v['last_cnt']} 次 · "
                 f"强度 {v['prev_force']:.1f} → {v['last_force']:.1f} · 流通 {v['float_cap']:.1f} 亿 · "

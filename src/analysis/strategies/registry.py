@@ -21,6 +21,7 @@ from .base import Strategy
 from .momentum_12_1 import Momentum12_1
 from .momentum_12_1_weekly import Momentum12_1Weekly
 from .fifty_two_week_high import FiftyTwoWeekHigh
+from .bottom_surge import BottomSurge
 from .index_rebound import IndexRebound
 from .offensive_intraday.strategy import OffensiveIntraday
 from .conditional_strength import ConditionalStrength
@@ -46,6 +47,7 @@ STRATEGY_REGISTRY: Dict[str, Strategy] = {
         ConditionalStrength(),
         OffensiveIntraday(),
         IndexRebound(),
+        BottomSurge(),
         RailroadStrategy(),
         MarketRegimeStrategy(),
         WeakToStrongStrategy(),

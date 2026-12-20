@@ -23,11 +23,11 @@ def load_prices(db):
     return result
 
 
-def trajectory(prices, calendar, code, day):
-    """按共同交易日历定位，缺口不顺延。含竞价在内，一律使用下一交易日开盘。"""
+def trajectory(prices, calendar, code, day, *, same_open=False):
+    """按共同交易日历定位，缺口不顺延。仅当批次明确登记竞价同日观察时才从信号日开盘起算。"""
     index, mo, _, _, mc, _ = prices["index"]
     ix, op, hi, lo, close, volume = prices[code]
-    entry = index[day] + 1
+    entry = index[day] + (0 if same_open else 1)
     if entry >= len(calendar):
         return {"status": "待开盘"}
     start = calendar[entry]
@@ -38,6 +38,9 @@ def trajectory(prices, calendar, code, day):
     if base / close[i-1] >= 1.095:
         return {"status": "开盘近涨停"}
     out = {"start": start, "price": float(base), "status": "观察中"}
+    if same_open:
+        # 日内浮盈只供观察，T+1 才能卖。
+        out['session'] = round(float(100*(close[i]/base-1)), 4)
     for n in HORIZONS:
         end = entry + n
         if end >= len(calendar):
@@ -84,7 +87,7 @@ def segment(rows, end, lo, hi):
             "bands": [summarize(group, end) for group in groups]}
 
 
-def version_report(db, key, cfg, prices, calendar, memo, minute_reader=None):
+def version_report(db, key, cfg, prices, calendar, memo, minute_reader=None, *, same_open=False):
     rows = []
     date, rank = None, 0
     for day, code, score in db.execute("""SELECT day,code,score FROM signals WHERE strategy=? AND version=?
@@ -93,7 +96,7 @@ def version_report(db, key, cfg, prices, calendar, memo, minute_reader=None):
         date = day
         pair = (code, day)
         if pair not in memo:
-            memo[pair] = trajectory(prices, calendar, code, day)
+            memo[pair] = trajectory(prices, calendar, code, day, same_open=same_open)
         trade = memo[pair]
         if cfg.get('exit_rule') and 'start' in trade and 'exit' not in trade:
             from .price_exit import exit_path
@@ -168,9 +171,11 @@ def report(path: Path, output: Path):
     specs = meta.pop("versions")
     for key, variants in specs.items():
         print(key, flush=True)
+        same_open = key == 'weak_to_strong' and meta.get('auction_same_open', False)
+        meta['entry_rule'] = 'same_open' if same_open else 'next_open'
         memo, versions = {}, []
         for variant in variants:
-            entry, rows = version_report(db, key, variant, prices, calendar, memo, minute_reader)
+            entry, rows = version_report(db, key, variant, prices, calendar, memo, minute_reader, same_open=same_open)
             versions.append(entry)
             table = defaultdict(list)
             for r in rows:
