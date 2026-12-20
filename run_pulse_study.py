@@ -93,7 +93,11 @@ def compute(item):
     for i,values in features(code,stock,bars,raw):
         day=dates[i]
         t=pos.get(day)
-        if t is None or market[t-2:t+1]!=dates[i-2:i+1]:
+        if t is None:
+            continue
+        if market[t-2:t+1]!=dates[i-2:i+1]:
+            values['eligible_three']=False
+        if not values['eligible_three'] and not values['pairs']:
             continue
         scores={tag:s for tag,cfg in CONFIGS.items() if (s:=score(values,cfg)) is not None}
         if scores:
@@ -149,7 +153,7 @@ def run(name,jobs,prepare):
         raise ValueError('固定 160 只尚未下载完成')
     print('样本数',len(pool),flush=True)
     sha=hashlib.sha256((digest+DAILY_SOURCE).encode())
-    for f in [Path(__file__),Path('src/analysis/price_exit.py'), *sorted(Path('src/analysis/strategies/offensive_intraday').glob('*.py'))]:
+    for f in [Path(__file__),Path('src/analysis/factor_spec.py'),Path('src/analysis/price_exit.py'), *sorted(Path('src/analysis/strategies/offensive_intraday').glob('*.py'))]:
         sha.update(f.read_bytes())
     items=[(c,sha.hexdigest()[:16]+inputs[c][:16]) for c in pool]
     with ProcessPoolExecutor(jobs) as workers:
@@ -164,7 +168,9 @@ def run(name,jobs,prepare):
     for tag,(note,_) in TESTS.items():
         counts=Counter()
         trades=[]
+        from src.analysis.strategies.offensive_intraday.short import explain
         for day,code,values,scores,out in sorted((r for r in rows if tag in r[3]),key=lambda r:(r[0],-r[3][tag],r[1])):
+            values=explain(values,CONFIGS[tag])
             counts[day]+=1
             s=scores[tag]
             db.execute('INSERT INTO signals VALUES(?,?,?,?,?,?)',(KEY,tag,day,code,s,json.dumps(values)))
@@ -181,7 +187,7 @@ def run(name,jobs,prepare):
         print(tag,len(trades),[(g['three']['n'],g['three']['hit']) for g in [periods[k] for k in ('train','validation','test')]])
     summary=dict(run=name,strategy=KEY,pulse_short=True,periods=PERIODS,start='2023-08-25',end='2026-08-06',
                  digest=digest,minute_digest=sha.hexdigest(),raw_digest=DAILY_SOURCE,stocks=len(pool),versions=versions,
-                 cost=COST,entry_rule='next_open',selected='S2',reason='预先指定连续两日且末日增强为形态对照，不按复查结果选参')
+                 cost=COST,entry_rule='next_open',selected='T10',reason='按日内双脉冲假设指定，T9 保留作同段对照。高换手、尾盘回落和样本量需分开检验')
     write_json(root/KEY/'summary.json',summary)
     db.execute("INSERT OR REPLACE INTO meta VALUES('pulse_short',?)",(json.dumps(summary),))
     db.commit()

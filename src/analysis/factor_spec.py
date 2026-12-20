@@ -52,6 +52,8 @@ def rank_spec(key, tag):
 
 @lru_cache(maxsize=None)
 def pulse_weights(pattern, turnover_score):
+    if pattern=='日内连续':
+        return dict(当日=.35, 双脉冲=25, 频率=20, 留存=10, 低换手=10)
     shape = dict(前日=.9) if pattern=='横盘' else dict(当日=.5,前日=.25,加速=15)
     return {**shape, '前置量':10, '基础比例':.85 if turnover_score else 1,
             '低换手':15 if turnover_score else None}

@@ -25,6 +25,10 @@ class ShortConfig:
     relative_max: float = 100.
     retain: float = 0.
     turnover_score: bool = False
+    pair_minutes: int = 30
+    pair_gain: float = 2.5
+    force_floor: float = 60.
+    min_attacks: int = 2
 
 
 # 每次只对一个明确的对照增减条件。弱信号、横盘与高换手只作对照。
@@ -48,6 +52,20 @@ TESTS = {
     'T9': ('S2 不砍样本，按换手温和程度加分',dict(turnover_score=True)),
     'T7': ('S2 换手不超过 8%，收盘保留一半，低换手优先',dict(turn_max=8.,retain=.5,turnover_score=True)),
 }
+# 连续性对照按同一交易时段内两个独立三分钟脉冲的较弱涨幅衡量。
+for tag, note, options in (
+    ('T10','当日连续进攻，两次三分钟脉冲各至少 2.5%，间隔不超过 30 分钟，日强度 ≥60',{}),
+    ('T10a','放松双脉冲涨幅至 1.5%',dict(pair_gain=1.5)),
+    ('T10b','双脉冲涨幅提高至 3%',dict(pair_gain=3.)),
+    ('T10c','两次进攻间隔不超过 15 分钟',dict(pair_minutes=15)),
+    ('T10d','两次进攻间隔不超过 60 分钟',dict(pair_minutes=60)),
+    ('T10e','不设日强度下限',dict(force_floor=0.)),
+    ('T10f','日强度至少 75',dict(force_floor=75.)),
+    ('T10g','当日最少三次独立脉冲',dict(min_attacks=3)),
+    ('T10h','限制换手不高于 8%',dict(turn_max=8.)),
+):
+    TESTS[tag] = (note, dict(pattern='日内连续', turnover_score=True, **options))
+
 CONFIGS = {k:ShortConfig(**p) for k,(_,p) in TESTS.items()}
 DAY = OffensiveIntradayConfig(strict_clock=True)
 
@@ -61,12 +79,19 @@ def day_force(bar):
     w=window_score(c,v,hi,lo,DAY,[i for i in range(1,len(times)) if times[i]-times[i-1]!=1])
     ids=np.flatnonzero(w['flags'])
     if not len(ids):
-        return dict(cnt=0,force=0.,retention=0.,last_clock='',max_zf=0.,pullback=0.)
+        return dict(cnt=0,force=0.,retention=0.,last_clock='',max_zf=0.,pullback=0.,pairs=[])
     j=int(ids[-1])
+    amplitudes = [100*float(c[i]/c[i-3]-1) for i in ids]
     total=sum(100*(c[i]/c[i-3]-1) for i in ids)
+    pairs=[]
+    for k,end in enumerate(ids):
+        for j0,start in enumerate(ids[:k]):
+            # 不跨午休、缺分钟或不连续的竞价时段。
+            if times[end]-times[start]==end-start:
+                pairs.append([int(end-start),min(amplitudes[j0],amplitudes[k]),bar['times'][start],bar['times'][end]])
     force=min(34,12*len(ids))+min(30,6*total)+min(16,3*w['avg_vol'])+max(0,20-6*w['pullback'])
     return dict(cnt=len(ids),force=round(float(force),3),retention=round(float((c[-1]-c[j-3])/(c[j]-c[j-3])),4),
-                last_clock=bar['times'][j],max_zf=w['max_zf'],pullback=w['pullback'])
+                last_clock=bar['times'][j],pairs=pairs,max_zf=w['max_zf'],pullback=w['pullback'])
 
 
 @lru_cache(maxsize=1)
@@ -92,7 +117,7 @@ def live_float(code,dates,raw,snapshots=()):
 
 
 def features(code,h,bars,raw,snapshots=()):
-    if not is_main_board_code(code) or len(bars)<3:
+    if not is_main_board_code(code) or not bars:
         return
     days=h.dates
     positions={d:i for i,d in enumerate(days)}
@@ -105,7 +130,7 @@ def features(code,h,bars,raw,snapshots=()):
             continue
         window=days[i-2:i+1]
         a,y,_=[force.get(t) for t in window]
-        if a is None or y is None or (not z['cnt'] and y['cnt']<2):
+        if not z['cnt'] and (not y or y['cnt']<2):
             continue
         if d<=last:
             r=raw.get(d)
@@ -121,9 +146,14 @@ def features(code,h,bars,raw,snapshots=()):
         if not (0<cap<=80 and 0<turn<=100):
             continue
         # 已经封板的窗口不算潜伏。历史按原价，近期用收盘涨幅近似。
-        if any((raw[t][8]!=1 or raw[t][7]!=0 or raw[t][3]>=raw[t][5]*1.095)
-               if t in raw else h.closes[positions[t]]>=h.closes[positions[t]-1]*1.095 for t in window):
+        def blocked(t):
+            return (raw[t][8]!=1 or raw[t][7]!=0 or raw[t][3]>=raw[t][5]*1.095
+                    if t in raw else h.closes[positions[t]]>=h.closes[positions[t]-1]*1.095)
+        if blocked(d):
             continue
+        eligible_three = a is not None and y is not None and not any(map(blocked,window[:-1]))
+        a=a or dict(cnt=0)
+        y=y or dict(cnt=0,force=0.)
         vols=h.volumes
         back=days[i-20:i]
         avg=np.array([raw[t][6] if t in raw else vols[positions[t]]*10000/shares for t in back])
@@ -138,7 +168,7 @@ def features(code,h,bars,raw,snapshots=()):
         gain=(h.closes[i]/h.closes[i-1]-1)*100
         amplitude=(h.highs[i]-h.lows[i])/h.closes[i-1]*100
         flat=abs(gain)<=1.5 and amplitude<=4 and vols[i]<=vols[i-1]*.85
-        yield i,dict(window_dates=','.join(window),cnt=a['cnt']+y['cnt']+z['cnt'],prev_cnt=y['cnt'],
+        yield i,dict(eligible_three=eligible_three,pairs=z['pairs'],window_dates=','.join(window),cnt=a['cnt']+y['cnt']+z['cnt'],prev_cnt=y['cnt'],
                      last_cnt=z['cnt'],prior_cnt=a['cnt'],prev_force=y['force'],last_force=z['force'],
                      last_clock=z['last_clock'],retention=z['retention'],pullback=z['pullback'],
                      max_zf=z['max_zf'],flat=bool(flat),float_cap=round(float(cap),4),float_asof=asof,
@@ -148,6 +178,18 @@ def features(code,h,bars,raw,snapshots=()):
 
 def score(v,cfg):
     y,t=v['prev_cnt'],v['last_cnt']
+    if cfg.pattern=='日内连续':
+        if t<cfg.min_attacks or v['last_force']<cfg.force_floor or v['float_cap']>cfg.cap or v['turnover']>cfg.turn_max:
+            return None
+        best=max((gain for gap,gain,*_ in v['pairs'] if gap<=cfg.pair_minutes),default=0.)
+        if best+1e-9<cfg.pair_gain:
+            return None
+        weights=pulse_weights(cfg.pattern,True)
+        return round(weights['当日']*v['last_force'] + weights['双脉冲']*min(1,best/4)
+                     +weights['频率']*min(t/4,1) + weights['留存']*np.clip(v['retention'],0,1)
+                     +weights['低换手']*max(0,1-v['turnover']/12),3)
+    if not v.get('eligible_three',True):
+        return None
     if cfg.pattern=='孤立':
         if t!=1 or y:
             return None
@@ -176,6 +218,17 @@ def score(v,cfg):
     return round(points,3)
 
 
+def explain(values,cfg):
+    v=dict(values)
+    pairs=v.pop('pairs',[])
+    v.pop('eligible_three',None)
+    if cfg.pattern=='日内连续':
+        gap,gain,start,end=max((p for p in pairs if p[0]<=cfg.pair_minutes),key=lambda p:p[1])
+        v.update(pair_gap=gap,pair_strength=round(gain,4),pair_start=start,pair_end=end,
+                 window_dates=v['window_dates'].split(',')[-1],cnt=v['last_cnt'])
+    return v
+
+
 def signals(code,h,bars,tag):
     if not bars:
         return []
@@ -185,5 +238,5 @@ def signals(code,h,bars,tag):
         from src.data.float_snapshot import shares_before
         snapshots=shares_before(db,code,max(bars))
         raw=raw_daily(db,code)
-    return [StrategySignal(code,h.dates[i],i,s,v) for i,v in features(code,h,bars,raw,snapshots)
+    return [StrategySignal(code,h.dates[i],i,float(s),explain(v,CONFIGS[tag])) for i,v in features(code,h,bars,raw,snapshots)
             if (s:=score(v,CONFIGS[tag])) is not None]

@@ -74,7 +74,7 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
                 for s in events(key, version, code, h, aligned, lookup, minutes, av.get(code), legs, calendar=calendar):
                     if s.signal_date not in dates:
                         continue
-                    if version.style=='short':
+                    if version.style=='short' and ',' in s.values['window_dates']:
                         ix = calendar.index(s.signal_date)
                         if s.values['window_dates'].split(',') != calendar[max(0,ix-2):ix+1]:
                             continue
@@ -125,7 +125,7 @@ def select(ctx, keys, day, replay_days=0, history_only=False):
                     if missing:
                         note += "沪深300分钟数据不完整，暂停筛选。"
                     # 早期只有个别股票的试采日不构成完整市场截面。
-                    width=3 if version.style=='short' else 1
+                    width=3 if version.style=='short' and version.config(key).pattern!='日内连续' else 1
                     pos=calendar.index(d)
                     span=calendar[max(0,pos-width+1):pos+1]
                     thin=len(span)<width or any(minute_coverage[t]<.8*len(ctx.universe_codes) for t in span)
