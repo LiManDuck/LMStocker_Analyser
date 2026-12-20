@@ -104,4 +104,3 @@ def summarize(rows):
 def totals(rows):
     return dict(all=summarize([r for r in rows if r["primary"]]),
                 **{key: summarize([r for r in rows if r["key"] == key]) for key in VERSIONS})
-

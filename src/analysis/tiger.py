@@ -192,4 +192,3 @@ def find_signals(key, code, h, calendar=None, *, limits=None):
         v["trigger_price"] = trigger
         found[b] = StrategySignal(code, h.dates[b], b, _score(key, v), v)
     return [found[b] for b in sorted(found)]
-

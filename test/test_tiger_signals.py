@@ -150,4 +150,3 @@ class TigerOutcomes(unittest.TestCase):
         self.assertEqual(stats["all"]["signals"], 2)
         self.assertEqual(stats[EMEI]["signals"], 2)
         self.assertEqual(stats[JIUYANG]["signals"], 1)
-

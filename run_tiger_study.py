@@ -207,11 +207,16 @@ def run(out):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", default="tiger-" + date.today().strftime("%Y%m%d"), help="新的冻结研究批次名")
+    parser.add_argument("--report-only", action="store_true", help="仅读取已有冻结批次生成文档，不再回测")
     args = parser.parse_args()
     if not args.run.startswith("tiger-") or Path(args.run).name != args.run:
         raise ValueError("批次名应为 tiger-日期")
     target = CACHE / "studies" / args.run
     target.parent.mkdir(exist_ok=True, parents=True)
+    if args.report_only:
+        from src.analysis.tiger_report import export
+        export(target, Path("docs/research") / args.run)
+        return
     if target.exists():
         raise FileExistsError(f"{target} 已冻结，请指定新的 --run")
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
