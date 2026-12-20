@@ -26,6 +26,10 @@ python -m scripts.refresh_tracking --all --offline
 
 ## 数据维护
 
-`cache/selections.sqlite3` 存主策略每日原件和按版本重算的回放，frames 按策略、日期、类型、内容摘要保留历次结果，active 标识当前同一来源，hits 按代码索引，空日也有 frames。真实竞价与收盘对照分别保存。更改筛选、评分要变更版本，日更发现版本不同会重刷至少 250 个交易日的有数据部分。手动强刷用 `python -m front.build_site --offline --strategies daily --replay-days 250 --out ../LMStocker_front`。研究冻结库和原始行情库另存。自定义小样本请用 `--limit` 与独立目录，避免影响全量回放。
+`cache/selections.sqlite3` 存主策略每日原件和按版本重算的回放，frames 按策略、日期、类型、内容摘要保留历次结果，active 标识该策略、日期、类型下的当前帧，hits 按代码索引，空日也有 frames。真实竞价与收盘对照分别保存。更改筛选、评分要变更版本，日更发现版本不同会重刷至少 250 个交易日的有数据部分。手动强刷用 `python -m front.build_site --offline --strategies daily --replay-days 250 --out ../LMStocker_front`。研究冻结库和原始行情库另存。自定义小样本请用 `--limit` 与独立目录，避免影响全量回放。
 
 静态站从 `data/panorama.bin` 读取板块、涨停、标签和历史聚合。个股 K 线按代码加载。回放、历史原件、收益跟踪分别位于各策略目录的 replay.bin、history 和 tracking.json。
+
+## 已知的历史显示限制
+
+切换历史来源仅枚举 `history`、`daily` 与 `replay` 当前可见记录。已进入 `archive/` 的同日旧版本并非全部可选。概念聚合下钻可能遗漏个股信号参数，核验时先从同日策略表打开。涨停池的请求日期与真实行情可能错位，不能直接用晋级名单代替主板日线标签。实测例子见[审查清单](../../ai-work/审查待办_2026-12-21.md)。

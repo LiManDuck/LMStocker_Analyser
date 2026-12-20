@@ -1,15 +1,29 @@
-# 静态站生成器
+# 静态研究台生成器
 
-分析仓维护模板，生成到相邻 LMStocker_front。在仓库根目录运行。完整流程见 [脚本手册](../docs/spec/scripts.md)。
+[正式站](https://tocker-front.limanduck.workers.dev/) · [数据流](../docs/spec/architecture.md) · [运行手册](../docs/spec/scripts.md) · [文件契约](../docs/spec/frontend.md)
+
+从分析仓根目录构建，模板和生成器都在本仓，相邻仓 `LMStocker_front` 只接收静态产物。本机 16:00 入口调用 `--strategies daily`。命令行省略此选项时默认 `all`，会额外计算 19 项移植参考。5 项 Astra 只挂接既有研究。
 
 ```bash
-python -m front.build_site --offline --history-display 35 --out ../LMStocker_front
-python -m http.server 8197 --bind 127.0.0.1 --directory ../LMStocker_front
+# 小样本验证。独立临时目录，不发布、不生成正式回放
+target=$(mktemp -d)
+python -m front.build_site --offline --strategies daily --limit 28 --out "$target"
+
+# 已具备完整主板行情、研究和历史快照时，在正式输出目录重建主策略
+python -m front.build_site --offline --strategies daily --out ../LMStocker_front
 ```
 
-- build_site.py 加载主板股票池、行情、市场宽度及截面排名，刷新所选策略，合并其余策略元信息，最后复制模板。
-- desk.py 构建九个主策略的选股、主题聚合、历史档案、变化和跟踪。study.py 单独导出冻结研究，并可复用同一日线指纹的已有行情分片。
-- strategies/ 注册页面顺序与 19 个参考策略的通用生成器。charts.py 负责行情与分时数据转换，market.py 汇总市场页。
-- templates/ 中 app.js 和 desk.js 处理路由、表格、图表及按需加载。tiger.js 展示双分支月内研究，evidence.js 提供参数差异与多种实验曲线，catalog.py 从冻结档案提供每个策略的参数。ECharts 本地文件连同许可放在 vendor 目录。
+重建会写入前端仓。未使用 `--limit` 时，指定其他 `--out` 也可能更新本机共享选股数据库。在线日更另校验行情是否为上海当天。研究批次不随日更重跑，空目录仅构建模板和名单无法恢复正式站。当前交付以 Cloudflare Workers 为准。
 
-空目录首次构建需先导入研究分片或在完成新研究后执行 `python -m front.study <run>` 并更新研究配置。单独构建页面不会生成此前的回测和历史快照。调试用 `--limit` 请配合独立的 `--out`。见 [页面与数据契约](../docs/spec/frontend.md)。
+| 路径 | 作用 |
+|---|---|
+| `build_site.py`、`strategies/` | 解析策略、主板股票池和数据日，注入 RPS，合并元数据，复制模板 |
+| `desk.py`、`replay.py` | 十个主策略键的名单、主题、历史来源、分时双榜、变化矩阵与跟踪 |
+| `market.py`、`rotation.py`、`panorama.py` | 大盘、板块轮动、超买超卖、涨停概念、主升浪和历史标签 |
+| `study.py`、`catalog.py`、`tiger.py` | 通用逐笔与行情分片、版本参数以及 Tiger 60 日两分支研究 |
+| `charts.py`、`minute_charts.py` | 共享日线、近期和历史分钟切片、信号标记 |
+| `templates/app.js`、`desk.js`、`review.js` | 导航、选股、历史、回测和走势 |
+| `templates/patterns.js`、`evidence.js`、`panorama.js`、`tiger.js` | 策略图、评分与单参数比较、看盘、Tiger 分布和逐笔 |
+| `templates/vendor/` | ECharts 与随附许可 |
+
+发布前核对 `site.json` 的数据日、名单日、扫描版本和研究批次，再抽查信号来源和逐笔价格。已知风险见[审查清单](../ai-work/审查待办_2026-12-21.md)。

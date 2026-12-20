@@ -1,6 +1,10 @@
 # 主板研究台
 
-直接打开正式站的 [大盘](https://tocker-front.limanduck.workers.dev/) 或 [策略对照](https://tocker-front.limanduck.workers.dev/#/lab)。页面为原生 JavaScript 单页应用，源文件为 `front/templates/index.html`、`app.js`、`desk.js`、`review.js`、`patterns.js` 和 `style.css`。ECharts 随站点分发，许可见 vendor 目录。现代浏览器需支持 DecompressionStream 的 gzip 解压。
+直接打开正式站的 [大盘](https://tocker-front.limanduck.workers.dev/) 或 [策略对照](https://tocker-front.limanduck.workers.dev/#/lab)。页面为原生 JavaScript 单页应用，源文件为 `front/templates/index.html`、`app.js`、`desk.js`、`review.js`、`patterns.js`、`evidence.js`、`panorama.js`、`tiger.js` 和 `style.css`。ECharts 随站点分发，许可见 vendor 目录。现代浏览器需支持 DecompressionStream 的 gzip 解压。
+
+## 复盘前核对
+
+[本轮审查](../reviews/2026-12-21/README.md)发现部分图表的价格与时钟需要复核。进攻分时历史研究使用原价成交与复权日线，标记可能落在 K 线外。弱转强的首笔量、入场日优先按批次参数和逐笔表判断。12 月 18 日盘前实选已确认使用过期日线。概念聚合点开的个股可能缺少信号参数，复核时优先从策略历史表直接打开。
 
 ## 复盘路线
 

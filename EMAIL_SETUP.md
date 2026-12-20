@@ -1,68 +1,31 @@
-# 邮件功能配置指南
+# 收盘日报与历史邮件入口
 
-## 配置步骤
+本机工作日 16:00 的 LaunchAgent 调用 `run_daily_update.py --deploy --email`。日报读取相邻前端仓的 `data/site.json` 和各主策略 `selection.json`，跳过日期不符的策略，默认每项最多展示 10 只。收盘选股构建失败时停止发布和发送。发布失败后仍可能发送本地日报，收到邮件不能证明线上已经同步。进攻分时当前按合并名单截取，双榜名次以站点为准。
 
-### 1. 设置环境变量
-编辑 `.env` 文件，填入您的邮箱信息：
+## 配置
 
-```
+[配置文件](config/config.py)读取项目根目录的 `.env`。QQ 邮箱需启用 SMTP 并生成授权码，收件人可用英文逗号分隔。先对照 [.env.example](.env.example)，已有配置只修改对应字段。
+
+```dotenv
 EMAIL_ADDRESS=your_qq_email@qq.com
 EMAIL_PASSWORD=your_smtp_auth_code
-TO_EMAIL=your_receiver_email@example.com
+TO_EMAIL=first@example.com,second@example.com
 ```
 
-### 2. 获取QQ邮箱SMTP授权码
-1. 登录QQ邮箱
-2. 点击右上角的"设置"
-3. 选择"账户"选项卡
-4. 找到"POP3/IMAP/SMTP/Exchange/CardDAV/CalDAV服务"
-5. 开启"IMAP/SMTP服务"，获取授权码
+## 只预览已有日报
 
-**注意**: `EMAIL_PASSWORD` 填写的是SMTP授权码，不是您的邮箱登录密码！
-
-### 3. 验证配置
-运行测试脚本验证配置：
+在分析仓根目录执行。此命令仅读取已生成的文件，不刷新行情、不连接 SMTP。
 
 ```bash
-cd stock_analyzer
-python test_email.py
+python -c "from scripts.publish_site import FRONT_DIR; from src.notification.daily_digest import send_daily_digest; send_daily_digest(FRONT_DIR, dry_run=True)"
 ```
 
-如果收到测试邮件，说明配置成功。
+预览只打印前 2,000 个字符。`run_daily_update.py --email-dry` 会先执行日更，适用于还需重建选股时。排程日志见 `logs/daily.log` 和[运行手册](docs/spec/scripts.md)。
 
-## 使用方式
+## 其他入口
 
-### 1. 手动发送邮件
-```bash
-python main.py --mode email
-```
+- `python test_email.py` 和 `python main.py --mode test` 会实际发送测试邮件。
+- `python main.py --mode email` 读取最近一次旧版分析报告。`--mode daemon` 启用独立的 MA60 调度器，受 `SCHEDULE_CONFIG` 控制，默认分析后即时发送并另设备用检查。
+- `python send_momentum_report.py --no-send` 运行独立的多策略扫描，不发送邮件。去掉 `--no-send` 会尝试投递。
 
-### 2. 定时发送邮件（守护进程模式）
-```bash
-python main.py --mode daemon
-```
-
-在守护进程模式下，系统将在每天16:30自动发送股票分析报告。
-
-### 3. 测试邮件功能
-```bash
-python test_email.py
-```
-
-## 注意事项
-
-1. **安全提醒**: .env 文件包含敏感信息，请不要将此文件上传到公开的代码仓库
-2. **授权码安全**: SMTP授权码具有发送邮件的权限，请妥善保管
-3. **收件人设置**: 可以设置多个收件人，用逗号分隔：`email1@example.com,email2@example.com`
-4. **邮件内容**: 邮件将包含详细的股票分析报告，包含表格、图表和投资建议
-
-## 常见问题
-
-**Q: 邮件发送失败**
-A: 请检查SMTP授权码是否正确，以及是否开启了IMAP/SMTP服务
-
-**Q: 收不到邮件**
-A: 请检查收件人邮箱地址是否正确，以及邮件是否被误判为垃圾邮件
-
-**Q: 如何查看发送记录**
-A: 发送日志保存在 `./logs/` 目录下
+当前两个 LaunchAgent 无需启动旧守护进程。

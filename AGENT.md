@@ -33,7 +33,7 @@
 
 - 先看 [文档导航](docs/README.md) 与 `config/research.json`。十个主策略键，七项日线与三项分时，Tiger 两键合并展示，移植参考 19 项，Astra 研究 5 项。研究选版和日更版本分开。
 - 数据获取可保留全市场名录，新增策略入口统一调用 `get_strategy_stocks`。主板截面排名必须先过滤股票池。独立脚本、参考策略、强制重算和邮件输出同样适用。
-- 日更、历史研究、通用回测复用 `src/analysis/research_signals.py`。新规则需登记新版本并保留原参数和研究批次，不按未来走势回写旧信号。2026 年走势已经看过，后续不能当作从未使用的盲测期。
+- 主策略版本由 `src/analysis/research_signals.py` 解析。双榜、竞价、Tiger 和固定期回测的执行路径不同，按[入口对照](docs/spec/architecture.md)复核。新规则需登记新版本并保留原参数和研究批次，不按未来走势回写旧信号。2026 年走势已经看过，后续不能当作从未使用的盲测期。
 - 当日信号、回放和早盘竞价要区分来源。空结果不补旧票。不用当日收盘信息反推开盘决策，题材映射不能早于其采集日生效。观察期起点、可用日期、样本覆盖和成交假设需在页面及报告说明。
 - 复盘侧重排名与后续路径。研究参照开盘、跟踪参照收盘，竞价两者都按信号日开盘。亏损样本、负超额和短历史必须如实展示。
 
@@ -62,13 +62,11 @@
 # 日更默认不部署、不发送。发布与邮件按需使用 --deploy / --email
 python run_daily_update.py
 
-# 已有快照重算报告，新增研究另取新 ID
-python run_factor_study.py --run main-r2-20261215 --report-only
+# 主策略离线重建。显式指定 daily，缺省 all 会运行移植策略
 python -m front.build_site --offline --strategies daily --out ../LMStocker_front
 
-# 重算某策略、指定起始日期（可多个）
-python run_recompute.py --strategies tiger_capture,railroad_strategy \
-  --start-dates 2026-12-01,2026-12-05 --force
+# 在独立目录复核旧版固定期报告，保留原件
+python run_factor_study.py --run main-r2-20261215 --report-only --output "$(mktemp -d)"
 
 # 9:25 弱转强竞价
 python run_weak_auction.py --dry-run
@@ -106,5 +104,7 @@ python -m front.build_site --strategies tiger_capture --universe main_board \
 5. commit + 重试 push 到 `origin`。
 
 ## Review 记录
+
+- [2026-12-21 汇总](docs/reviews/2026-12-21/README.md)及[待修清单](ai-work/审查待办_2026-12-21.md)。先检查长时间运行的收盘进程、独立的上一交易日和竞价发布结果。12 月 18 日盘前快照已确认错日，保留作故障样例。局部 `--end-date` 补算可能截断后续活动回放，先看运行手册。
 
 - 2026-12-15 的项目 review 与已修复项见 docs/spec/review.md。
