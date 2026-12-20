@@ -89,10 +89,11 @@ class Strategy(ABC):
     display_name: str = '基类策略'
     description: str = ''
     lookback_days: int = 60
+    defaults: Dict[str, Any] = {}
 
     def __init__(self):
         # 注入可配置参数；子类可读取 self.params
-        self.params: Dict[str, Any] = dict(STRATEGY_PARAMS.get(self.name, {}))
+        self.params: Dict[str, Any] = {**self.defaults, **STRATEGY_PARAMS.get(self.name, {})}
 
     def _p(self, key: str, default):
         """取可配置参数：优先 config/strategy_config.STRATEGY_PARAMS 覆盖，

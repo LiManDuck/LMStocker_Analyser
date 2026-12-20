@@ -30,6 +30,17 @@ def from_snapshot(source, path):
     return db
 
 
+def reference_parameters(strategy):
+    """冻结实际用到的阈值及评分字段，避免历史研究只留下回看长度。"""
+    config = dict(lookback=strategy.lookback_days)
+    if strategy.defaults:
+        config.update(条件=strategy.params, 强度字段=strategy.score_field)
+    else:
+        config.update(条件={k: v for k, v in vars(strategy).items() if not k.startswith('_') and k != 'params'},
+                      强度字段='距窗口最高收盘的比例' if strategy.name == 'fifty_two_week_high' else '超额动量')
+    return config
+
+
 def replay(source, path, listing_only=False):
     db = from_snapshot(source, path)
     stocks = {}
@@ -72,7 +83,7 @@ def replay(source, path, listing_only=False):
             (key,tag,day,c,score,json.dumps(v,default=float,ensure_ascii=False,allow_nan=False))
             for score,_,c,v in group])
     specs = {k:[dict(tag='S1',note='按本仓原始形态分排序，每日留前十；仅手动复核',
-                    style='raw',cooldown=0,config=dict(lookback=v.lookback_days))] for k,v in pool.items()}
+                    style='raw',cooldown=0,config=reference_parameters(v))] for k,v in pool.items()}
     specs['ref_new_stock_drawdown'][0].update(tag='S2',note='要求首根日线与上市日期一致，取第 20–120 根，缺失不推断')
     info = json.dumps(listing, sort_keys=True).encode()
     specs['ref_new_stock_drawdown'][0]['config']['上市日指纹'] = hashlib.sha256(info).hexdigest()

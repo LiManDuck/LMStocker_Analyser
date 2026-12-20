@@ -9,7 +9,7 @@ import numpy as np
 
 from run_reference_study import from_snapshot
 from run_factor_study import STUDIES
-from src.analysis.astra import Panel, SOURCES, SW_FILE, features, picks, details
+from src.analysis.astra import Panel, PARAMETERS, SOURCES, SW_FILE, features, picks, details
 from src.analysis.factor_report import PERIODS, COST, write_json, report
 from src.analysis.factor_audit import audit
 from src.analysis.reliability import wilson
@@ -83,7 +83,7 @@ def run(base,name,early=False):
             'missing':missing[key,tag]} for key in SOURCES for tag in ('A1','A2','A3','A4')})
         return
     specs = {k:[dict(tag='A'+str(n),note=note,style='astra',cooldown=0,
-                     config={'每日留存':10,'最小窗口':60,'回归窗口':18,'标准化':120})
+                     config={'每日留存':10,'最小窗口':60,'回归窗口':18,'标准化':120, **PARAMETERS[k]['A'+str(n)]})
                 for n,note in enumerate(v[1:],1)] for k,v in SOURCES.items()}
     db.executemany("INSERT OR REPLACE INTO meta VALUES (?,?)",[
         (k,json.dumps(v)) for k,v in dict(versions=specs,rank_first=True,

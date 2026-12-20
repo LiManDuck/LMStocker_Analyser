@@ -2,6 +2,7 @@
 from bisect import bisect_left
 from dataclasses import dataclass
 import csv
+import operator
 import json
 import zlib
 
@@ -132,40 +133,74 @@ def features(panel, stop=None):
                       density=density, sigma=sigma, premium=premium, index=flags, slope=slopes[i])
 
 
-def rules(f):
-    r1,r3,r5,r20,ratio,body,rel,short,b,hot = (f[k] for k in
-        ('r1','r3','r5','r20','ratio','body','rel','short','breadth','hot'))
-    strong = (rel>2) & (short>0)
-    follow = strong & (b>=.55)
-    lead = rel+short+.4*r20+.5*r5
-    dip = (r3<-3) & (r3>-12)
-    calm = dip & (r20>0) & (ratio<.9)
-    held = body>0
-    theme = (hot>=2) & (r1>1)
-    strength = 2*hot+r1+.2*r5
-    index_pool = (r20>0) & (r5<0) & (r5>-7)
-    lag = (rel>0) & (r5<0) & (r5>-8) & (r20>-5)
-    catch = rel-r5+.5*body
-    quiet = lag & (ratio<1) & held
-    sigma = f['sigma']
-    stable = (sigma>=.6) & (sigma<3) & (abs(r1)<4) & (r20<15) & (ratio<1.6)
-    resistance = 2*sigma+abs(r1)+abs(r5)
-    return {
-        'astra_rotation': [(strong,lead),(follow,lead),
-                           (follow & (r3<0) & (r3>-6),rel+short-r3-ratio),
-                           (follow & stable & (r20>2),10*b-resistance)],
-        'astra_daily': [(dip,-r3),(calm,-r3-2*ratio),
-                        (calm & held & (abs(f['gap'])<2),-r3+body-2*ratio),
-                        (dip & stable & held & (r20>-10),-r3/np.maximum(sigma,.6)-sigma)],
-        'astra_theme': [(theme,strength),(theme & (r1<7),strength),
-                        (theme & (r1<7) & (f['premium']>0),strength),
-                        (theme & stable & (r5<6),100*f['density']-resistance)],
-        'astra_index': [(index_pool & flag, -r5 + .2*r20 - ratio) for flag in f['index']] +
-                       [(index_pool & stable & f['index'][0] & f['index'][2], -resistance)],
-        'astra_repair': [(lag,catch),(quiet,catch-2*ratio),
-                         (quiet & (f['width']>=.45),catch-2*ratio),
-                         (quiet & stable & (rel<8) & (r5>-4), -resistance+body)]
+# 参数为开闭边界与权重。版本间复用相同的特征定义，同一条件置 None 即跳过。
+def parameter_sets():
+    stable = {'波动率≥': .6, '波动率<': 3, '绝对单日涨幅<': 4, '20日涨幅<': 15, '量比<': 1.6}
+    strong = {'同行20日超额>': 2, '同行5日超额>': 0}
+    follow = {**strong, '同行宽度≥': .55}
+    dip = {'3日涨幅>': -12, '3日涨幅<': -3}
+    calm = {**dip, '20日涨幅>': 0, '量比<': .9}
+    theme = {'同行近板数≥': 2, '单日涨幅>': 1}
+    pool = {'20日涨幅>': 0, '5日涨幅<': 0, '5日涨幅>': -7}
+    lag = {'同行20日超额>': 0, '5日涨幅<': 0, '5日涨幅>': -8, '20日涨幅>': -5}
+    quiet = {**lag, '量比<': 1, '日内涨幅>': 0}
+    lead = {'同行20日超额': 1, '同行5日超额': 1, '20日涨幅': .4, '5日涨幅': .5}
+    strength = {'同行近板数': 2, '单日涨幅': 1, '5日涨幅': .2}
+    catch = {'同行20日超额': 1, '5日涨幅': -1, '日内涨幅': .5}
+    trend = {'指数在均线之上': True}
+    broad = {'宽度上升且达标': True}
+    groups = {
+        'astra_rotation': [
+            (strong, lead), (follow, lead),
+            ({**follow, '3日涨幅<': 0, '3日涨幅>': -6},
+             {'同行20日超额': 1, '同行5日超额': 1, '3日涨幅': -1, '量比': -1}),
+            ({**follow, **stable, '20日涨幅>': 2}, {'同行宽度': 10, '阻力分': -1})],
+        'astra_daily': [
+            (dip, {'3日涨幅': -1}), (calm, {'3日涨幅': -1, '量比': -2}),
+            ({**calm, '日内涨幅>': 0, '绝对跳空<': 2}, {'3日涨幅': -1, '日内涨幅': 1, '量比': -2}),
+            ({**dip, **stable, '日内涨幅>': 0, '20日涨幅>': -10}, {'标准化3日涨幅': -1, '波动率': -1})],
+        'astra_theme': [
+            (theme, strength), ({**theme, '单日涨幅<': 7}, strength),
+            ({**theme, '单日涨幅<': 7, '昨日强股溢价>': 0}, strength),
+            ({**theme, **stable, '5日涨幅<': 6}, {'同行近板占比': 100, '阻力分': -1})],
+        'astra_index': [
+            ({**pool, **flag}, {'5日涨幅': -1, '20日涨幅': .2, '量比': -1})
+            for flag in (trend, {'回归斜率达标': True}, broad)
+        ] + [({**pool, **stable, **trend, **broad}, {'阻力分': -1})],
+        'astra_repair': [
+            (lag, catch), (quiet, {**catch, '量比': -2}),
+            ({**quiet, '市场宽度≥': .45}, {**catch, '量比': -2}),
+            ({**stable, **quiet, '同行20日超额<': 8, '5日涨幅>': -4},
+             {'阻力分': -1, '日内涨幅': 1})]
     }
+    return {key: {f'A{i}': {'条件': dict(mask), '评分系数': dict(score)}
+                  for i, (mask, score) in enumerate(group, 1)} for key, group in groups.items()}
+
+
+PARAMETERS = parameter_sets()
+
+
+def rules(f, parameters=PARAMETERS):
+    compare = {'>': operator.gt, '<': operator.lt, '≥': operator.ge}
+    v = {k: f[field] for k, field in (
+        ('单日涨幅', 'r1'), ('3日涨幅', 'r3'), ('5日涨幅', 'r5'), ('20日涨幅', 'r20'),
+        ('量比', 'ratio'), ('日内涨幅', 'body'), ('同行20日超额', 'rel'), ('同行5日超额', 'short'),
+        ('同行宽度', 'breadth'), ('同行近板数', 'hot'), ('同行近板占比', 'density'),
+        ('市场宽度', 'width'), ('昨日强股溢价', 'premium'), ('波动率', 'sigma'))}
+    v.update({'绝对单日涨幅': abs(f['r1']), '绝对跳空': abs(f['gap']),
+              '标准化3日涨幅': f['r3'] / np.maximum(f['sigma'], .6),
+              '阻力分': 2*f['sigma'] + abs(f['r1']) + abs(f['r5']),
+              '指数在均线之上': f['index'][0], '回归斜率达标': f['index'][1], '宽度上升且达标': f['index'][2]})
+
+    def evaluate(spec):
+        mask = np.ones_like(f['r1'], dtype=bool)
+        for k, x in spec['条件'].items():
+            if x is not None:
+                mask &= compare[k[-1]](v[k[:-1]], x) if k[-1] in compare else v[k] == x
+        score = sum(w*v[k] for k, w in spec['评分系数'].items() if w is not None)
+        return mask, score
+
+    return {key: [evaluate(spec) for spec in versions.values()] for key, versions in parameters.items()}
 
 
 def picks(f):

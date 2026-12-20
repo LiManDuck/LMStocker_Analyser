@@ -51,6 +51,8 @@ class _BaseRef(Strategy):
 class RefMorningStar(_BaseRef):
     """启明星（KHunter MorningStarStrategy）。"""
     name = 'ref_morning_star'
+    score_field = 'rise_pct'
+    defaults = {'末阳实体涨幅大于（%）': 5.0, '首阴实体比例大于': 0.03, '次日实体相对上限': 0.3, '今昨量比下限': 1.5}
     display_name = '参考·启明星(KHunter)'
     description = '三日形态：长阴 + 小实体 + 长阳（涨幅>5%且收盘破MA5，阳量≥阴量1.5倍）'
     lookback_days = 5
@@ -63,21 +65,21 @@ class RefMorningStar(_BaseRef):
         if not (c[i] > o[i]):
             return None
         rise = (c[i] - o[i]) / o[i] * 100.0 if o[i] > 0 else 0.0
-        if rise <= 5.0:
+        if rise <= self.params['末阳实体涨幅大于（%）']:
             return None
         ma5 = float(np.mean(c[i - 4:i + 1]))
         if not (c[i] > ma5):
             return None
         # 第一根(最旧) 长阴线，实体>3%
         first_body = abs(c[i - 2] - o[i - 2]) / o[i - 2] if o[i - 2] > 0 else 0.0
-        if not (c[i - 2] < o[i - 2] and first_body > 0.03):
+        if not (c[i - 2] < o[i - 2] and first_body > self.params['首阴实体比例大于']):
             return None
         # 第二根 小实体
         second_body = abs(c[i - 1] - o[i - 1]) / o[i - 1] if o[i - 1] > 0 else 0.0
-        if second_body > first_body * 0.3:
+        if second_body > first_body * self.params['次日实体相对上限']:
             return None
         # 成交量：阳线 >= 阴线 * 1.5
-        if v[i] < v[i - 1] * 1.5:
+        if v[i] < v[i - 1] * self.params['今昨量比下限']:
             return None
         return {'rise_pct': round(rise, 2), 'ma5': round(ma5, 3),
                 'vol_ratio': round(float(v[i] / v[i - 1]) if v[i - 1] > 0 else 0.0, 2)}
@@ -107,6 +109,12 @@ class RefMorningStar(_BaseRef):
 class RefMultiPartyCannon(_BaseRef):
     """多方炮（KHunter MultiPartyCannonStrategy）：两阳夹一阴。"""
     name = 'ref_multi_party_cannon'
+    score_field = 'vol_ratio'
+    defaults = {'首阳实体比例下限': 0.03,
+                '阴阳实体比上限': 0.5,
+                '回落上限': 0.5,
+                '末阳实体比例下限': 0.03,
+                '阴阳量比上限': 0.8}
     display_name = '参考·多方炮(KHunter)'
     description = '两阳夹一阴：第一阳涨幅>3%，第二阴实体≤第一阳50%且缩量≤80%，第三阳涨幅>3%且破前收、放量'
     lookback_days = 20
@@ -119,28 +127,28 @@ class RefMultiPartyCannon(_BaseRef):
         if not (c[j2] > o[j2]):
             return None
         first_rise = (c[j2] - o[j2]) / o[j2] if o[j2] > 0 else 0.0
-        if first_rise < 0.03:
+        if first_rise < self.params['首阳实体比例下限']:
             return None
         if not (c[j1] < o[j1]):
             return None
         body1 = abs(c[j2] - o[j2])
         body2 = abs(c[j1] - o[j1])
-        if body2 > body1 * 0.5:
+        if body2 > body1 * self.params['阴阳实体比上限']:
             return None
         rise_abs = c[j2] - o[j2]
         if rise_abs <= 0:
             return None
         fallback_ratio = (c[j2] - c[j1]) / rise_abs
-        if fallback_ratio > 0.5:
+        if fallback_ratio > self.params['回落上限']:
             return None
         if not (c[j0] > o[j0]):
             return None
         third_rise = (c[j0] - o[j0]) / o[j0] if o[j0] > 0 else 0.0
-        if third_rise < 0.03:
+        if third_rise < self.params['末阳实体比例下限']:
             return None
         if not (c[j0] > c[j2]):
             return None
-        if v[j1] > v[j2] * 0.8:
+        if v[j1] > v[j2] * self.params['阴阳量比上限']:
             return None
         if v[j0] <= v[j2]:
             return None
@@ -177,6 +185,8 @@ class RefMultiPartyCannon(_BaseRef):
 class RefNewStockDrawdown(_BaseRef):
     """次新腰斩（KHunter NewStockDrawdownStrategy）。"""
     name = 'ref_new_stock_drawdown'
+    score_field = 'abs(drawdown_pct)'
+    defaults = {'上市最多交易日': 120, '最低价': 1.0, '最高价': 500.0, '回撤上限（有符号）': -0.5}
     display_name = '参考·次新腰斩(KHunter)'
     description = '上市以来K线≤120根 + 自上市最高价回撤≥50% + K线≥20根 + 股价1~500'
     lookback_days = 20
@@ -192,15 +202,15 @@ class RefNewStockDrawdown(_BaseRef):
     def _cond(self, hist, i, cmax=None):
         c, o, h, l, v, d = self.hist(hist)
         n = i + 1  # 截至信号日的 K 线根数
-        if n < 20 or n > 120:
+        if n < self.lookback_days or n > self.params['上市最多交易日']:
             return None
-        if not (1.0 <= c[i] <= 500.0):
+        if not (self.params['最低价'] <= c[i] <= self.params['最高价']):
             return None
         high_max = float(cmax[i]) if cmax is not None else float(np.max(h[:i + 1]))
         if high_max <= 0:
             return None
         dd = c[i] / high_max - 1.0
-        if dd > -0.50:
+        if dd > self.params['回撤上限（有符号）']:
             return None
         return {'bars': n, 'drawdown_pct': round(dd * 100, 2), 'high_max': round(high_max, 3)}
 
@@ -220,7 +230,7 @@ class RefNewStockDrawdown(_BaseRef):
         out = []
         n = len(history.closes)
         _cmax = np.maximum.accumulate(np.asarray(history.highs, dtype=float))
-        for i in range(19, min(n, 120)):
+        for i in range(self.lookback_days - 1, min(n, self.params['上市最多交易日'])):
             v = self._cond(history, i, _cmax)
             if v is None:
                 continue
@@ -232,6 +242,8 @@ class RefNewStockDrawdown(_BaseRef):
 class Ref2560(_BaseRef):
     """2560战法（KHunter Strategy2560Selection）：股价上穿MA25 + 5/60日均量金叉。"""
     name = 'ref_2560'
+    score_field = 'vol_ratio'
+    defaults = {'涨幅下限': 0.05, '5日量比下限': 1.5}
     display_name = '参考·2560战法(KHunter)'
     description = '收盘上穿MA25 + 5日均量线上穿60日均量线 + 收盘>MA10 + 涨幅≥5% + 量≥5日均量1.5倍'
     lookback_days = 61
@@ -251,10 +263,10 @@ class Ref2560(_BaseRef):
         if not (c[i] > ma10[i]):
             return None
         chg = (c[i] - c[i - 1]) / c[i - 1] if c[i - 1] > 0 else 0.0
-        if chg < 0.05:
+        if chg < self.params['涨幅下限']:
             return None
         vr = float(v[i] / vma5[i]) if vma5[i] > 0 else 0.0
-        if vr < 1.5:
+        if vr < self.params['5日量比下限']:
             return None
         return {'ma10': round(float(ma10[i]), 3), 'ma25': round(float(ma25[i]), 3),
                 'chg_pct': round(chg * 100, 2), 'vol_ratio': round(vr, 2)}
@@ -287,6 +299,8 @@ class Ref2560(_BaseRef):
 class RefMultiGoldenCross(_BaseRef):
     """多金叉共振（KHunter MultiGoldenCrossStrategy）：MA/KDJ/MACD 三金叉共振。"""
     name = 'ref_multi_golden_cross'
+    score_field = 'vol_ratio'
+    defaults = {'共振窗口': 3, '量比下限': 1.0, '自然日差上限': 1}
     display_name = '参考·多金叉共振(KHunter)'
     description = 'MA5上穿MA20 + KDJ金叉 + MACD金叉，三者在最近3根内且日期差≤1天'
     lookback_days = 30
@@ -317,7 +331,7 @@ class RefMultiGoldenCross(_BaseRef):
             ma_s, ma_l, K, D, DIF, DEA, vma, J = ind
         if i < 2 or i >= n:
             return None
-        lookback = min(3, i + 1)
+        lookback = min(self.params['共振窗口'], i + 1)
         lo = i - lookback + 1
         ma_cross = (ma_s[lo:i + 1] > ma_l[lo:i + 1]) & (np.r_[ma_s[lo - 1] if lo > 0 else ma_s[lo], ma_s[lo:i]] <= np.r_[ma_l[lo - 1] if lo > 0 else ma_l[lo], ma_l[lo:i]])
         kdj_cross = (K[lo:i + 1] > D[lo:i + 1]) & (np.r_[K[lo - 1] if lo > 0 else K[lo], K[lo:i]] <= np.r_[D[lo - 1] if lo > 0 else D[lo], D[lo:i]])
@@ -327,7 +341,7 @@ class RefMultiGoldenCross(_BaseRef):
         if not (c[i] >= ma_s[i] and c[i] >= ma_l[i]):
             return None
         vr = float(v[i] / vma[i]) if vma[i] > 0 else 0.0
-        if vr < 1.0:
+        if vr < self.params['量比下限']:
             return None
         dates = [ma_cross, kdj_cross, macd_cross]
         cs = []
@@ -338,7 +352,7 @@ class RefMultiGoldenCross(_BaseRef):
         from datetime import datetime as _dt
         try:
             ds = [_dt.strptime(str(x)[:10], '%Y-%m-%d') for x in cs]
-            if (max(ds) - min(ds)).days > 1:
+            if (max(ds) - min(ds)).days > self.params['自然日差上限']:
                 return None
         except Exception:
             pass
@@ -371,6 +385,8 @@ class RefMultiGoldenCross(_BaseRef):
 class RefResistanceBreakout(_BaseRef):
     """阻力位突破（KHunter ResistanceBreakoutStrategy）。"""
     name = 'ref_resistance_breakout'
+    score_field = 'vol_ratio'
+    defaults = {'距峰值最少天数': 10, '平台振幅上限（%）': 25.0, '涨幅大于（%）': 5.0, '量比下限': 1.8}
     display_name = '参考·阻力位突破(KHunter)'
     description = '前70日平台窄幅(振幅≤25%)，平台最高点距今≥10日，今日涨幅>5%并放量(≥前5日均量1.8倍)突破平台高点'
     lookback_days = 71
@@ -387,21 +403,21 @@ class RefResistanceBreakout(_BaseRef):
         peak_rel = int(np.argmax(h[win]))
         peak_pos = (i - 70) + peak_rel
         days_since_peak = i - peak_pos
-        if days_since_peak < 10:
+        if days_since_peak < self.params['距峰值最少天数']:
             return None
         rng = (win_high - win_low) / win_low * 100.0
-        if rng > 25.0:
+        if rng > self.params['平台振幅上限（%）']:
             return None
         if c[i] < win_high:
             return None
         chg = (c[i] - c[i - 1]) / c[i - 1] * 100.0 if c[i - 1] > 0 else 0.0
-        if chg <= 5.0:
+        if chg <= self.params['涨幅大于（%）']:
             return None
         vol_ma = float(np.mean(v[i - 5:i]))
         if vol_ma <= 0:
             return None
         vr = float(v[i] / vol_ma)
-        if vr < 1.8:
+        if vr < self.params['量比下限']:
             return None
         return {'platform_high': round(win_high, 3), 'platform_low': round(win_low, 3),
                 'range_pct': round(rng, 1), 'change_pct': round(chg, 2),
@@ -439,6 +455,8 @@ REF_KHUNTER_STRATEGIES = [
 class RefGoldenTriangle(_BaseRef):
     """金三角（KHunter GoldenTriangleStrategy）：MA5/10/20 三个金叉共振。"""
     name = 'ref_golden_triangle'
+    score_field = 'vol_ratio'
+    defaults = {'交叉间隔上限': 3, '涨幅下限': 0.01, '量比下限': 1.1}
     display_name = '参考·金三角(KHunter)'
     description = 'C点MA10上穿MA20；A点MA5上穿MA10、B点MA5上穿MA20（C点前3日内）；C点涨幅≥1%且量比≥1.1；均线多头且MA60向上'
     lookback_days = 30
@@ -459,7 +477,7 @@ class RefGoldenTriangle(_BaseRef):
         c_idx = i
         # 找 A(5上10)/B(5上20) 在 [c_idx-3, c_idx]
         a_idx = b_idx = None
-        for k in range(c_idx, max(-1, c_idx - 4), -1):
+        for k in range(c_idx, max(-1, c_idx - self.params['交叉间隔上限'] - 1), -1):
             if k < 1:
                 break
             if a_idx is None and s5[k - 1] < s10[k - 1] and s5[k] >= s10[k]:
@@ -468,18 +486,18 @@ class RefGoldenTriangle(_BaseRef):
                 b_idx = k
         if a_idx is None or b_idx is None:
             return None
-        if c_idx - a_idx > 3 or c_idx - b_idx > 3:
+        if c_idx - a_idx > self.params['交叉间隔上限'] or c_idx - b_idx > self.params['交叉间隔上限']:
             return None
         # C点涨幅 >= 1%
         gain = c[c_idx] / c[c_idx - 1] - 1.0 if c[c_idx - 1] > 0 else 0.0
-        if gain < 0.01:
+        if gain < self.params['涨幅下限']:
             return None
         # C点量比（当日量 / 前5日均量含当日）
         vma5 = float(np.mean(v[c_idx - 4:c_idx + 1]))
         if vma5 <= 0:
             return None
         vr = float(v[c_idx] / vma5)
-        if vr < 1.1:
+        if vr < self.params['量比下限']:
             return None
         # 均线多头排列
         if not (s5[i] >= s10[i] >= s20[i] >= s60[i]):
@@ -518,6 +536,15 @@ class RefGoldenTriangle(_BaseRef):
 class RefLimitUpPullback(_BaseRef):
     """涨停回马枪（KHunter LimitUpPullbackStrategy）：涨停后回调企稳、今日放量上涨。"""
     name = 'ref_limit_up_pullback'
+    score_field = 'vol_ratio'
+    defaults = {'首板涨幅下限': 0.095,
+                '首板5日量比下限': 2.2,
+                '当日涨幅大于': 0.02,
+                '今昨量比下限': 1.5,
+                '整理振幅上限': 0.15,
+                '收盘区间下界': 0.95,
+                '收盘区间上界': 1.05,
+                '缩量上限': 0.5}
     display_name = '参考·涨停回马枪(KHunter)'
     description = '近6日有放量涨停(量≥前5日均量2.2倍)，之后回调1~9日、幅度≤15%、不破涨停收盘95%，今日涨>2%且量≥昨1.5倍、站上MA5'
     lookback_days = 10
@@ -530,12 +557,12 @@ class RefLimitUpPullback(_BaseRef):
                 continue
             if c[j - 1] <= 0:
                 continue
-            if c[j] / c[j - 1] - 1.0 < 0.095:
+            if c[j] / c[j - 1] - 1.0 < self.params['首板涨幅下限']:
                 continue
             prev5 = float(np.mean(v[max(0, j - 5):j])) if j >= 1 else 0.0
             if prev5 <= 0:
                 continue
-            if v[j] / prev5 < 2.2:
+            if v[j] / prev5 < self.params['首板5日量比下限']:
                 continue
             res.append(j)
         return res
@@ -549,10 +576,10 @@ class RefLimitUpPullback(_BaseRef):
             return None
         # 选股日条件
         rise = (c[i] - c[i - 1]) / c[i - 1] if c[i - 1] > 0 else 0.0
-        if rise <= 0.02:
+        if rise <= self.params['当日涨幅大于']:
             return None
         v_ratio = v[i] / v[i - 1] if v[i - 1] > 0 else 0.0
-        if v_ratio < 1.5:
+        if v_ratio < self.params['今昨量比下限']:
             return None
         ma5 = float(np.mean(c[i - 4:i + 1]))
         if not (c[i] > ma5):
@@ -574,13 +601,13 @@ class RefLimitUpPullback(_BaseRef):
             if hi <= 0:
                 continue
             pr = (hi - lo) / hi
-            if pr < 0.0 or pr > 0.15:
+            if pr < 0.0 or pr > self.params['整理振幅上限']:
                 continue
-            if np.any(closes < lu_close * 0.95) or np.any(closes > lu_close * 1.05):
+            if np.any(closes < lu_close * self.params['收盘区间下界']) or np.any(closes > lu_close * self.params['收盘区间上界']):
                 continue
             if not np.any(closes < lu_close):
                 continue
-            if not np.any(vols <= v[j] * 0.5):
+            if not np.any(vols <= v[j] * self.params['缩量上限']):
                 continue
             if len(closes) < 1 or len(closes) > 9:
                 continue
@@ -627,6 +654,13 @@ def _swing_highs(highs, w=2):
 class RefMainUptrendDipBuy(_BaseRef):
     """主升低吸（KHunter MainUptrendDipBuyStrategy）。"""
     name = 'ref_main_uptrend_dip_buy'
+    score_field = 'vol_ratio'
+    defaults = {'前涨幅下限（%）': 30.0,
+                '前涨幅上限（%）': 100.0,
+                '回撤下限（%）': 18.0,
+                '实体下限（%）': 5.0,
+                '突破上限（%）': 2.0,
+                '量比下限': 1.8}
     display_name = '参考·主升低吸(KHunter)'
     description = '一拉(近60日 swing high 涨幅30~100%，前45日低点L) → 二调(回撤≥18%且不破L、<一拉涨幅-8%) → 突破R(阳线≥5%、收>R、超出≤2%、量比≥1.8、收>MA5)'
     lookback_days = 106
@@ -655,7 +689,7 @@ class RefMainUptrendDipBuy(_BaseRef):
             if lo <= 0:
                 continue
             rp = (float(h[j]) - lo) / lo * 100.0
-            if rp < 30.0 or rp > 100.0:
+            if rp < self.params['前涨幅下限（%）'] or rp > self.params['前涨幅上限（%）']:
                 continue
             hi = j
             H, L, l_idx, rally_pct = float(h[j]), lo, (j - 45) + int(np.argmin(seg)), rp
@@ -669,7 +703,7 @@ class RefMainUptrendDipBuy(_BaseRef):
         if P <= 0:
             return None
         pullback_pct = (H - P) / H * 100.0
-        if pullback_pct < 18.0:
+        if pullback_pct < self.params['回撤下限（%）']:
             return None
         if P <= L:
             return None
@@ -686,12 +720,12 @@ class RefMainUptrendDipBuy(_BaseRef):
         if O <= 0 or C <= 0 or V <= 0:
             return None
         body_pct = (C - O) / O * 100.0
-        if body_pct < 5.0:
+        if body_pct < self.params['实体下限（%）']:
             return None
         if C <= R:
             return None
         breakout_pct = (C - R) / R * 100.0
-        if breakout_pct > 2.0:
+        if breakout_pct > self.params['突破上限（%）']:
             return None
         if last - 5 < 0:
             return None
@@ -699,7 +733,7 @@ class RefMainUptrendDipBuy(_BaseRef):
         if vol_ma <= 0:
             return None
         vr = V / vol_ma
-        if vr < 1.8:
+        if vr < self.params['量比下限']:
             return None
         ma5 = float(np.mean(c[last - 4:last + 1]))
         if C <= ma5:
@@ -791,6 +825,13 @@ def _macd_arrays(c):
 class RefOversoldRebound(_BaseRef):
     """超跌反弹（KHunter OversoldReboundStrategy）。"""
     name = 'ref_oversold_rebound'
+    score_field = 'decline_pct'
+    defaults = {'跌幅下限': 0.5,
+                '反弹上限': 0.3,
+                '当日涨幅大于': 0.01,
+                '量比下限': 1.3,
+                '阴线实体大于': 0.03,
+                '次日实体相对上限': 0.5}
     display_name = '参考·超跌反弹(KHunter)'
     description = '排除次新(>120根) + 现价较120日高点腰斩(≥50%) + 反弹≤30% + 今日阳线涨>1%且放量1.3倍 + MACD底背离 + (底分型/九转/启明星)之一'
     lookback_days = 120
@@ -803,23 +844,23 @@ class RefOversoldRebound(_BaseRef):
         if max_high <= 0:
             return None
         decline = 1.0 - c[i] / max_high
-        if decline < 0.50:
+        if decline < self.params['跌幅下限']:
             return None
         min_low = float(np.min(l[i - 99:i + 1]))
         if min_low <= 0:
             return None
         rebound = (c[i] - min_low) / min_low
-        if rebound > 0.30:
+        if rebound > self.params['反弹上限']:
             return None
         if not (c[i] > o[i] and c[i] > c[i - 1]):
             return None
         gain = (c[i] - c[i - 1]) / c[i - 1] if c[i - 1] > 0 else 0.0
-        if gain <= 0.01:
+        if gain <= self.params['当日涨幅大于']:
             return None
         if i < 5 or float(np.mean(v[i - 5:i])) <= 0:
             return None
         vr = v[i] / float(np.mean(v[i - 5:i]))
-        if vr < 1.3:
+        if vr < self.params['量比下限']:
             return None
         # MACD 底背离（窗口20）
         if ctx is None:
@@ -846,7 +887,7 @@ class RefOversoldRebound(_BaseRef):
         # 启明星（宽松）
         b2 = abs(c[i - 2] - o[i - 2]) / o[i - 2] if o[i - 2] > 0 else 0.0
         b1 = abs(c[i - 1] - o[i - 1]) / o[i - 1] if o[i - 1] > 0 else 0.0
-        if c[i - 2] < o[i - 2] and b2 > 0.03 and b1 <= b2 * 0.5 and c[i] > o[i]:
+        if c[i - 2] < o[i - 2] and b2 > self.params['阴线实体大于'] and b1 <= b2 * self.params['次日实体相对上限'] and c[i] > o[i]:
             features.append('启明星')
         if len(features) < 2:
             return None
@@ -882,6 +923,8 @@ class RefOversoldRebound(_BaseRef):
 class RefLowStabilize(_BaseRef):
     """低位企稳（KHunter LowStabilizeStrategy）：低动量 + (低位九转 或 第二底分型) + 阳线温和放量。"""
     name = 'ref_low_stabilize'
+    score_field = 'vol_growth_pct'
+    defaults = {'量增下限': 0.2, '底分型最少次数': 2}
     display_name = '参考·低位企稳(KHunter)'
     description = '近20日动量倒数前200 + 当日阳线且量较昨日+20%以上 + (近3根内低位九转 或 当日确认近30日第二个底分型)'
     lookback_days = 40
@@ -907,7 +950,7 @@ class RefLowStabilize(_BaseRef):
         if i < 1 or v[i - 1] <= 0:
             return None
         vol_growth = v[i] / v[i - 1] - 1.0
-        if vol_growth < 0.20 - 1e-9:
+        if vol_growth < self.params['量增下限'] - 1e-9:
             return None
         # TD9（近 3 根内完成 buy_setup 或 buy_countdown 9）
         if td_events is None:
@@ -917,7 +960,7 @@ class RefLowStabilize(_BaseRef):
         if fractals is None:
             fractals = _bottom_fractals(h[:i + 1], l[:i + 1])
         recent_f = [p for p in fractals if i - 29 <= p <= i - 1]
-        frac_hit = bool(recent_f) and max(recent_f) == i - 1 and len(recent_f) >= 2
+        frac_hit = bool(recent_f) and max(recent_f) == i - 1 and len(recent_f) >= self.params['底分型最少次数']
         if not (td_hit or frac_hit):
             return None
         feats = []
@@ -959,6 +1002,8 @@ class RefLowStabilize(_BaseRef):
 class RefImmortalGuidance(_BaseRef):
     """仙人指路（KHunter ImmortalGuidanceStrategy）。"""
     name = 'ref_immortal_guidance'
+    score_field = 'surge_pct'
+    defaults = {'拟合优度下限': 0.5, '影线日冲高下限': 0.08, '上影长度比例下限': 0.04, '5日量比下限': 1.5}
     display_name = '参考·仙人指路(KHunter)'
     description = '近20日趋势向上(R²≥0.5) + 前1~3日出现长上影信号日(冲高≥8%、上影≥4%、量比≥1.5、多头均线) + 今日收盘≥上影线50%位置且收盘>MA5'
     lookback_days = 24
@@ -975,7 +1020,7 @@ class RefImmortalGuidance(_BaseRef):
         ss_res = float(np.sum((y - y_pred) ** 2))
         ss_tot = float(np.sum((y - np.mean(y)) ** 2))
         r2 = 1.0 - ss_res / ss_tot if ss_tot > 0 else 0.0
-        if not (slope > 0 and r2 >= 0.5):
+        if not (slope > 0 and r2 >= self.params['拟合优度下限']):
             return None
         if mas is None:
             ma5, ma10, ma20 = _ma_all(c, 5), _ma_all(c, 10), _ma_all(c, 20)
@@ -993,14 +1038,14 @@ class RefImmortalGuidance(_BaseRef):
             if prev_close <= 0:
                 continue
             surge = (h[j] - prev_close) / prev_close
-            if surge < 0.08:
+            if surge < self.params['影线日冲高下限']:
                 continue
             up = h[j] - max(o[j], c[j])
             ratio = up / h[j] if h[j] > 0 else 0.0
-            if ratio < 0.04:
+            if ratio < self.params['上影长度比例下限']:
                 continue
             vma5 = float(np.mean(v[max(0, j - 5):j]))
-            if vma5 <= 0 or v[j] / vma5 < 1.5:
+            if vma5 <= 0 or v[j] / vma5 < self.params['5日量比下限']:
                 continue
             if not (ma5[j] > ma10[j] > ma20[j] > 0):
                 continue
@@ -1044,6 +1089,8 @@ class RefLeader(_BaseRef):
     这里只用 K 线近似：严格第 2 板 + 量能温和放大 + 非开盘涨停 + 近10日无其他涨停。
     """
     name = 'ref_leader'
+    score_field = 'vol_ratio'
+    defaults = {'主板封板近似涨幅': 0.095, '今昨量比上限': 2.0, '排查前板窗口': 10}
     display_name = '参考·龙头(KHunter·近似)'
     description = '严格第2板(近似) + 昨量<今量≤昨量2倍 + 非一字板 + 近10日除昨日外无其他涨停（缺封板时间/换手/市值）'
     lookback_days = 14
@@ -1054,7 +1101,7 @@ class RefLeader(_BaseRef):
             return 0.195
         if code.startswith(('43', '83', '87', '88', '920')):
             return 0.295
-        return 0.095
+        return self.params['主板封板近似涨幅']
 
     def _limit_up(self, code, prev_close, close):
         if prev_close <= 0 or close <= 0:
@@ -1073,14 +1120,14 @@ class RefLeader(_BaseRef):
         if i >= 3 and self._limit_up(code, c[i - 3], c[i - 2]):
             return None
         # 量能温和放大
-        if v[i - 1] <= 0 or not (v[i - 1] < v[i] <= v[i - 1] * 2.0):
+        if v[i - 1] <= 0 or not (v[i - 1] < v[i] <= v[i - 1] * self.params['今昨量比上限']):
             return None
         # 非一字板/开盘涨停（open < 涨停价）
         limit_price = round(c[i - 1] * (1.0 + self._limit_pct(code) + 0.005), 3)
         if o[i] >= limit_price:
             return None
         # 近10日除昨日外无其他涨停
-        for k in range(max(1, i - 10), i - 1):
+        for k in range(max(1, i - self.params['排查前板窗口']), i - 1):
             if self._limit_up(code, c[k - 1], c[k]):
                 return None
         return {'vol_ratio': round(float(v[i] / v[i - 1]), 2),

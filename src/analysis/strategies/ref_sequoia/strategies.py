@@ -46,10 +46,11 @@ class _BaseRef(Strategy):
 class RefTurtleTrade(_BaseRef):
     """海龟交易（Sequoia-X TurtleTrade）：20日新高突破 + 成交额过亿 + 阳线真涨。"""
     name = 'ref_turtle_trade'
+    score_field = 'amount_yi'
+    defaults = {'最低成交额元（严格大于）': 100000000.0}
     display_name = '参考·海龟突破(Sequoia-X)'
     description = '收盘突破前20日最高 + 成交额>1亿 + 实体阳线且真涨'
     lookback_days = 21
-    min_amount = 100_000_000.0
 
     def _cond(self, hist, i):
         c, o, h, l, v, d = self._hist_arrays(hist)
@@ -59,7 +60,7 @@ class RefTurtleTrade(_BaseRef):
         if not (c[i] > high20):
             return None
         amt = float(_amount(hist)[i])
-        if amt <= self.min_amount:
+        if amt <= self.params['最低成交额元（严格大于）']:
             return None
         if not (c[i] > o[i] and c[i] > c[i - 1]):
             return None
@@ -91,6 +92,8 @@ class RefTurtleTrade(_BaseRef):
 class RefMaVolume(_BaseRef):
     """均线+成交量（Sequoia-X MaVolume）：MA5 上穿 MA20 + 当日量 > 20日均量 1.5 倍。"""
     name = 'ref_ma_volume'
+    score_field = 'vol_ratio'
+    defaults = {'20日量比大于': 1.5}
     display_name = '参考·均线放量(Sequoia-X)'
     description = 'MA5 上穿 MA20（金叉）且当日成交量 > 20日均量 1.5 倍'
     lookback_days = 20
@@ -109,7 +112,7 @@ class RefMaVolume(_BaseRef):
         if vol20 <= 0:
             return None
         ratio = float(v[i] / vol20)
-        if ratio <= 1.5:
+        if ratio <= self.params['20日量比大于']:
             return None
         return {'ma5': round(float(ma5), 3), 'ma20': round(float(ma20), 3),
                 'vol_ratio': round(ratio, 2)}
@@ -139,6 +142,8 @@ class RefMaVolume(_BaseRef):
 class RefHighTightFlag(_BaseRef):
     """高旗形整理（Sequoia-X HighTightFlag）：40日大涨后近10日振幅<15%、缩量。"""
     name = 'ref_high_tight_flag'
+    score_field = 'momentum'
+    defaults = {'40日高低比大于': 1.6, '10日高低比小于': 1.15, '守高比例下限': 0.8, '20日量比小于': 0.6}
     display_name = '参考·高旗形整理(Sequoia-X)'
     description = '40日区间涨幅>60% + 近10日振幅<15% + 高位抗跌 + 缩量（量<20日均量0.6倍）'
     lookback_days = 40
@@ -153,17 +158,17 @@ class RefHighTightFlag(_BaseRef):
         low10 = float(np.min(l[i - 9:i + 1]))
         if low40 <= 0 or low10 <= 0:
             return None
-        if not (high40 / low40 > 1.6):
+        if not (high40 / low40 > self.params['40日高低比大于']):
             return None
-        if not (high10 / low10 < 1.15):
+        if not (high10 / low10 < self.params['10日高低比小于']):
             return None
-        if not (low10 >= high40 * 0.8):
+        if not (low10 >= high40 * self.params['守高比例下限']):
             return None
         vol_ma20 = float(np.mean(v[i - 20:i]))
         if vol_ma20 <= 0:
             return None
         shrink = float(v[i] / vol_ma20)
-        if shrink >= 0.6:
+        if shrink >= self.params['20日量比小于']:
             return None
         return {'momentum': round(high40 / low40, 2), 'amp10': round(high10 / low10, 2),
                 'vol_ratio': round(shrink, 2)}
@@ -193,6 +198,8 @@ class RefHighTightFlag(_BaseRef):
 class RefLimitUpShakeout(_BaseRef):
     """涨停洗盘（Sequoia-X LimitUpShakeout）：昨涨停 + 今收阴放量 + 不破昨收。"""
     name = 'ref_limit_up_shakeout'
+    score_field = 'vol_ratio'
+    defaults = {'昨收倍数下限': 1.095, '今昨量比大于': 2.0}
     display_name = '参考·涨停洗盘(Sequoia-X)'
     description = '昨日涨停 + 今日收阴 + 放量>昨日2倍 + 今日最低不破昨收'
     lookback_days = 3
@@ -201,11 +208,11 @@ class RefLimitUpShakeout(_BaseRef):
         c, o, h, l, v, d = self._hist_arrays(hist)
         if i < 2:
             return None
-        if not (c[i - 1] >= c[i - 2] * 1.095):
+        if not (c[i - 1] >= c[i - 2] * self.params['昨收倍数下限']):
             return None
         if not (c[i] < o[i]):
             return None
-        if not (v[i] > v[i - 1] * 2.0):
+        if not (v[i] > v[i - 1] * self.params['今昨量比大于']):
             return None
         if not (l[i] >= c[i - 1]):
             return None
@@ -237,6 +244,8 @@ class RefLimitUpShakeout(_BaseRef):
 class RefUptrendLimitDown(_BaseRef):
     """上升趋势跌停（Sequoia-X UptrendLimitDown）：MA20>MA60 + 放量跌停错杀。"""
     name = 'ref_uptrend_limit_down'
+    score_field = 'vol_ratio'
+    defaults = {'收盘倍数上限': 0.905, '20日量比大于': 2.0}
     display_name = '参考·上升趋势跌停(Sequoia-X)'
     description = '昨日MA20>MA60 + 今日close<=昨收*0.905 + 今日量>20日均量2倍'
     lookback_days = 61
@@ -249,13 +258,13 @@ class RefUptrendLimitDown(_BaseRef):
         ma60_prev = _ma(c, 60)[i - 1]
         if np.isnan(ma20_prev) or np.isnan(ma60_prev) or not (ma20_prev > ma60_prev):
             return None
-        if not (c[i] <= c[i - 1] * 0.905):
+        if not (c[i] <= c[i - 1] * self.params['收盘倍数上限']):
             return None
         vol20 = float(np.mean(v[i - 19:i + 1]))
         if vol20 <= 0:
             return None
         ratio = float(v[i] / vol20)
-        if ratio <= 2.0:
+        if ratio <= self.params['20日量比大于']:
             return None
         return {'ma20': round(float(ma20_prev), 3), 'ma60': round(float(ma60_prev), 3),
                 'vol_ratio': round(ratio, 2), 'drop_pct': round((c[i] / c[i - 1] - 1) * 100, 2)}
@@ -289,6 +298,8 @@ class RefRpsBreakout(_BaseRef):
     未注入时退化为仅检查「收盘接近120日高点」，detail 标注近似。
     """
     name = 'ref_rps_breakout'
+    score_field = 'rps120'
+    defaults = {'距120日高点比例下限': 0.9, 'RPS可得时下限': 90.0}
     display_name = '参考·RPS突破(Sequoia-X)'
     description = 'RPS120>=90（全市场截面）+ 收盘≥120日滚动最高*0.90'
     lookback_days = 121
@@ -303,7 +314,7 @@ class RefRpsBreakout(_BaseRef):
         if i < 120:
             return None
         roll_high = float(np.max(h[i - 119:i + 1]))
-        if roll_high <= 0 or c[i] < roll_high * 0.90:
+        if roll_high <= 0 or c[i] < roll_high * self.params['距120日高点比例下限']:
             return None
         rps = None
         if self._rps_lookup is not None:
@@ -312,7 +323,7 @@ class RefRpsBreakout(_BaseRef):
                 rps = float(val[0]) if isinstance(val, (list, tuple)) else float(val)
             except Exception:
                 rps = None
-        if rps is not None and rps < 90.0:
+        if rps is not None and rps < self.params['RPS可得时下限']:
             return None
         return {'rps120': None if rps is None else round(rps, 1),
                 'roll_high': round(roll_high, 3), 'close': round(float(c[i]), 3)}
