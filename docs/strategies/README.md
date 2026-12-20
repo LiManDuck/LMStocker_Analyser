@@ -1,5 +1,7 @@
 # 策略总表
 
+[策略开发规范](../spec/strategy_versions.md) · [各策略版本参数档案](parameters.json) · [Tiger 单因子实验](../research/tiger-v2-20261220/sweeps.md)
+
 按来源和用途查找。每项详情保留算法、为何修改、是否采用和逐版报告。当前限沪深主板六位 60、00 开头。指数仅作状态和对照，采集不限板别。
 
 [正式研究台](https://tocker-front.limanduck.workers.dev/) · [主策略再优化](../research/rank-p5-20261216/README.md) · [实验设计](../research/astra-20261216/design.md) · [专项核验](../research/astra-20261216/README.md) · [资料索引](../ref_proj/2026-12/README.md)

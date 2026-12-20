@@ -145,10 +145,14 @@ python -m front.build_site --offline --require-today --strategies daily --replay
 
 `--replay-days` 按策略版本更新独立回放包，保留真实快照。上述手工命令含两项分时，须先准备收盘分钟数据。回放窗口内每个交易日完整分钟覆盖需达到股票池的 80%，止跌后进攻还要求完整的沪深 300 分钟线。历史研究中的 ETF 代理不混入近期回放。`--replay-reference-days` 仅显式导入既有研究版本的排名，不启用参考策略自动选股。`--history-display` 控制命中变化矩阵的长度。早盘只合并竞价快照，保留上个收盘截止日，收盘后再更新价格和同日收盘记录。
 
+## 策略参数归档
+
+完成新研究并导出到相邻静态仓后，执行 `python -m front.catalog --out ../LMStocker_front`，按策略和批次追加 [版本参数](../strategies/parameters.json)。已有键不改写，调整参数或算法必须新设批次和版本。随后构建站点，按策略生成 `data/parameters/<策略键>.json`。首次接入新的 Tiger 批次时先运行下方流程导出该批次，再归档。无研究分片的小样本不会覆盖已有正式档案。详细要求见[开发规范](strategy_versions.md)。
+
 ## Tiger 合并回测
 
 1. 先准备主板 800 日日线和沪深 300 交易日历。为补足早期窗口，同步可校验的历史扩展段、复权面板和历史未复权快照。见[本批覆盖](../research/tiger-v2-20261220/README.md)。
 2. `python run_tiger_study.py --run tiger-v2-YYYYMMDD` 写入全新的冻结批次。将 YYYYMMDD 换成实际日期。回测保留全部名次，每只信号股独立保存行情。已有批次不会覆写。
 3. `python run_tiger_study.py --run tiger-v2-20261220 --report-only` 从相应冻结数据生成逐版文档、总报告与完整 CSV。新版本换成对应研究批次名。核对分支原始笔数、重叠优先规则、每年完整样本和命中数。
-4. `config/research.json` 的 `tiger_run` 选择总回测，`versions` 中两个旧策略键映射 J2、E2。运行 `python -m front.build_site --offline --strategies daily --exclude offensive_intraday,index_rebound --replay-days 120 --history-display 30 --top 40 --out ../LMStocker_front`。先核验模板、数据和分支版本，再发布。
+4. `config/research.json` 的 `tiger_run` 选择总回测，`versions` 中两个旧策略键映射 J2、E2。运行 `python -m front.build_site --offline --strategies daily --exclude offensive_intraday,index_rebound --replay-days 122 --history-display 30 --top 40 --out ../LMStocker_front`。先核验模板、数据和分支版本，再发布。
 5. 普通日更重算最新信号和历史价格，沿用冻结研究。更新三年样本时另建批次。旧的 `run_factor_study.py` 固定期研究保留作归档，不能拿其涨幅作为月内倍价胜率。执行 `node --test test/test_pattern_charts.js` 检查图表渲染逻辑。
