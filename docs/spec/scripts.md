@@ -170,11 +170,15 @@ python -m front.build_site --offline --strategies daily --skip-selection --out .
 
 ## 轮动、历史回放与信号图
 
+收盘同步概念轮动后，另给 [两周概念采集](../../scripts/data/sync_concept_history.py) 最多 240 秒。`--skip-market` 同时跳过。工作日上海时间 15:05 后才采集。更新当日前八和窗口内缺名单的概念、个股 F10、非主板及缺长日线的成分行情。首次运行应先备好主表、沪深 300、概念榜和轮动日线。补采可重跑已有日期的当日缓存，低频分批更新 F10，限流即暂停。采集不成功仍继续原日更流程。核对日志中的“可查成员”、前端的采集日及部分覆盖提示。可查成员只表示该概念有名单，不能保证全量。
+
 16 点脚本同步概念指数，最多额外等待 210 秒。超时保留有效缓存与实际截止日。`--skip-market` 同时跳过指数同步。两个发布任务共用 `scripts/daily/publish_site.py`，使用本机已验证的 Wrangler 4.173.1 并优先使用 npm 缓存。
 
 ```bash
 # 手工补采概念收盘
 python -m scripts.data.sync_rotation --workers 3
+# 近两周热门概念。日更默认每轮补 300 份最旧的 F10，首次可另加 --refresh-bj 更新北交所名录
+python -m scripts.data.sync_concept_history --workers 2 --tag-limit 300
 # 从已有冻结研究数据库提取分钟信号图，仅重导研究时需要
 python -m front.minute_charts --history --runs pulse-wave-20261221 minute-history-20261216
 python -m front.minute_charts --runs minute-recent-20261216

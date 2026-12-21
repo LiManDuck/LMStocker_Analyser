@@ -416,3 +416,68 @@ td code { font-family:ui-monospace,monospace; }
   .wave-chart { height:302px; }
   .wave-card { font-size:11px; padding:7px; }
 }
+
+/* 大盘 · 近两周热门概念 */
+.concept-history { scroll-margin-top:12px; }
+.ch-head,.ch-tools,.ch-info,.ch-date,.ch-legend { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.ch-head { padding:14px 18px; justify-content:space-between; }
+.ch-head h2,.ch-head h3 { margin:0 0 2px; font-size:17px; }
+.ch-head h2 small { color:var(--brand); padding:3px 8px; border-radius:5px; background:#e2f4ef; vertical-align:2px; margin-left:4px; font-weight:600; }
+.ch-tools .field { max-width:210px; }
+.ch-tools .btn { padding:6px 10px; }
+.ch-overview { display:grid; grid-template-columns:minmax(0,1fr) minmax(275px,27%); border-block:1px solid var(--line); }
+.ch-plot { display:flex; flex-direction:column; padding:14px 16px 10px; min-width:0; }
+.ch-chart { flex:1; min-height:250px; }
+.ch-legend { gap:5px; }
+.ch-legend button,.ch-ranks button { display:flex; align-items:center; text-align:left; gap:7px; padding:5px 8px; border:1px solid transparent; background:none; font:inherit; font-size:13px; color:var(--ink); cursor:pointer; border-radius:6px; }
+.ch-legend i { width:9px; height:9px; border-radius:50%; }
+.ch-legend button:hover,.ch-ranks button:hover { background:#edf3f7; }
+.ch-legend button[aria-pressed=true],.ch-ranks button[aria-pressed=true] { background:#e3f3ef; border-color:#b9e1d7; color:#07594f; font-weight:600; }
+.ch-side { padding:12px; border-left:1px solid var(--line); background:#fafcfd; }
+.ch-date { flex-wrap:nowrap; gap:4px; margin:0 4px 7px; }
+.ch-date strong { margin-right:auto; }
+.ch-date select,.ch-date .btn { font:inherit; font-size:13px; color:var(--ink); background:white; border:1px solid var(--line); border-radius:6px; padding:4px 7px; min-height:30px; cursor:pointer; }
+.ch-date .btn { font-size:20px; padding:0; line-height:1; width:30px; }
+.ch-ranks button { width:100%; }
+.ch-ranks span { color:var(--muted); width:16px; font-size:12px; }
+.ch-ranks strong { font-weight:550; line-height:1.4; overflow-wrap:anywhere; }
+.ch-ranks b { margin-left:auto; font-weight:600; }
+.ch-source { display:block; padding:7px 6px 0; }
+.ch-detail .ch-head { padding-bottom:5px; }
+.ch-detail h3 { font-size:16px; }
+.ch-info { padding:0 18px 12px; gap:4px 18px; color:var(--muted); font-size:12px; }
+.ch-info a { margin-left:auto; }
+.ch-partial { color:#9a531c; font-weight:600; }
+.ch-table { max-height:310px; overflow:auto; }
+.ch-table th { z-index:1; background:#f2f6f8; }
+.ch-table th:first-child,.ch-table td:first-child { width:48px; text-align:center; color:var(--muted); }
+.ch-table td small { margin-left:6px; }
+.ch-table td,.ch-table th { padding-block:7px; }
+.ch-bars { width:34%; }
+.ch-bars div { position:relative; height:7px; background:linear-gradient(90deg, transparent calc(50% - 1px),#afbfca calc(50% - 1px) 50%,transparent 50%); }
+.ch-bars i { position:absolute; height:100%; background:currentColor; opacity:.78; border-radius:2px; }
+.concept-history details { padding:10px 18px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+.concept-history summary { cursor:pointer; }
+.concept-history p { margin:6px 0 0; }
+@media(max-width:1050px) {
+  .ch-overview { grid-template-columns:minmax(0,1fr); }
+  .ch-side { border:0; border-top:1px solid var(--line); }
+  .ch-ranks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px 12px; }
+  .ch-chart { flex:none; height:245px; }
+}
+@media(max-width:620px) {
+  .ch-head,.ch-plot,.ch-side { padding:11px 10px; }
+  .ch-tools { width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  .ch-tools .field { min-width:0; width:100%; max-width:100%; }
+  .ch-tools .btn { padding-inline:8px; }
+  .ch-info { padding:0 10px 10px; }
+  .ch-legend button,.ch-ranks button { font-size:12px; gap:4px; padding:5px 3px; }
+  .ch-ranks { gap:2px 4px; }
+  .ch-ranks span { width:auto; }
+  .ch-bars { display:none; }
+  .ch-table td small { display:block; margin:0; }
+  .ch-table td,.ch-table th { padding:6px; }
+  .ch-table th:first-child,.ch-table td:first-child { width:30px; }
+  .ch-table strong { white-space:normal; }
+  .ch-info a { margin:0; }
+}

@@ -29,7 +29,7 @@ def check_close(rows, day, changes):
                 verified=enough and matches >= .9 * len(comparable))
 
 
-def concept_ranks(snapshots, calendar, changes):
+def concept_days(snapshots, calendar, changes):
     """按基准交易日历归档。跨日只接受指数核验通过的快照，不修改原文件。"""
     by_day = {}
     for snapshot in snapshots:
@@ -63,6 +63,10 @@ def concept_ranks(snapshots, calendar, changes):
         if day not in by_day or priority > by_day[day][0]:
             by_day[day] = (priority, check, visible, periods)
 
+    return by_day
+
+
+def rank_summary(by_day):
     if not by_day:
         return {}, {}, {}
     hot = {day: item[2][:8] for day, item in by_day.items()}
@@ -76,3 +80,7 @@ def concept_ranks(snapshots, calendar, changes):
             if rows:
                 latest[key] = rows[:20]
     return hot, dict(date=last, periods=latest), audit
+
+
+def concept_ranks(snapshots, calendar, changes):
+    return rank_summary(concept_days(snapshots, calendar, changes))

@@ -641,6 +641,7 @@
         desk.panorama.rsi(main,d.rotation);
         return;
       }
+      const openConcept = mountConceptHistory(main, d.data_date, {fetchJson, ensureChart, esc, pct, cls});
       desk.sectors(main,d,site);
 
       /* 1. 指数 K 线 + 成交额 */
@@ -771,6 +772,7 @@
       if (cdates.length) {
         var p4 = document.createElement('div');
         p4.className = 'panel';
+        const windowStart = Date.parse(d.data_date) - 13 * 86400000;
         p4.innerHTML = '<div class="chart-title">每日热门概念 · 涨幅前 8</div>' +
           '<div class="caption">仅列有快照的交易日。用同花顺同名指数的收盘涨幅核对日期，允许相差 0.01 个百分点。核对数量按过滤前的同名概念统计。</div>' +
           '<div class="tbl-wrap"><table class="daily-concepts"><thead><tr><th>交易日</th><th>同花顺概念资金流表 · 按涨幅排序</th><th>涨幅吻合 / 可比</th></tr></thead><tbody>' +
@@ -780,11 +782,17 @@
             var excluded = check.excluded_top8 || [];
             var note = excluded.length ? '<br><small>原前八中已剔除 ' + esc(excluded.join('、')) + '</small>' : '';
             var items = hc[dt].map(function (x) {
-              return '<span>' + esc(x.name) + ' <b class="' + cls(x.change_pct) + '">' + pct(x.change_pct) + '</b></span>';
+              const label = Date.parse(dt) >= windowStart ? '<button class="stock-link" data-day="' + esc(dt) +
+                '" data-name="' + esc(x.name) + '">' + esc(x.name) + '</button>' : esc(x.name);
+              return '<span>' + label + ' <b class="' + cls(x.change_pct) + '">' + pct(x.change_pct) + '</b></span>';
             }).join(' ');
             var status = check.verified ? esc(check.matched) + ' / ' + esc(check.compared) : '未核验';
             return '<tr><td>' + esc(dt) + stamp + '</td><td>' + items + note + '</td><td>' + status + '</td></tr>';
           }).join('') + '</tbody></table></div>';
+        p4.addEventListener('click', e => {
+          const b = e.target.closest('[data-day]');
+          if (b) openConcept(b.dataset.name, b.dataset.day);
+        });
         main.appendChild(p4);
       }
     }).catch(function (err) {

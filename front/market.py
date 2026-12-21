@@ -17,7 +17,8 @@ import glob
 import logging
 from collections import Counter, defaultdict
 from pathlib import Path
-from .concept_ranks import concept_ranks
+from .concept_ranks import concept_days, rank_summary
+from .concept_history import publish as publish_history
 from src.analysis.factor_report import write_json
 from src.data.history_fetcher import local_history
 from datetime import datetime
@@ -203,7 +204,8 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None, themes=
     changes = concept_returns(calendar, Path(CACHE) / 'concept_index')
     rotations = rotation(history_map or {}, calendar, changes)
     snapshots = (_load(p) or {} for p in sorted(Path(CACHE).glob('concept_rank_*.json')))
-    hot_concepts, concept_periods, audit = concept_ranks(snapshots, calendar, changes)
+    by_day = concept_days(snapshots, calendar, changes)
+    hot_concepts, concept_periods, audit = rank_summary(by_day)
     if concept_periods.get('date') != data_date:
         logging.warning('概念榜截至 %s，站点数据日 %s', concept_periods.get('date', '暂无'), data_date)
     index = index[-days:]
@@ -237,4 +239,6 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None, themes=
     }
     os.makedirs(os.path.join(out_dir, 'data'), exist_ok=True)
     write_json(Path(out_dir)/"data"/"market.json", payload)
+    publish_history(Path(out_dir) / "data/concept_history.json", Path(CACHE) / "concept_history",
+                    calendar, by_day, changes, history_map or {})
     return payload

@@ -96,6 +96,7 @@ def ensure_templates(out_dir):
              ('tiger.js', os.path.join(assets, 'tiger.js')),
              ('patterns.js', os.path.join(assets, 'patterns.js')),
              ('review.js', os.path.join(assets, 'review.js')),
+             ('concept_history.js', os.path.join(assets, 'concept_history.js')),
              ('panorama.js', os.path.join(assets, 'panorama.js')),
              ('desk.js', os.path.join(assets, 'desk.js')),
              ('app.js', os.path.join(assets, 'app.js')),

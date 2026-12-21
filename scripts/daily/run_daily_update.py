@@ -95,6 +95,9 @@ def main():
         if not run('同步概念轮动', [PY, '-m', 'scripts.data.sync_rotation', '--workers', '3'], timeout=210):
             log.warning('概念指数未完整更新，页面将保留最近有效日期')
 
+        if not run('同步近两周热门概念及成分', [PY, '-m', 'scripts.data.sync_concept_history'], timeout=240):
+            log.warning('热门概念成分未完整更新，页面将标注已采集的范围和日期')
+
     jobs=list(args.observations or [])
     if not args.skip_history:
         if args.include_minute:
