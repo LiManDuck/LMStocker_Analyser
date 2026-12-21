@@ -9,8 +9,8 @@ import numpy as np
 
 from config.stock_universe import is_main_board_code
 from front.strategies import DAILY_NAMES, REFERENCE_SOURCES
-from script.data.import_open_auction import ingest
-from script.check.paired_rank import compare
+from scripts.data.import_open_auction import ingest
+from scripts.check.paired_rank import compare
 from src.analysis.astra import Panel, features, memberships, peers, picks
 from src.analysis.front_rank import rerank
 from src.analysis.reliability import block_win, reliability, score_grade, wilson
@@ -166,7 +166,7 @@ class ResearchTests(unittest.TestCase):
             self.assertNotIn('offensive_intraday',data)
 
     def test_front_scores_keep_original_rank_and_cutoff(self):
-        from script.report.strategy_results import front_grades, rate
+        from scripts.report.strategy_results import front_grades, rate
         self.assertEqual(rate(dict(wins=51,n=92,win=55.435)),55.43)
         rows = [dict(score=2,rank=i,day='01') for i in range(1,5)]
         rows[1]['5'] = ['06',1.,0.,2.,0.]
@@ -180,7 +180,7 @@ class ResearchTests(unittest.TestCase):
         self.assertEqual(front_grades(rows,[],'01','07',['01']),[])
 
     def test_auction_publication_uses_quote_clock(self):
-        import script.daily.run_weak_auction as auction
+        import scripts.daily.run_weak_auction as auction
         h = hist([10.]*36+[11.,10.8])
         h.opens = h.closes.copy()
         h.opens[-1] = 11.
@@ -229,7 +229,7 @@ class ResearchTests(unittest.TestCase):
                 publish.assert_not_called()
 
     def test_daily_argv_and_deploy_block(self):
-        import script.daily.run_daily_update as daily
+        import scripts.daily.run_daily_update as daily
         with patch('sys.argv',['daily','--skip-history','--skip-snapshot','--skip-market','--deploy']), \
              patch.object(daily,'run',return_value=False) as call, patch.object(daily,'deploy') as publish:
             self.assertEqual(daily.main(),1)

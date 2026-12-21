@@ -198,7 +198,7 @@ def main():
         elif args.mode == 'momentum':
             # 动量策略选股 + 一键邮件（开发任务1-2/1-3）
             logger.info("动量策略模式...")
-            from script.report.send_momentum_report import generate_report
+            from scripts.report.send_momentum_report import generate_report
             from config.stock_universe import DEFAULT_UNIVERSE
             universe = args.universe if args.universe else ','.join(DEFAULT_UNIVERSE)
             logger.info(f"股票范围: {universe}")
@@ -215,10 +215,10 @@ def main():
         elif args.mode == 'backtest':
             # 策略回测执行（开发任务1 - 回测执行）
             logger.info("策略回测模式...")
-            from script.backtest.run_strategy_backtest import main as backtest_main
+            from scripts.backtest.run_strategy_backtest import main as backtest_main
             from config.stock_universe import DEFAULT_UNIVERSE
             # 复用本进程已解析的 args：universe/limit/include_bj 语义一致
-            sys.argv = ['script/backtest/run_strategy_backtest.py',
+            sys.argv = ['scripts/backtest/run_strategy_backtest.py',
                         '--universe', args.universe or ','.join(DEFAULT_UNIVERSE)]
             if args.limit:
                 sys.argv += ['--limit', str(args.limit)]

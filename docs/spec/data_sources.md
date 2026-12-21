@@ -39,20 +39,20 @@
 
 - [公开历史行情包](https://github.com/noblechang/a-share-data/releases/tag/FREE_DATA_v0) 的 `a-share-raw-v0.tar` 存于 `cache/sources/raw.tar`。SHA256 为 `9e5d9d7386f695f5b255b4d44adb435aec410c5df4276f8db44be111deed0d35`。脚本先校验再按成员流式读取，保留 2016 年以来 3,400 只曾出现的主板代码，截止 2026-09-24。用未复权前收串联价格，按原始状态检查 ST、停牌、首五个有效日及估算开盘涨停。这个独立池用于早期验证和双虎抽查，不能消除主批次的当前名录偏差。
 - [申万行业变更](https://www.swsresearch.com/swindex/pdf/SwClass2021/StockClassifyUse_stock.xls) 本批通过 AKShare 获取，共 12,944 行。转换后 `cache/sw_raw.csv` SHA256 为 `75584f138f12eee1ea81c7523ca267182af5052af1454d204eb4e51eb6e9e4f0`。使用计入日期和更新日期较晚者，只取已知的最新有效分类。取前两位为一级、前四位为二级。更新日期不能精确证明披露时刻，细分行业也不能重建历史热点。此次直接请求遇到证书错误，既有文件摘要能确认版本一致，无法独立核实原始传输。脚本仅在摘要相同的情况下回退到本地缓存，也可指定已核实的工作簿。
-- [历史竞价导入](../../script/data/import_open_auction.py) 只接受已核实的 CSV，表头为 `ts_code,trade_date,vol`，例如 `600001.SH,20250102,10000`。数量为股用 `--unit shares`，手用 `--unit hands`，统一转手。拒绝冲突记录。SQLite 的 `auction_open` 按代码、日期、来源分开记录 verified 和 snapshot，原 `auction` 表只存 09:30 代理。三者不混填，历史真量不覆盖已发早盘信号。
+- [历史竞价导入](../../scripts/data/import_open_auction.py) 只接受已核实的 CSV，表头为 `ts_code,trade_date,vol`，例如 `600001.SH,20250102,10000`。数量为股用 `--unit shares`，手用 `--unit hands`，统一转手。拒绝冲突记录。SQLite 的 `auction_open` 按代码、日期、来源分开记录 verified 和 snapshot，原 `auction` 表只存 09:30 代理。三者不混填，历史真量不覆盖已发早盘信号。
 
 ### 准备与复核
 
 用 Python 3.11 及以上。保留原冻结快照后再更新，网络变化或分类文件更新可能改变实验结果。行情文件、本机账号和原始批次不随文档分发。
 
 ```sh
-python -m pip install -r script/requirements-research.txt
-python -m script.data.prepare_history history
-python -m script.data.prepare_history industry
+python -m pip install -r scripts/requirements-research.txt
+python -m scripts.data.prepare_history history
+python -m scripts.data.prepare_history industry
 # 另有可信工作簿时，以此代替上一行
-python -m script.data.prepare_history industry --sw-file /path/to/StockClassifyUse_stock.xls
+python -m scripts.data.prepare_history industry --sw-file /path/to/StockClassifyUse_stock.xls
 # 取得真实竞价文件后，按源单位导入
-python -m script.data.import_open_auction /path/to/open.csv --unit shares
+python -m scripts.data.import_open_auction /path/to/open.csv --unit shares
 ```
 
 行业、指数与可买性对照见 [Astra 复核](../research/astra-20261216/README.md)。数据采集保持原范围，主板过滤在生成研究面板和选股时执行。
@@ -79,13 +79,13 @@ with archive() as db:
 
 ### 近期流通股本更新
 
-执行 `python -m script.data.sync_observations bars` 会同时尝试采集当天的流通数量，也可单独执行 `python -m script.data.sync_observations float`。按[腾讯报价字段说明](https://developer.cloud.tencent.com/article/2755341)从流通市值（亿元）除以同一报价的价格推算股数，并与成交手数和换手百分比交叉核验。拒绝跨日报价、倒序时间、零成交和单位异常。保存最新有效记录到 `minute_history.sqlite3` 的 `float_snapshot`，不改动之前交易日。交易时段取得的报价只用来估算股数，选股仍按该交易日最新完整日线量价计算。股本来源日期在逐只说明里显示，晚于信号日或距信号超过 90 个自然日的记录不可用。当前历史实验仍采用原始未复权快照。
+执行 `python -m scripts.data.sync_observations bars` 会同时尝试采集当天的流通数量，也可单独执行 `python -m scripts.data.sync_observations float`。按[腾讯报价字段说明](https://developer.cloud.tencent.com/article/2755341)从流通市值（亿元）除以同一报价的价格推算股数，并与成交手数和换手百分比交叉核验。拒绝跨日报价、倒序时间、零成交和单位异常。保存最新有效记录到 `minute_history.sqlite3` 的 `float_snapshot`，不改动之前交易日。交易时段取得的报价只用来估算股数，选股仍按该交易日最新完整日线量价计算。股本来源日期在逐只说明里显示，晚于信号日或距信号超过 90 个自然日的记录不可用。当前历史实验仍采用原始未复权快照。
 
 可选补充为覆盖 2026-08-07 以后的历史 1 分钟股票及沪深 300 原指数、逐日股本和交易所涨跌停价。旧数据仍可直接复用，无需付费配置。操作见[运行手册](scripts.md#冻结分钟实验)。
 
 ## 板块轮动
 
-`script/data/sync_rotation.py` 调用 AKShare 的 `stock_board_concept_name_ths` 和 `stock_board_concept_index_ths`，将按代码取得的收盘序列存入 `cache/market/concept_index/`。截至 2026-12-16 有 375 份本地序列，当日 312 个指数有可比收盘。目录中存在文件不保证最新日期可用。每日覆盖至少达到窗口内单日最高覆盖的 80% 才可作为轮动截止日。尾端覆盖不够时保留旧截止日。
+`scripts/data/sync_rotation.py` 调用 AKShare 的 `stock_board_concept_name_ths` 和 `stock_board_concept_index_ths`，将按代码取得的收盘序列存入 `cache/market/concept_index/`。截至 2026-12-16 有 375 份本地序列，当日 312 个指数有可比收盘。目录中存在文件不保证最新日期可用。每日覆盖至少达到窗口内单日最高覆盖的 80% 才可作为轮动截止日。尾端覆盖不够时保留旧截止日。
 
 行业读取 `cache/sw_raw.csv`，仅在分类生效日和更新日均已到达后采用，再以前一交易日的分类计算主板等权收益。历史分类更新可能滞后。概念历史采用目前供应商可列出的指数，存在存续偏差。两个口径均用于展示，不输入历史选股。
 

@@ -2,7 +2,7 @@
 
 [正式站](https://tocker-front.limanduck.workers.dev/) · [系统架构](docs/spec/architecture.md) · [2026-12-21 代码审查](docs/reviews/2026-12-21/README.md) · [待修项与验收](ai-work/审查待办_2026-12-21.md)
 
-> 2026-12-21 运行检查发现收盘任务仍停在 12 月 17 日的市场同步。12 月 18 日盘前预筛错用 16 日日线，保留该日原件作异常样例。排程和发布状态见[运行手册](docs/spec/scripts.md)。
+> 2026-12-21 已结束自 12 月 17 日起挂起的旧收盘任务，迁移两项定时入口并补上部署模块缺失的导入。12 月 18 日盘前预筛错用 16 日日线，保留该日原件作异常样例。排程和发布状态见[运行手册](docs/spec/scripts.md)。
 
 本仓研究沪深主板股票在出现量价信号后的走势。所有策略的选股、排名、历史回测和后续跟踪仅覆盖沪市 60xxxx、深市 00xxxx 的主板股票。行情采集可覆盖其他市场，沪深 300 作为默认基准。
 
@@ -12,7 +12,7 @@
 
 [Tiger 总回测](https://tocker-front.limanduck.workers.dev/#/tiger) 记录 2023-12-19 至 2026-12-18 的主板全量信号。可按版本、年份、形态与原名次筛选。J3/E2 完整观察 262 笔，2 笔区间最高达到次日开盘价的 3 倍，8 笔达到 2 倍。[参数与实验规范](docs/spec/strategy_versions.md)适用于全仓。详见[总报告](docs/research/tiger-v3-20261221/README.md)和[逐笔记录](docs/research/tiger-v3-20261221/signals.csv)。
 
-[短线看盘](https://tocker-front.limanduck.workers.dev/#/sentiment) 按[仓库概念表](config/concepts.json)汇总每日涨停、月度曲线和历史妖股，可切换细分概念与行业。[主升浪总览](https://tocker-front.limanduck.workers.dev/#/trend) 按量化火车轨汇总年内信号。见[计算方法](docs/spec/panorama.md)与[新回测](docs/research/strategy-grid-20261221/README.md)。运行 `python -m script.daily.refresh_tracking` 只刷新最近一个月的选股走势，`--offline` 使用本地行情。
+[短线看盘](https://tocker-front.limanduck.workers.dev/#/sentiment) 按[仓库概念表](config/concepts.json)汇总每日涨停、月度曲线和历史妖股，可切换细分概念与行业。[主升浪总览](https://tocker-front.limanduck.workers.dev/#/trend) 按量化火车轨汇总年内信号。见[计算方法](docs/spec/panorama.md)与[新回测](docs/research/strategy-grid-20261221/README.md)。运行 `python -m scripts.daily.refresh_tracking` 只刷新最近一个月的选股走势，`--offline` 使用本地行情。
 
 [大盘轮动](https://tocker-front.limanduck.workers.dev/#/market) 可查近 20 个交易日、近 12 个月的行业和概念排名。[超买超卖](https://tocker-front.limanduck.workers.dev/#/rsi) 独立展示行业和概念指数 RSI。[各策略回测](https://tocker-front.limanduck.workers.dev/#/lab) 支持按月、日、年核对原始排名与逐笔结果。普通历史选股从信号收盘观察，回测从次日开盘计算。弱转强以信号当日开盘为起点。点击股票，查看该策略的关键价位、信号和后续走势。详见[页面说明](docs/spec/frontend.md)。
 
@@ -52,14 +52,14 @@
 
 ## 当前计算入口
 
-在分析仓根目录运行 `python -m script` 列出全部正式命令，`python -m script daily` 只看日常任务。启动方式和分类见[脚本快速入门](script/README.md)。
+在分析仓根目录运行 `python -m scripts` 列出全部正式命令，`python -m scripts daily` 只看日常任务。启动方式和分类见[脚本快速入门](scripts/README.md)。
 
 | 要做的事 | 入口 |
 |---|---|
-| 选股、刷新、查看当日数据 | `script/daily/run_daily_update.py` 调用 `front.build_site --strategies daily`，竞价另走 `script/daily/run_weak_auction.py` |
+| 选股、刷新、查看当日数据 | `scripts/daily/run_daily_update.py` 调用 `front.build_site --strategies daily`，竞价另走 `scripts/daily/run_weak_auction.py` |
 | 变更日更版本与研究批次 | [research.json](config/research.json) 与 [版本规范](docs/spec/strategy_versions.md)。登记、实跑、冻结、导出、重刷历史各自独立 |
-| 复核普通日线、弱转强与两项分钟策略 | `script/study/run_strategy_grid.py` 的 daily、auction、minutes 和 archive |
-| 复核 Tiger 与进攻分时 | `script/study/run_tiger_study.py` 的 60 日分布和 `script/study/run_pulse_study.py` 的三日触板与可卖收益 |
+| 复核普通日线、弱转强与两项分钟策略 | `scripts/study/run_strategy_grid.py` 的 daily、auction、minutes 和 archive |
+| 复核 Tiger 与进攻分时 | `scripts/study/run_tiger_study.py` 的 60 日分布和 `scripts/study/run_pulse_study.py` 的三日触板与可卖收益 |
 | 原始插件及兼容实验 | `src/analysis/strategies/registry.py` 提供通用扫描。`main.py` 的 MA60、固定持有期及原始插件不覆盖正式站全部口径 |
 
 策略信号从 [research_signals.py](src/analysis/research_signals.py) 分派，进攻分时在收盘选股使用双榜，竞价独立取报价。参考策略和 Astra 的加入条件、版本和路径见[架构](docs/spec/architecture.md)。
@@ -72,25 +72,25 @@
 
 ```bash
 # 一键日更：同步数据 + 重建前端（--deploy 自动部署 Cloudflare）
-python -m script.daily.run_daily_update
+python -m scripts.daily.run_daily_update
 
 # 同步股票主表(板块/行业/股本) + 当日快照(换手率/成交额/市值)
-python -m script.data.sync_stock_data
+python -m scripts.data.sync_stock_data
 
 # 大盘/板块/概念：涨跌停池 + 行业/概念板块 + 板块资金流
-python -m script.data.sync_market_data --days 6
+python -m scripts.data.sync_market_data --days 6
 
 # 已有日线与历史分片时，可在对应策略上重建回放。会写正式目录与本机选股库
 python -m front.build_site --offline --strategies railroad_strategy --replay-days 250 --out ../LMStocker_front
 
 # 9:25 弱转强竞价扫描（写入前端并部署）
-python -m script.daily.run_weak_auction --deploy
+python -m scripts.daily.run_weak_auction --deploy
 
 # 一键日更 + QQ邮箱日报（依赖 .env 的 EMAIL_ADDRESS / EMAIL_PASSWORD）
-python -m script.daily.run_daily_update --deploy --email
+python -m scripts.daily.run_daily_update --deploy --email
 ```
 
-本机 **LaunchAgents** 从分析仓根目录直接运行 `script.daily` 下的两个模块。
+本机 **LaunchAgents** 通过相对符号链接 `script -> scripts` 运行下列命令。保留该链接以兼容原排程。
 
 - 工作日 09:25 执行 `python -m script.daily.run_weak_auction --deploy`
 - 工作日 16:00 执行 `python -m script.daily.run_daily_update --deploy --email`
@@ -104,7 +104,7 @@ plist 位于 `~/Library/LaunchAgents/com.lmstocker.weakauction.plist` / `com.lms
 
 ## 从已有工作区开始
 
-需要 Python 3.10 或更高版本。先核对本地缓存、相邻静态仓和两个排程，再按[运行手册](docs/spec/scripts.md)操作。首次安装基础依赖用 `python -m pip install -r requirements.txt`，复现历史抽样另见 `script/requirements-research.txt`。本机行情数据库和已冻结原始研究不随 Git 同步。
+需要 Python 3.10 或更高版本。先核对本地缓存、相邻静态仓和两个排程，再按[运行手册](docs/spec/scripts.md)操作。首次安装基础依赖用 `python -m pip install -r requirements.txt`，复现历史抽样另见 `scripts/requirements-research.txt`。本机行情数据库和已冻结原始研究不随 Git 同步。
 
 ```bash
 # 对已有日线做一次小样本离线检查
@@ -129,9 +129,9 @@ node --test test/test_*.js
 ### 多策略选股（一键邮件）
 
 ~~~
-python -m script.report.send_momentum_report                        # 默认主板，前100只，发邮件
-python -m script.report.send_momentum_report --strategies tiger_capture,market_regime_strategy
-python -m script.report.send_momentum_report --limit 50 --no-send   # 小样本验证，不发邮件
+python -m scripts.report.send_momentum_report                        # 默认主板，前100只，发邮件
+python -m scripts.report.send_momentum_report --strategies tiger_capture,market_regime_strategy
+python -m scripts.report.send_momentum_report --limit 50 --no-send   # 小样本验证，不发邮件
 ~~~
 
 ### 通用固定期回测
@@ -139,16 +139,16 @@ python -m script.report.send_momentum_report --limit 50 --no-send   # 小样本�
 此命令对弱转强仍按下一交易日买入，且不生成进攻分时三日和 Tiger 六档统计。正式口径请查看上表所列专项研究。
 
 ~~~
-python -m script.backtest.run_strategy_backtest                                   # 通用固定期，默认主板，输出到 test/
-python -m script.backtest.run_strategy_backtest --strategies tiger_capture --limit 50
-python -m script.backtest.run_strategy_backtest --forward-days 10
+python -m scripts.backtest.run_strategy_backtest                                   # 通用固定期，默认主板，输出到 test/
+python -m scripts.backtest.run_strategy_backtest --strategies tiger_capture --limit 50
+python -m scripts.backtest.run_strategy_backtest --forward-days 10
 ~~~
 
 ### 主板走势研究
 
 ```bash
 # 需先准备本地行情。指定未使用过的研究编号
-python -m script.study.run_strategy_grid daily --run my-study-01
+python -m scripts.study.run_strategy_grid daily --run my-study-01
 python -m front.study my-study-01 --out ../LMStocker_front
 ```
 
@@ -156,24 +156,24 @@ python -m front.study my-study-01 --out ../LMStocker_front
 
 ~~~
 # 刷新全A股深历史缓存（首次或缓存过期后）
-python -m script.data.refresh_history
+python -m scripts.data.refresh_history
 
 # tiger_capture 底部两次涨停（单日跌超8点卖出 + 逐股K线图）
-python -m script.recall.run_tiger_capture_recall --universe csi300
-python -m script.recall.run_tiger_capture_recall --universe main_board --history-count 800
+python -m scripts.recall.run_tiger_capture_recall --universe csi300
+python -m scripts.recall.run_tiger_capture_recall --universe main_board --history-count 800
 
 # 量化火车轨回测复盘
-python -m script.recall.run_railroad_recall --preset default --universe csi300
+python -m scripts.recall.run_railroad_recall --preset default --universe csi300
 
 # 大盘阶段分析(市场时机相对强度)回测复盘
-python -m script.recall.run_market_regime_recall --universe csi300 --threshold 25 --exit-mode fixed_hold --max-hold-days 20 --version v2
+python -m scripts.recall.run_market_regime_recall --universe csi300 --threshold 25 --exit-mode fixed_hold --max-hold-days 20 --version v2
 
 # 弱转强独立日线实验
-python -m script.recall.run_weak_to_strong_recall --universe main_board --history-count 800
+python -m scripts.recall.run_weak_to_strong_recall --universe main_board --history-count 800
 
 # 进攻型分时实验(阈值×前N 扫描 1/2日收益+涨停率)：先下分钟数据
-python -m script.data.download_minute_data --universe main_board --limit 300 --sleep 1.2
-python -m script.backtest.run_offensive_experiment --universe main_board --price-max 50
+python -m scripts.data.download_minute_data --universe main_board --limit 300 --sleep 1.2
+python -m scripts.backtest.run_offensive_experiment --universe main_board --price-max 50
 ~~~
 
 ## 早期参数优化记录（MA60，未在本轮重新验证）
@@ -234,7 +234,7 @@ python -m front.build_site --strategies tiger_capture --universe main_board
 | `src/analysis/` | 信号、排序、截面、研究统计、专项策略及旧实验 |
 | `src/notification/`、`src/scheduler/`、`src/visualization/` | 日报、旧进程调度与离线绘图 |
 | `front/`、`../LMStocker_front/` | 模板和生成器、独立发布的静态产物 |
-| [script/](script/README.md) | [脚本索引](docs/脚本索引.md)、收盘与竞价入口、手工研究 |
+| [scripts/](scripts/README.md) | [脚本索引](docs/脚本索引.md)、收盘与竞价入口、手工研究 |
 | `cache/`、`test/` | 运行缓存及研究快照、单元测试和部分历史导出 |
 | `docs/`、`ai-work/` | 规范、研究、复核报告，原始需求、开发记录及后续修复项 |
 

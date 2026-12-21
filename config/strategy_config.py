@@ -53,7 +53,7 @@ STRATEGY_PARAMS = {
         #   max_interval_days, retest_volume_mult, second_change_pct, breakout_high,
         #   washout_enabled, washout_mode('a_open'/'depth'), washout_min_drawdown_pct,
         #   bottom_enabled, bottom_lookback, bottom_quantile, recent_days
-        # 阶段1 legacy 键(供 script/backtest/tune_taiger.py 沿用): price_change_pct, lookback_days, ...
+        # 阶段1 legacy 键(供 scripts/backtest/tune_taiger.py 沿用): price_change_pct, lookback_days, ...
     },
     'tiger_capture': {
         # tiger_capture(底部两次涨停 v2)：默认用 TigerCaptureConfig 内置默认值

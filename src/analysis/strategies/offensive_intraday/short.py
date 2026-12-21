@@ -329,7 +329,7 @@ def inputs(code,h,bars,calendar=None,tag=None):
         return []
     with archive() as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='daily_float'").fetchone():
-            raise ValueError('请先运行 python -m script.data.float_history')
+            raise ValueError('请先运行 python -m scripts.data.float_history')
         from src.data.float_snapshot import shares_before
         snapshots=shares_before(db,code,max(bars))
         raw=raw_daily(db,code)

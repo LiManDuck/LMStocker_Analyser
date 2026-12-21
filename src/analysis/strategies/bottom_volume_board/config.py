@@ -10,7 +10,7 @@
   5. 选股时过滤股价 > 50 元。
 
 说明：这是**短线埋伏**策略（买在震荡期，等后续启动连板），不做常规回测；
-       用 script/recall/run_bottom_volume_recall.py 做「后续是否启动连板」的事后分析来迭代。
+       用 scripts/recall/run_bottom_volume_recall.py 做「后续是否启动连板」的事后分析来迭代。
 """
 from dataclasses import dataclass, field, asdict
 from typing import Dict, List, Optional, Any

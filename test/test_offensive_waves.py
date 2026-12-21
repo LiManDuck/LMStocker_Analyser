@@ -4,7 +4,7 @@ import sqlite3
 import zlib
 import unittest
 
-from script.check.audit_pulse_waves import audit
+from scripts.check.audit_pulse_waves import audit
 from src.analysis.strategies.offensive_intraday.wave import candidates, evaluate, WaveRules
 from src.analysis.strategies.offensive_intraday.short import CONFIGS,score
 

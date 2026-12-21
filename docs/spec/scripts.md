@@ -4,7 +4,7 @@
 
 ## 定时运行与异常排查
 
-本机 LaunchAgents 在工作日 09:25 执行 `python -m script.daily.run_weak_auction --deploy`，16:00 执行 `python -m script.daily.run_daily_update --deploy --email`。两个任务均将分析仓根目录设为 `WorkingDirectory`。`ProgramArguments` 按解释器绝对路径、`-m`、模块名及各选项逐项存放，`RunAtLoad` 为 false。源码见 [script/daily/](../../script/daily/)。工作日排程没有交易所休市日校验。下面的命令只检查状态。
+本机 LaunchAgents 在工作日 09:25 执行 `python -m script.daily.run_weak_auction --deploy`，16:00 执行 `python -m script.daily.run_daily_update --deploy --email`。旧路径 `script` 为指向 `scripts` 的相对符号链接。两个任务均将分析仓根目录设为 `WorkingDirectory`。`ProgramArguments` 按解释器绝对路径、`-m`、模块名及各选项逐项存放，`RunAtLoad` 为 false。源码见 [scripts/daily/](../../scripts/daily/)。工作日排程没有交易所休市日校验。下面的命令只检查状态。
 
 ```bash
 launchctl print "gui/$(id -u)/com.lmstocker.daily"
@@ -20,23 +20,23 @@ tail -n 25 logs/auction.log
 
 ## 日常入口
 
-运行 `python -m script daily` 查看入口，其他组见[脚本索引](../脚本索引.md)。新版日更限制主表同步为 600 秒、大盘同步为 900 秒、概念轮动为 210 秒、各观测采集子任务为 3600 秒、站点构建为 1800 秒。主表或大盘超时记失败，后续步骤仍会尝试执行。构建失败停止发布与发信。这些限制只对新启动的进程生效。
+运行 `python -m scripts daily` 查看入口，其他组见[脚本索引](../脚本索引.md)。新版日更限制主表同步为 600 秒、大盘同步为 900 秒、概念轮动为 210 秒、各观测采集子任务为 3600 秒、站点构建为 1800 秒。主表或大盘超时记失败，后续步骤仍会尝试执行。构建失败停止发布与发信。这些限制只对新启动的进程生效。
 
-`python -m script.daily.refresh_tracking` 只刷新近一个月已有选股的后续走势，`--offline` 用本地行情，`--all` 重刷历史。具体见[看盘和更新](panorama.md)。
+`python -m scripts.daily.refresh_tracking` 只刷新近一个月已有选股的后续走势，`--offline` 用本地行情，`--all` 重刷历史。具体见[看盘和更新](panorama.md)。
 
 ```bash
 # 主表、市场、重拉日线和站点。含分钟和概念，--skip-minute 可跳过分钟
-python -m script.daily.run_daily_update
+python -m scripts.daily.run_daily_update
 
 # 收盘后另行积累板块、首笔量及分钟线，可重复运行
-python -m script.data.sync_observations boards --workers 3
+python -m scripts.data.sync_observations boards --workers 3
 # 只取当天流通股本快照，bars 命令也会尝试采集
-python -m script.data.sync_observations float
-python -m script.data.sync_observations auction --workers 3
-python -m script.data.sync_observations bars --workers 3
+python -m scripts.data.sync_observations float
+python -m scripts.data.sync_observations auction --workers 3
+python -m scripts.data.sync_observations bars --workers 3
 
 # 同一流程中采集并刷新分时，耗时取决于接口
-python -m script.daily.run_daily_update --observations boards auction bars --include-minute
+python -m scripts.daily.run_daily_update --observations boards auction bars --include-minute
 
 # 离线构建，发布使用正式域名，需提前准备股票名录和缓存
 python -m front.build_site --offline --strategies daily --replay-days 35 --history-display 35 --out ../LMStocker_front
@@ -50,27 +50,27 @@ cd ../LMStocker_front && npx --prefer-offline wrangler@4.173.1 deploy
 下列为日线和专项研究的示例，使用不同的新编号。`auction`、`minutes`、`archive` 的 `--base` 指向同一日线快照。行情指纹不同不能强行共用价格。新增研究不自动修改日更版本。
 
 ```bash
-python -m script.study.run_strategy_grid daily --run daily-check-01
-python -m script.study.run_strategy_grid auction --run opening-check-01 --base daily-check-01
-python -m script.study.run_strategy_grid minutes --run minutes-check-01 --base daily-check-01
-python -m script.study.run_strategy_grid archive --run history-check-01 --base daily-check-01
+python -m scripts.study.run_strategy_grid daily --run daily-check-01
+python -m scripts.study.run_strategy_grid auction --run opening-check-01 --base daily-check-01
+python -m scripts.study.run_strategy_grid minutes --run minutes-check-01 --base daily-check-01
+python -m scripts.study.run_strategy_grid archive --run history-check-01 --base daily-check-01
 python -m front.study daily-check-01
 python -m front.study opening-check-01 --price-run daily-check-01
 ```
 
-`script/study/run_factor_study.py` 是旧版固定期研究工具。`--report-only` 会重新写报告，复查时用 `--output` 隔离输出目录。早期弱转强批次未必含当日入场标记，重算可能改变原口径。弱转强当前口径用上面的 `auction`，Tiger 与进攻型分时分别走下面的专项研究。
+`scripts/study/run_factor_study.py` 是旧版固定期研究工具。`--report-only` 会重新写报告，复查时用 `--output` 隔离输出目录。早期弱转强批次未必含当日入场标记，重算可能改变原口径。弱转强当前口径用上面的 `auction`，Tiger 与进攻型分时分别走下面的专项研究。
 
 ```bash
 # 基于原 SQLite 重建报告，保留已有快照
-python -m script.study.run_factor_study --run main-r2-20261215 --report-only --output "$(mktemp -d)"
+python -m scripts.study.run_factor_study --run main-r2-20261215 --report-only --output "$(mktemp -d)"
 
 # 在本地行情上重跑固定期版本，给出全新编号
-python -m script.study.run_factor_study --run my-study-01
+python -m scripts.study.run_factor_study --run my-study-01
 python -m front.study my-study-01 --out ../LMStocker_front
 
 # 仅在数据源可用时尝试补充早期日线并复核日更版本
-python -m script.data.sync_study_history --workers 2
-python -m script.study.run_factor_study --run my-early-01 --extended --compare-active \
+python -m scripts.data.sync_study_history --workers 2
+python -m scripts.study.run_factor_study --run my-early-01 --extended --compare-active \
   --strategies bottom_volume_board conditional_strength market_regime_strategy railroad_strategy
 ```
 
@@ -88,25 +88,25 @@ python -m front.study tiger-r3-20261215 --price-run main-r2-20261215 --out ../LM
 
 ## 历史补算与竞价
 
-优先用 `python -m front.build_site --offline --strategies 策略键 --replay-days 250` 重算至最新数据日。`script/daily/run_recompute.py` 的 `--end-date` 早于最新交易日时，后续已存在的活动回放可能从页面消失。`--out` 单独换目录仍共享本机选股库。在修复之前避免对正式数据执行此类局部补算。`--force` 是另一项覆盖开关，省略它也不能防止回放范围收缩。
+优先用 `python -m front.build_site --offline --strategies 策略键 --replay-days 250` 重算至最新数据日。`scripts/daily/run_recompute.py` 的 `--end-date` 早于最新交易日时，后续已存在的活动回放可能从页面消失。`--out` 单独换目录仍共享本机选股库。在修复之前避免对正式数据执行此类局部补算。`--force` 是另一项覆盖开关，省略它也不能防止回放范围收缩。
 
 ```bash
 # 交易日 09:25 以后联网检查早盘结果，不修改前端
-python -m script.daily.run_weak_auction --dry-run
+python -m scripts.daily.run_weak_auction --dry-run
 ```
 
 补算默认 `--days 10`，`all` 不含分钟策略，指定 offensive_intraday、bottom_surge 或 index_rebound 时必须有分钟历史。`--force` 会替换普通历史，同日实时竞价保留。早盘脚本无当日有效报价时停止写入。去掉 `--dry-run` 会更新本地选股和导航，收盘构建补充跟踪。
 
 ## 旧入口与本机定时
 
-- `script/data/sync_stock_data.py` 可选 `--master-only` 或 `--snapshot-only`。`python -m script.data.sync_market_data --days 24` 同步市场。`script/data/refresh_history.py` 单独采集日线。
-- `script/backtest/run_strategy_backtest.py` 使用通用固定观察期。历史 `run_*_recall.py`、`script/backtest/run_bottom_volume_sweep.py`、`script/backtest/run_offensive_experiment.py` 保留原实验和卖点定义。主站版本对照统一读新研究。
+- `scripts/data/sync_stock_data.py` 可选 `--master-only` 或 `--snapshot-only`。`python -m scripts.data.sync_market_data --days 24` 同步市场。`scripts/data/refresh_history.py` 单独采集日线。
+- `scripts/backtest/run_strategy_backtest.py` 使用通用固定观察期。历史 `run_*_recall.py`、`scripts/backtest/run_bottom_volume_sweep.py`、`scripts/backtest/run_offensive_experiment.py` 保留原实验和卖点定义。主站版本对照统一读新研究。
 - 定时入口、工作目录、日志及开市日校验见[定时运行与异常排查](#定时运行与异常排查)。迁移到模块调用后，日志仍写入 `logs/auction.log` 和 `logs/daily.log`。
 - `--deploy` 使用前端仓的 Wrangler 和本机 Cloudflare 登录。`--email` 依赖 .env 中 EMAIL_ADDRESS、EMAIL_PASSWORD、TO_EMAIL。`--email-dry` 可查看日报。它仍会执行前面的日更步骤，只想预览已有文件时见[邮件手册](../../EMAIL_SETUP.md)。
 
 ## 第二轮更新
 
-见[完整脚本清单](../脚本索引.md)。日更调用 `--strategies daily`，默认十项，`--skip-minute` 跳过三项分时。参考组不选股、不重算、不写入日报。下班后采集使用 `--require-today`，行情不是上海当天日期会停止发布。`--skip-history` 将前端行情构建改为离线，主表与市场采集仍会执行，日期需另行核验。09:25 只读本地前收盘日线，报价迟到时在竞价窗口最多取四次，候选盘前量记入 `auction_open`，来源为 `snapshot`。清空结果和行情缺失分开，后者保留旧版。两条任务共用 script/daily/publish_site.py，部署使用原环境，Node 目录加入 PATH，超时 600 秒。站点为[正式 Worker](https://tocker-front.limanduck.workers.dev/)。
+见[完整脚本清单](../脚本索引.md)。日更调用 `--strategies daily`，默认十项，`--skip-minute` 跳过三项分时。参考组不选股、不重算、不写入日报。下班后采集使用 `--require-today`，行情不是上海当天日期会停止发布。`--skip-history` 将前端行情构建改为离线，主表与市场采集仍会执行，日期需另行核验。09:25 只读本地前收盘日线，报价迟到时在竞价窗口最多取四次，候选盘前量记入 `auction_open`，来源为 `snapshot`。清空结果和行情缺失分开，后者保留旧版。两条任务共用 scripts/daily/publish_site.py，部署使用原环境，Node 目录加入 PATH，超时 600 秒。站点为[正式 Worker](https://tocker-front.limanduck.workers.dev/)。
 
 ### 人工研究命令
 
@@ -114,61 +114,61 @@ python -m script.daily.run_weak_auction --dry-run
 
 ```sh
 # 公开项目筛查，缓存说明，不执行被研究项目
-python -m script.data.catalog_sources
+python -m scripts.data.catalog_sources
 # 基于已有 main-r2-20261215 快照，单独对次新修正做复核
-python -m script.study.run_reference_study --listing-only --run trial-listing
-python -m script.study.run_factor_study --run trial-listing --report-only
+python -m scripts.study.run_reference_study --listing-only --run trial-listing
+python -m scripts.study.run_factor_study --run trial-listing --report-only
 # 新策略及跨数据源复核
-python -m script.study.run_astra_study --run trial-astra
-python -m script.study.run_astra_study --run trial-astra --early
-python -m script.check.index_timing cache/studies/trial-astra/index_common.json
-python -m script.check.run_peer_checks --out cache/studies/trial-checks
+python -m scripts.study.run_astra_study --run trial-astra
+python -m scripts.study.run_astra_study --run trial-astra --early
+python -m scripts.check.index_timing cache/studies/trial-astra/index_common.json
+python -m scripts.check.run_peer_checks --out cache/studies/trial-checks
 # 主策略再优化还需 tiger-r3-20261215，核对两批价格指纹
-python -m script.study.run_rank_study --run trial-rank
-python -m script.check.paired_rank cache/studies/trial-rank
-python -m script.check.rail_validation cache/studies/trial-rank/early-rail.json
+python -m scripts.study.run_rank_study --run trial-rank
+python -m scripts.check.paired_rank cache/studies/trial-rank
+python -m scripts.check.rail_validation cache/studies/trial-rank/early-rail.json
 # 逐版文档从配置指定的批次生成，旧档案须具备各自原始快照
-python -m script.report.strategy_results
-python -m script.report.strategy_results --archives
+python -m scripts.report.strategy_results
+python -m scripts.report.strategy_results --archives
 python -m unittest discover -s test -p 'test_*.py'
 ```
 
-`script/study/run_reference_study.py` 不加 `--listing-only` 时运行全部移植和三个旧动量策略。次新为 S2，其余为 S1。归档前检查 [策略总表](../strategies/README.md) 的逐版链接及文档差异。首次使用已存在编号的历史报告应只用 `--report-only`，不要用新行情改写原始版本。
+`scripts/study/run_reference_study.py` 不加 `--listing-only` 时运行全部移植和三个旧动量策略。次新为 S2，其余为 S1。归档前检查 [策略总表](../strategies/README.md) 的逐版链接及文档差异。首次使用已存在编号的历史报告应只用 `--report-only`，不要用新行情改写原始版本。
 
 ## 冻结分钟实验
 
 已有 `cache/minute_history.sqlite3` 时可跳过归档。以下是建库与重跑方法，需已有 `main-r2-20261215.sqlite3` 和 [历史日线源](data_sources.md#历史分钟档案)。示例使用新批次名，已有快照不会覆盖。近期研究限定 2026-12-04 至 12-15，修改日期或数据源时请另开批次。
 
 ```sh
-python -m pip install -r script/requirements-research.txt
-python -m script.data.float_history
-python -m script.data.sample_minutes --count 160
+python -m pip install -r scripts/requirements-research.txt
+python -m scripts.data.float_history
+python -m scripts.data.sample_minutes --count 160
 # 已经有下载文件时只做增量入库
-python -m script.data.sample_minutes --import-only
-python -m script.study.run_pulse_study --run pulse-check
+python -m scripts.data.sample_minutes --import-only
+python -m scripts.study.run_pulse_study --run pulse-check
 # 独立核对近期库单波过滤，只读。不依赖上面的历史抽样。
-python -m script.check.audit_pulse_waves --start 2026-12-04 --end 2026-12-18
-python -m script.study.run_minute_study --run minute-check --history
-python -m script.study.run_minute_study --run minute-latest-check
-python -m script.backtest.reprice_weak --run weak-next-check
+python -m scripts.check.audit_pulse_waves --start 2026-12-04 --end 2026-12-18
+python -m scripts.study.run_minute_study --run minute-check --history
+python -m scripts.study.run_minute_study --run minute-latest-check
+python -m scripts.backtest.reprice_weak --run weak-next-check
 python -m front.study pulse-check --price-run main-r2-20261215
 ```
 
 原始需求记录见[分时研究](../research/minute-20261216/README.md)。下载中断可重新执行，`--mirror` 使用相同提交号的镜像。分钟研究与小票实验均可先加 `--prepare` 增量预计算，不冻结不完整样本。以配置中的批次重建报告与选股时，在根目录执行以下命令。前端只读取已导出的研究，交易日不完整时不要覆盖生产选股。
 
 ```sh
-python -m script.report.strategy_results --runs pulse-short-20261216 minute-history-20261216 minute-recent-20261216 weak-next-20261216
+python -m scripts.report.strategy_results --runs pulse-short-20261216 minute-history-20261216 minute-recent-20261216 weak-next-20261216
 python -m front.build_site --offline --strategies offensive_intraday,index_rebound --replay-days 8 --out ../LMStocker_front
 python -m front.build_site --offline --strategies daily --skip-selection --out ../LMStocker_front
 ```
 
 ## 轮动、历史回放与信号图
 
-16 点脚本同步概念指数，最多额外等待 210 秒。超时保留有效缓存与实际截止日。`--skip-market` 同时跳过指数同步。两个发布任务共用 `script/daily/publish_site.py`，使用本机已验证的 Wrangler 4.173.1 并优先使用 npm 缓存。
+16 点脚本同步概念指数，最多额外等待 210 秒。超时保留有效缓存与实际截止日。`--skip-market` 同时跳过指数同步。两个发布任务共用 `scripts/daily/publish_site.py`，使用本机已验证的 Wrangler 4.173.1 并优先使用 npm 缓存。
 
 ```bash
 # 手工补采概念收盘
-python -m script.data.sync_rotation --workers 3
+python -m scripts.data.sync_rotation --workers 3
 # 从已有冻结研究数据库提取分钟信号图，仅重导研究时需要
 python -m front.minute_charts --history --runs pulse-wave-20261221 minute-history-20261216
 python -m front.minute_charts --runs minute-recent-20261216
@@ -185,10 +185,10 @@ python -m front.build_site --offline --require-today --strategies daily --replay
 ## Tiger 合并回测
 
 1. 先准备主板 800 日日线和沪深 300 交易日历。为补足早期窗口，同步可校验的历史扩展段、复权面板和历史未复权快照。见[本批覆盖](../research/tiger-v3-20261221/README.md)。
-2. `python -m script.study.run_tiger_study --run tiger-v3-YYYYMMDD` 写入全新的冻结批次。将 YYYYMMDD 换成实际日期。回测保留全部名次，每只信号股独立保存行情。已有批次不会覆写。
-3. `python -m script.study.run_tiger_study --run tiger-v3-20261221 --report-only` 从相应冻结数据生成逐版文档、总报告与完整 CSV。新版本换成对应研究批次名。核对分支原始笔数、重叠优先规则、每年完整样本和命中数。
+2. `python -m scripts.study.run_tiger_study --run tiger-v3-YYYYMMDD` 写入全新的冻结批次。将 YYYYMMDD 换成实际日期。回测保留全部名次，每只信号股独立保存行情。已有批次不会覆写。
+3. `python -m scripts.study.run_tiger_study --run tiger-v3-20261221 --report-only` 从相应冻结数据生成逐版文档、总报告与完整 CSV。新版本换成对应研究批次名。核对分支原始笔数、重叠优先规则、每年完整样本和命中数。
 4. `config/research.json` 的 `tiger_run` 选择总回测，`versions` 中两个旧策略键映射 J3、E2。运行 `python -m front.build_site --offline --strategies daily --replay-days 250 --history-display 30 --top 40 --out ../LMStocker_front`。先核验模板、数据和分支版本，再发布。
-5. 普通日更重算最新信号和历史价格，沿用冻结研究。更新三年样本时另建批次。旧的 `script/study/run_factor_study.py` 固定期研究保留作归档，不能拿其涨幅作为 60 日最高倍数分布。执行 `node --test test/test_pattern_charts.js` 检查图表渲染逻辑。
+5. 普通日更重算最新信号和历史价格，沿用冻结研究。更新三年样本时另建批次。旧的 `scripts/study/run_factor_study.py` 固定期研究保留作归档，不能拿其涨幅作为 60 日最高倍数分布。执行 `node --test test/test_pattern_charts.js` 检查图表渲染逻辑。
 
 ## 三态活跃度与概念维护
 
@@ -196,8 +196,8 @@ python -m front.build_site --offline --require-today --strategies daily --replay
 
 ```bash
 python -m config.concepts
-python -m script.study.run_strategy_grid conditional --run "$NEW_ACTIVE"
-python -m script.study.run_strategy_grid balanced --run "$NEW_BALANCED"
+python -m scripts.study.run_strategy_grid conditional --run "$NEW_ACTIVE"
+python -m scripts.study.run_strategy_grid balanced --run "$NEW_BALANCED"
 python -m front.study "$NEW_ACTIVE" --price-run daily-grid-20261221
 python -m front.study "$NEW_BALANCED" --price-run daily-grid-20261221
 python -m front.catalog

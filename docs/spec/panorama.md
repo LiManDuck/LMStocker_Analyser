@@ -16,10 +16,10 @@
 后续走势按信号月份和自然周过滤。周一至周日，跨月周与选中月份取交集。一般观察采用信号收盘为基准，竞价采用信号当天开盘，均为毛收益。未覆盖或未到期用横线。固定回测另计 0.10% 费用，竞价当天收盘仅是浮盈。更新日见每行。
 
 ```bash
-python -m script.daily.refresh_tracking
-python -m script.daily.refresh_tracking --offline --strategies offensive_intraday weak_to_strong
-python -m script.daily.refresh_tracking --since 2026-10-01 --deploy
-python -m script.daily.refresh_tracking --all --offline
+python -m scripts.daily.refresh_tracking
+python -m scripts.daily.refresh_tracking --offline --strategies offensive_intraday weak_to_strong
+python -m scripts.daily.refresh_tracking --since 2026-10-01 --deploy
+python -m scripts.daily.refresh_tracking --all --offline
 ```
 
 默认拉取最近一个月信号涉及股票的最新行情。起点是最新基准交易日上月同号，若不存在取月末，两端都包含。只续算价格和收益，旧信号、得分、来源、版本、排名和更早日期结果保留。早盘当天如无收盘报价不会计算收益。只在收盘后执行在线更新，日更已有日线时用离线命令即可。参考策略仅更新已有记录的后续价格，不产生新选股。
