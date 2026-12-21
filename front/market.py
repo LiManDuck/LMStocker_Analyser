@@ -14,9 +14,10 @@
 import os
 import json
 import glob
+import logging
 from collections import Counter, defaultdict
 from pathlib import Path
-from config.concepts import market_topic
+from .concept_ranks import concept_ranks
 from src.analysis.factor_report import write_json
 from src.data.history_fetcher import local_history
 from datetime import datetime
@@ -180,41 +181,6 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None, themes=
                 cnt[ind] += 1
         hot_industries[r['date']] = [{'name': k, 'n': v} for k, v in cnt.most_common(6)]
 
-    # 每日热门概念：来自按天保存的同花顺概念排行快照（多周期文件逐步累积）
-    hot_concepts = {}
-    for p in sorted(glob.glob(os.path.join(CACHE, 'concept_rank_*.json'))):
-        d = _load(p) or {}
-        dt = d.get('date') or ''
-        rws = d.get('rows') or []
-        if not dt or not rws:
-            continue
-        rws = sorted([x for x in rws if x.get('change_pct') is not None and market_topic(x.get('name'))],
-                     key=lambda x: x['change_pct'], reverse=True)[:8]
-        hot_concepts[dt] = rws
-
-    # 过滤掉晚于数据日期的概念快照（保持与 K 线数据日一致）
-    if data_date:
-        hot_concepts = {k: v for k, v in hot_concepts.items() if str(k)[:10] <= data_date}
-
-    # 最新一期 多周期概念排行
-    concept_periods = {}
-    crs = sorted(glob.glob(os.path.join(CACHE, 'concept_rank_*.json')))
-    crs = [p for p in crs if not data_date or (_load(p) or {}).get("date", "9999") <= data_date]
-    if crs:
-        d = _load(crs[-1]) or {}
-        ps = d.get('periods') or {}
-        if ps and (not data_date or str(d.get('date', ''))[:10] <= data_date):
-            concept_periods = {
-                'date': d.get('date', ''),
-                'periods': {k: sorted([x for x in v if x.get('change_pct') is not None and market_topic(x.get('name'))],
-                                      key=lambda x: x['change_pct'], reverse=True)[:20]
-                            for k, v in ps.items()},
-            }
-        else:
-            rows_ = sorted([x for x in (d.get('rows') or []) if x.get('change_pct') is not None and market_topic(x.get('name'))],
-                           key=lambda x: x['change_pct'], reverse=True)[:20]
-            concept_periods = {'date': d.get('date', ''), 'periods': {'即时': rows_}}
-
     # 资金流（最新一期）
     fund = {}
     ffs = sorted(glob.glob(os.path.join(CACHE, 'fund_flow_*.json')))
@@ -223,7 +189,7 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None, themes=
         d = _load(ffs[-1]) or {}
         fund = {'date': d.get('date', ''), 'rows': (d.get('rows') or [])[:20]}
 
-    from .rotation import rotation
+    from .rotation import concept_returns, rotation
     idx = local_history("sh000300", max(320,days))
     amt_hist = (_load(os.path.join(CACHE, "amount_history.json")) or {}).get("rows") or {}
     index = []
@@ -233,7 +199,13 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None, themes=
                 index.append(dict(date=d, open=float(idx.opens[i]), close=float(idx.closes[i]),
                                   high=float(idx.highs[i]), low=float(idx.lows[i]), volume=float(idx.volumes[i]),
                                   amount=amt_hist.get(d)))
-    rotations = rotation(history_map or {},[row["date"] for row in index])
+    calendar = [row["date"] for row in index]
+    changes = concept_returns(calendar, Path(CACHE) / 'concept_index')
+    rotations = rotation(history_map or {}, calendar, changes)
+    snapshots = (_load(p) or {} for p in sorted(Path(CACHE).glob('concept_rank_*.json')))
+    hot_concepts, concept_periods, audit = concept_ranks(snapshots, calendar, changes)
+    if concept_periods.get('date') != data_date:
+        logging.warning('概念榜截至 %s，站点数据日 %s', concept_periods.get('date', '暂无'), data_date)
     index = index[-days:]
     themes = themes or {}
     sectors = sector_strength(history_map or {}, themes, data_date, [r["date"] for r in index])
@@ -259,6 +231,7 @@ def build_market_payload(out_dir: str, days: int = 30, history_map=None, themes=
         'limit_stats': limit_stats,
         'hot_industries': hot_industries,
         'hot_concepts': hot_concepts,
+        'concept_audit': audit,
         'concept_periods': concept_periods,
         'fund_flow': fund,
     }

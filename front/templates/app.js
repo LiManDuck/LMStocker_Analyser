@@ -713,11 +713,14 @@
 
       /* 4. 热门概念：多周期排行（即时/3/5/10/20日） */
       var cpp = d.concept_periods || {};
-      if (cpp.periods && Object.keys(cpp.periods).length) {
-        var periods = Object.keys(cpp.periods);
+      var audit = d.concept_audit || {};
+      var periods = Object.keys(cpp.periods || {}).filter(function (key) { return cpp.periods[key].length; });
+      if (periods.length) {
         var p2 = document.createElement('div');
         p2.className = 'panel';
-        p2.innerHTML = '<div class="chart-title">热门概念排行（同花顺 concept fund-flow ranking，' + esc(cpp.date || '') + '）</div>' +
+        var late = cpp.date < d.data_date ? ' · 数据滞后，站点行情已到 ' + esc(d.data_date) : '';
+        p2.innerHTML = '<div class="chart-title">热门概念 · 涨幅前 20　' + esc(cpp.date || '') + late + '</div>' +
+          '<div class="caption">取自同花顺概念资金流表，按区间涨幅排序，剔除榜单和部分非题材标签。这里的排名与人气热榜、资金净流入排名口径不同。仅列有数据的周期。</div>' +
           '<div class="toolbar" id="cp-bar"></div><div class="tbl-wrap" id="cp-tbl"></div>';
         main.appendChild(p2);
         var cbar = p2.querySelector('#cp-bar');
@@ -726,9 +729,9 @@
         function drawConcept(pKey) {
           actP = pKey;
           var rows = (cpp.periods[pKey] || []);
-          var h = '<table><thead><tr><th>#</th><th>概念</th><th class="num">涨跌幅</th><th class="num">净额</th><th>领涨股</th></tr></thead><tbody>';
+          var h = '<table><thead><tr><th>#</th><th>概念</th><th class="num">涨跌幅</th><th class="num">净额（亿元）</th><th>领涨股</th></tr></thead><tbody>';
           rows.forEach(function (x, i) {
-            h += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(x.name) + '</td><td class="num ' + cls(x.change_pct) + '">' + pct(x.change_pct) + '</td><td class="num">' + num(x.net_flow) + '</td><td>' + esc(x.lead_stock || '') + '</td></tr>';
+            h += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(x.name) + '</td><td class="num ' + cls(x.change_pct) + '">' + pct(x.change_pct) + '</td><td class="num">' + (num(x.net_flow) || '—') + '</td><td>' + esc(x.lead_stock || '—') + '</td></tr>';
           });
           h += '</tbody></table>';
           ctbl.innerHTML = h;
@@ -740,11 +743,13 @@
           var b = document.createElement('button');
           b.className = 'btn' + (p === actP ? ' active' : '');
           b.setAttribute('data-p', p);
-          b.textContent = p;
+          b.textContent = p === '即时' ? '当日' : p;
           b.onclick = function () { drawConcept(p); };
           cbar.appendChild(b);
         });
         drawConcept(actP);
+      } else {
+        main.insertAdjacentHTML('beforeend', '<div class="panel"><div class="empty">暂无可用的同花顺概念涨幅快照</div></div>');
       }
 
       /* 5. 资金流（最新） */
@@ -766,11 +771,19 @@
       if (cdates.length) {
         var p4 = document.createElement('div');
         p4.className = 'panel';
-        p4.innerHTML = '<div class="chart-title">每日热门概念（按日累积）</div>' +
-          '<div class="tbl-wrap"><table><thead><tr><th>日期</th><th>热门概念（涨跌幅）</th></tr></thead><tbody>' +
+        p4.innerHTML = '<div class="chart-title">每日热门概念 · 涨幅前 8</div>' +
+          '<div class="caption">仅列有快照的交易日。用同花顺同名指数的收盘涨幅核对日期，允许相差 0.01 个百分点。核对数量按过滤前的同名概念统计。</div>' +
+          '<div class="tbl-wrap"><table class="daily-concepts"><thead><tr><th>交易日</th><th>同花顺概念资金流表 · 按涨幅排序</th><th>涨幅吻合 / 可比</th></tr></thead><tbody>' +
           cdates.map(function (dt) {
-            var items = (hc[dt] || []).map(function (x) { return x.name + '(' + (x.change_pct == null ? '-' : pct(x.change_pct)) + ')'; }).join('、');
-            return '<tr><td>' + esc(dt) + '</td><td>' + esc(items) + '</td></tr>';
+            var check = audit[dt] || {};
+            var stamp = check.captured && check.captured !== dt ? '<br><small>' + esc(check.captured) + ' 采集</small>' : '';
+            var excluded = check.excluded_top8 || [];
+            var note = excluded.length ? '<br><small>原前八中已剔除 ' + esc(excluded.join('、')) + '</small>' : '';
+            var items = hc[dt].map(function (x) {
+              return '<span>' + esc(x.name) + ' <b class="' + cls(x.change_pct) + '">' + pct(x.change_pct) + '</b></span>';
+            }).join(' ');
+            var status = check.verified ? esc(check.matched) + ' / ' + esc(check.compared) : '未核验';
+            return '<tr><td>' + esc(dt) + stamp + '</td><td>' + items + note + '</td><td>' + status + '</td></tr>';
           }).join('') + '</tbody></table></div>';
         main.appendChild(p4);
       }

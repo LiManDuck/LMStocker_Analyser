@@ -43,6 +43,9 @@ body { background: var(--bg); color: var(--ink);
 
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .tbl-wrap { overflow-x: auto; }
+.daily-concepts td:nth-child(2) { white-space: normal; min-width: 190px; }
+.daily-concepts td span { display: inline-block; margin: 2px 12px 2px 0; white-space: nowrap; }
+.daily-concepts td b { font-weight: 500; font-variant-numeric: tabular-nums; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
 th { background: #fafbfe; color: var(--muted); font-weight: 600; font-size: 12px; position: sticky; top: 0; }

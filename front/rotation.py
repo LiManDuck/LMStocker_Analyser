@@ -104,19 +104,24 @@ def industry_moves(histories,calendar,labels=None):
     return aggregate(calendar,series)
 
 
-def concept_moves(calendar,root=CACHE/'market'/'concept_index'):
-    from config.concepts import market_topic
+def concept_returns(calendar,root=CACHE/'market'/'concept_index'):
+    """保留未筛选的日收益，供板块轮动及同花顺资金流表日期核对共用。"""
     changes={}
     for path in sorted(root.glob('*.json')):
         data=json.loads(path.read_text())
-        if not market_topic(data['name']):
-            continue
         prices=data['closes']
         changes[data['name']]={d:prices[d]/prices[p]-1 for p,d in zip(calendar,calendar[1:])
                                if prices.get(p,0)>0 and prices.get(d,0)>0}
-    return aggregate(calendar,changes)
+    return changes
 
 
-def rotation(histories,calendar):
+def concept_moves(calendar,root=CACHE/'market'/'concept_index',*,changes=None):
+    from config.concepts import market_topic
+    if changes is None:
+        changes=concept_returns(calendar,root)
+    return aggregate(calendar,{k:v for k,v in changes.items() if market_topic(k)})
+
+
+def rotation(histories,calendar,changes=None):
     return {k:v for k,v in [('industry',industry_moves(histories,calendar)),
-                            ('concept',concept_moves(calendar))] if v}
+                            ('concept',concept_moves(calendar,changes=changes))] if v}

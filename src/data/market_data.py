@@ -19,10 +19,13 @@
 """
 import os
 import json
+import math
 import time
 import logging
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Dict, List, Optional
+from zoneinfo import ZoneInfo
 
 logger = logging.getLogger(__name__)
 
@@ -227,8 +230,17 @@ def fetch_fund_flow_rank() -> Optional[List[Dict]]:
 CONCEPT_PERIODS = ['即时', '3日排行', '5日排行', '10日排行', '20日排行']
 
 
+def _number(value):
+    """即时为数值，多日涨幅可能为 '10.87%'。统一保留百分点。"""
+    try:
+        number = float(str(value).strip().rstrip('%％').replace(',', ''))
+    except (TypeError, ValueError):
+        return None
+    return round(number, 2) if math.isfinite(number) else None
+
+
 def fetch_concept_rank_ths(symbol: str = '即时') -> Optional[List[Dict]]:
-    """概念资金流排名（同花顺，一次拿到全部概念的热度；不依赖东财）。
+    """同花顺概念资金流表。取概念自身涨幅，不取领涨股涨幅。
 
     symbol: 即时 / 3日排行 / 5日排行 / 10日排行 / 20日排行
     """
@@ -243,25 +255,23 @@ def fetch_concept_rank_ths(symbol: str = '即时') -> Optional[List[Dict]]:
                     return c
         return None
     c_name = _find('概念名称', '概念', '行业', '名称')
-    c_chg = _find('阶段涨跌幅', '涨跌幅')
+    c_chg = next((c for c in df.columns if '涨跌幅' in c and '领涨股' not in c), None)
     c_net = _find('净额', '净流入')
     c_in = _find('流入资金')
-    c_lead = _find('领涨股')
+    c_lead = '领涨股' if '领涨股' in df.columns else None
+    if not c_name or not c_chg:
+        logger.warning('同花顺 %s 缺少概念名称或涨幅列', symbol)
+        return None
     rows = []
     for _, r in df.iterrows():
-        def g(c):
-            if not c:
-                return None
-            v = r[c]
-            try:
-                return round(float(v), 2)
-            except Exception:
-                return None
-        rows.append({'name': str(r[c_name]) if c_name else '',
-                     'change_pct': g(c_chg), 'net_flow': g(c_net),
-                     'inflow': g(c_in),
+        name = str(r[c_name]).strip()
+        if name in ('', 'nan', 'None'):
+            continue
+        rows.append({'name': name,
+                     'change_pct': _number(r[c_chg]), 'net_flow': _number(r.get(c_net)),
+                     'inflow': _number(r.get(c_in)),
                      'lead_stock': str(r[c_lead]) if c_lead and str(r[c_lead]) not in ('nan', 'None') else ''})
-    return rows
+    return rows if any(row['change_pct'] is not None for row in rows) else None
 
 
 def fetch_concept_rank_periods() -> Optional[Dict[str, List[Dict]]]:
@@ -341,12 +351,20 @@ def sync_market_data(days: int = 10) -> Dict:
             json.dump({'date': today.strftime('%Y-%m-%d'), 'rows': ff}, f, ensure_ascii=False)
     result['fund_flow'] = len(ff or [])
 
-    # 热门概念（同花顺概念资金流排名；多周期：即时/3日/5日/10日/20日）
-    periods = fetch_concept_rank_periods() or {}
-    if periods:
-        cr = periods.get('即时') or []
-        with open(os.path.join(d, 'concept_rank_%s.json' % today.strftime('%Y%m%d')), 'w', encoding='utf-8') as f:
-            json.dump({'date': today.strftime('%Y-%m-%d'), 'rows': cr, 'periods': periods}, f, ensure_ascii=False)
+    # 分页表没有交易日。只保存收盘后的采集时间，构建时另对指数收盘日。
+    captured = datetime.now(ZoneInfo('Asia/Shanghai'))
+    periods = {}
+    if captured.strftime('%H%M') >= '1505' or captured.weekday() >= 5:
+        from src.analysis.factor_report import write_json
+        periods = fetch_concept_rank_periods() or {}
+        if periods.get('即时'):
+            write_json(Path(d) / f'concept_rank_{captured:%Y%m%d}.json', {
+                'date': captured.date().isoformat(), 'captured_at': captured.isoformat(timespec='seconds'),
+                'rows': periods['即时'], 'periods': periods})
+        else:
+            logger.warning('同花顺即时概念榜不可用，保留已有快照')
+    else:
+        logger.info('盘中不写收盘概念快照')
     result['concept_rank'] = len((periods.get('即时') or []))
 
     # 全市场成交额（同花顺行业资金流求和，补齐东财缺失）
