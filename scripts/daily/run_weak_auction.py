@@ -21,7 +21,7 @@ import json
 import argparse
 from pathlib import Path
 import logging
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from scripts.daily.publish_site import FRONT_DIR, deploy
 os.environ['NO_PROXY'] = '*'
@@ -167,6 +167,29 @@ def _today_bj():
     return (_dt.now(timezone.utc) + timedelta(hours=8)).strftime('%Y%m%d')
 
 
+def expected_previous_day(today, cached_day):
+    """连续工作日或跨周末直接验日期，有工作日缺口时另查沪深 300 最近收盘。"""
+    prior = date.fromisoformat(today) - timedelta(days=1)
+    while prior.weekday() >= 5:
+        prior -= timedelta(days=1)
+    if cached_day == prior.isoformat():
+        return cached_day
+
+    # 个股和基准日线可能同步停在旧日，不能仅凭两份本地缓存判断长假。
+    response = _http_get('https://web.ifzq.gtimg.cn/appstock/app/day/query?code=sh000300')
+    if response is None or not response.ok:
+        return None
+    try:
+        sessions = response.json()['data']['sh000300']['data']
+        last = max((s for s in sessions if s['date'] < today.replace('-', '')),
+                   key=lambda s: s['date'], default=None)
+        if not last or not last['data'] or not last['data'][-1].startswith('1500 '):
+            return None
+        return datetime.strptime(last['date'], '%Y%m%d').date().isoformat()
+    except (KeyError, AttributeError, TypeError, ValueError):
+        return None
+
+
 def main():
     setup_logging()
     ap = argparse.ArgumentParser()
@@ -201,7 +224,15 @@ def main():
     if not previous_day or previous_day >= today:
         log.error('竞价需前一收盘日的日线快照，终止以免错用当天数据')
         return 1
-    if sum(h.dates[-1] == previous_day for h in hist_map.values()) < .8 * len(codes):
+    expected = expected_previous_day(today, previous_day)
+    bench_closes, bench_dates = load_benchmark('csi300', count=args.history_count, offline=True)
+    bench_day = bench_dates[-1] if bench_dates else None
+    if not expected or previous_day != expected or bench_day != expected:
+        log.error('昨收日核验失败，应为 %s，个股 %s，基准 %s。保留原名单，不发布',
+                  expected or '无法确认', previous_day, bench_day)
+        return 1
+    log.info('竞价日 %s，已核对主板与沪深 300 昨收日 %s', today, expected)
+    if sum(bool(h.dates) and h.dates[-1] == previous_day for h in hist_map.values()) < .8 * len(codes):
         log.error("上一收盘日覆盖不足，保留已有快照")
         return 1
     # 1) 用日K历史预筛：前期强 + 昨日绿线
@@ -337,7 +368,6 @@ def main():
             'lines': [{'label': '昨日收盘', 'value': round(float(p['prev_close']), 3)}],
         })
 
-    bench_closes, bench_dates = load_benchmark('csi300', count=args.history_count, offline=True)
     bench = None
     if bench_dates and bench_closes is not None:
         n = 120
@@ -347,6 +377,7 @@ def main():
     sel = {
         'strategy': 'weak_to_strong', 'display': '弱转强(竞价)',
         'scan_date': today, 'count': len(stocks), 'stocks': stocks,
+        'expected_previous_day': expected, 'actual_previous_day': previous_day,
         'kind': 'selection', 'benchmark': bench, 'source': 'auction_live', 'version': '竞价 v3',
         'note': (f"腾讯盘前快照或 09:30 首笔量代理。有效报价 {len(quotes)}/{len(probe)}，"
                  f"高开量比覆盖 {observed}/{len(pending)}。量比相对前期首笔均量。"),

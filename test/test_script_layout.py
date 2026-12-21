@@ -11,6 +11,7 @@ from unittest.mock import patch
 from scripts import ROOT
 from scripts.__main__ import main as list_commands
 from scripts.daily import publish_site, run_daily_update as daily
+from scripts.daily import run_weak_auction as auction
 from scripts.daily.publish_site import FRONT_DIR
 
 
@@ -92,6 +93,23 @@ class ScriptLayoutTest(unittest.TestCase):
                            timeout=0.1)
         self.assertFalse(ok)
         self.assertIn('超时', messages.output[-1])
+
+    def test_auction_previous_day(self):
+        with patch.object(auction, '_http_get') as fetch:
+            self.assertEqual(auction.expected_previous_day('2026-12-21', '2026-12-18'), '2026-12-18')
+            fetch.assert_not_called()
+            # 本地两份日线都滞后一天，实际上一交易日必须由外部行情确定。
+            sessions = [{'date':'20261218', 'data':['0930 3990']},
+                        {'date':'20261216', 'data':['1500 3990']},
+                        {'date':'20261217', 'data':['1500 3990']}]
+            fetch.return_value.json.return_value = {'data':{'sh000300':{'data':sessions}}}
+            self.assertEqual(auction.expected_previous_day('2026-12-18', '2026-12-16'), '2026-12-17')
+            sessions[:] = [{'date':'20260930', 'data':['1500 3990']}]
+            self.assertEqual(auction.expected_previous_day('2026-10-08', '2026-09-30'), '2026-09-30')
+            sessions[0]['data'] = ['1130 3990']
+            self.assertIsNone(auction.expected_previous_day('2026-10-08', '2026-09-30'))
+            fetch.return_value = None
+            self.assertIsNone(auction.expected_previous_day('2026-12-18', '2026-12-16'))
 
     def test_daily_subprocesses(self):
         with patch('sys.argv', ['daily']), patch.object(daily, 'run', return_value=True) as run, \

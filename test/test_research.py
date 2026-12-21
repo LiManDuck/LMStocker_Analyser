@@ -199,7 +199,7 @@ class ResearchTests(unittest.TestCase):
             with (
                 patch('sys.argv',['auction','--out',temp]),
                 patch('front.build_site.load_universe',return_value=[dict(code='600001',name='模拟')]),
-                patch('front.build_site.load_benchmark',return_value=(None,[])),
+                patch('front.build_site.load_benchmark',return_value=(h.closes,h.dates)) as benchmark,
                 patch('src.data.history_fetcher.local_history',return_value=h),
                 patch('src.data.observations.database',side_effect=lambda:database(path)),
                 patch('src.data.selection_store.store'),
@@ -211,6 +211,11 @@ class ResearchTests(unittest.TestCase):
             ):
                 self.assertEqual(auction.main(),0)
                 before = archive.read_bytes()
+                self.assertEqual(json.loads(before)['expected_previous_day'],'2026-12-15')
+                benchmark.return_value = (h.closes[:-1], h.dates[:-1])
+                self.assertEqual(auction.main(),1)
+                self.assertEqual(archive.read_bytes(),before)
+                benchmark.return_value = (h.closes,h.dates)
                 stock = json.loads(before)['stocks'][0]
                 self.assertEqual(stock['values']['volume_source'],'盘前快照')
                 self.assertEqual(stock['values']['vol_ratio'],2)
