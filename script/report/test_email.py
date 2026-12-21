@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-测试邮件发送功能
+手工发送测试邮件。只查看帮助请用 --help，直接执行会真实发信。
 """
 
 import sys
@@ -16,8 +16,8 @@ from config.config import EMAIL_CONFIG
 __test__ = False  # 手工脚本，测试发现不能触发真实邮件
 
 def test_email():
-    """测试邮件发送功能"""
-    print("正在测试邮件发送功能...")
+    """手工发送测试邮件。只查看帮助请用 --help，直接执行会真实发信。"""
+    print("正在手工发送测试邮件。只查看帮助请用 --help，直接执行会真实发信。...")
     
     # 创建邮件发送器实例
     email_sender = EmailSender(EMAIL_CONFIG)
@@ -39,4 +39,6 @@ def test_email():
     return result
 
 if __name__ == "__main__":
+    import argparse
+    argparse.ArgumentParser(description=__doc__).parse_args()
     sys.exit(0 if test_email() else 1)

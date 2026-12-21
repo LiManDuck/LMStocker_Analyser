@@ -203,7 +203,11 @@ def generate_markdown_report(json_file):
     return output_file
 
 if __name__ == '__main__':
-    if len(sys.argv) < 2:
+    import argparse
+    parser = argparse.ArgumentParser(description="从回测 JSON 生成 Markdown 报告")
+    parser.add_argument("json_file", nargs="?", help="默认使用当前目录最新的 backtest_opt_*.json")
+    json_file = parser.parse_args().json_file
+    if not json_file:
         # 使用最新的回测结果
         import glob
         json_files = glob.glob('backtest_opt_*.json')
@@ -213,8 +217,6 @@ if __name__ == '__main__':
         else:
             print('用法: python -m script.report.generate_md_report [JSON文件路径]')
             sys.exit(1)
-    else:
-        json_file = sys.argv[1]
     
     if not os.path.exists(json_file):
         print(f'错误: 文件不存在 {json_file}')

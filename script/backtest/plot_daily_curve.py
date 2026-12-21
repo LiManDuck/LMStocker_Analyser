@@ -12,6 +12,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.dates import DateFormatter, MonthLocator
 from datetime import datetime, timedelta
+from config.stock_universe import is_main_board_code
 from script.backtest.run_backtest_optimized import (
     build_stock_data, fetch_all_daily_data,
     fetch_financial_data, fetch_benchmark,
@@ -22,24 +23,6 @@ from script.backtest.run_backtest_optimized import (
 plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei']
 plt.rcParams['axes.unicode_minus'] = False
 
-with open('./data/csi300_stocks.json', 'r', encoding='utf-8') as f:
-    csi300 = json.load(f)
-from config.stock_universe import is_main_board_code
-stock_codes = [s['code'] for s in csi300['stocks'] if is_main_board_code(s['code'])]
-
-start = '2024-01-01'
-end = '2026-05-25'
-fetch_start = (datetime.strptime(start, '%Y-%m-%d') - timedelta(days=50)).strftime('%Y-%m-%d')
-daily_data = fetch_all_daily_data(stock_codes, fetch_start, end)
-fin_data = fetch_financial_data(['20230630','20230930','20231231','20240331','20240630','20240930','20241231','20250331','20250630','20250930','20251231'])
-benchmark = fetch_benchmark()
-
-sample_code = next(iter(daily_data))
-all_days = daily_data[sample_code].index
-trading_days = all_days[(all_days >= start) & (all_days <= end)].tolist()
-
-hold_days = 7
-cost = 0.001 + 0.0015
 stop_loss_pct = -0.07
 
 def simulate_daily(daily_data, fin_data, stock_codes, trading_days,
@@ -396,11 +379,6 @@ def simulate_trend_timing(daily_data, fin_data, stock_codes, trading_days,
     return nav_list
 
 
-# === 运行模拟：对比止损模型（cap vs 真实） ===
-print("模拟: 止损cap在-5%（当前模型）...")
-nav_cap = simulate_low_drawdown(daily_data, fin_data, stock_codes, trading_days,
-                                hold_days, benchmark)
-
 # 真实止损：用实际跌幅而非cap
 def simulate_real_stoploss(daily_data, fin_data, stock_codes, trading_days,
                            hold_days, benchmark, stop_trigger=-0.05):
@@ -477,27 +455,6 @@ def simulate_real_stoploss(daily_data, fin_data, stock_codes, trading_days,
 
     return nav_list
 
-print("模拟: 真实止损（按实际跌幅卖出）...")
-nav_real = simulate_real_stoploss(daily_data, fin_data, stock_codes,
-                                  trading_days, hold_days, benchmark)
-
-print("模拟: 无止损（持有到调仓日）...")
-nav_none = simulate_low_drawdown(daily_data, fin_data, stock_codes, trading_days,
-                                 hold_days, benchmark, stop_loss=-1.0)
-
-# 基准逐日净值
-bench_nav = []
-if trading_days[0] in benchmark.index:
-    base_price = float(benchmark.loc[trading_days[0]]['close'])
-    for d in trading_days:
-        if d in benchmark.index:
-            bench_nav.append(float(benchmark.loc[d]['close']) / base_price)
-        else:
-            bench_nav.append(bench_nav[-1] if bench_nav else 1.0)
-else:
-    bench_nav = [1.0] * len(trading_days)
-
-# === 绘图 ===
 def calc_dd(nav):
     peak = nav[0]
     max_dd = 0
@@ -506,42 +463,91 @@ def calc_dd(nav):
         max_dd = max(max_dd, (peak - v) / peak)
     return max_dd * 100
 
-dates = [d.to_pydatetime() if hasattr(d, 'to_pydatetime') else d for d in trading_days]
-fig, ax = plt.subplots(figsize=(14, 7))
 
-items = [
-    (nav_cap, '止损cap -5%（当前）', '#E63946'),
-    (nav_real, '真实止损（实际价卖出）', '#2A9D8F'),
-    (nav_none, '无止损', '#457B9D'),
-]
-for nav, label, color in items:
-    dd = calc_dd(nav)
-    ax.plot(dates, [(v-1)*100 for v in nav], color=color, linewidth=2.2,
-            label=f'{label} {(nav[-1]-1)*100:+.1f}% (回撤{dd:.1f}%)')
+def main():
+    with open('./data/csi300_stocks.json', 'r', encoding='utf-8') as f:
+        csi300 = json.load(f)
+    stock_codes = [s['code'] for s in csi300['stocks'] if is_main_board_code(s['code'])]
 
-ax.plot(dates, [(v-1)*100 for v in bench_nav], color='#6C757D',
-        linewidth=1.8, linestyle='--',
-        label=f'沪深300 {(bench_nav[-1]-1)*100:+.1f}%')
+    start = '2024-01-01'
+    end = '2026-05-25'
+    fetch_start = (datetime.strptime(start, '%Y-%m-%d') - timedelta(days=50)).strftime('%Y-%m-%d')
+    daily_data = fetch_all_daily_data(stock_codes, fetch_start, end)
+    fin_data = fetch_financial_data(['20230630','20230930','20231231','20240331','20240630','20240930','20241231','20250331','20250630','20250930','20251231'])
+    benchmark = fetch_benchmark()
 
-ax.axhline(y=0, color='black', linewidth=0.5, alpha=0.3)
-ax.set_xlabel('日期', fontsize=11)
-ax.set_ylabel('累计收益率 (%)', fontsize=11)
-ax.set_title('止损模型验证：cap vs 真实 vs 无止损（2024-2026）',
-             fontsize=14, fontweight='bold')
-ax.legend(loc='upper left', fontsize=11, framealpha=0.9)
-ax.grid(True, alpha=0.3, linestyle='-')
-ax.xaxis.set_major_locator(MonthLocator())
-ax.xaxis.set_major_formatter(DateFormatter('%Y-%m'))
-fig.autofmt_xdate(rotation=30)
+    sample_code = next(iter(daily_data))
+    all_days = daily_data[sample_code].index
+    trading_days = all_days[(all_days >= start) & (all_days <= end)].tolist()
 
-plt.tight_layout()
-out_path = './reports/charts/daily_curve.png'
-os.makedirs('./reports/charts', exist_ok=True)
-plt.savefig(out_path, dpi=150, bbox_inches='tight')
-print(f"\n图表已保存: {out_path}")
-print(f"数据点数: {len(trading_days)}个交易日")
-print(f"--- 止损模型验证 ---")
-for nav, label, _ in items:
-    dd = calc_dd(nav)
-    print(f"{label}: {(nav[-1]-1)*100:+.2f}% | 最大回撤 {dd:.1f}%")
-print(f"沪深300: {(bench_nav[-1]-1)*100:+.2f}%")
+    hold_days = 7
+    # === 运行模拟：对比止损模型（cap vs 真实） ===
+    print("模拟: 止损cap在-5%（当前模型）...")
+    nav_cap = simulate_low_drawdown(daily_data, fin_data, stock_codes, trading_days,
+                                    hold_days, benchmark)
+
+    print("模拟: 真实止损（按实际跌幅卖出）...")
+    nav_real = simulate_real_stoploss(daily_data, fin_data, stock_codes,
+                                      trading_days, hold_days, benchmark)
+
+    print("模拟: 无止损（持有到调仓日）...")
+    nav_none = simulate_low_drawdown(daily_data, fin_data, stock_codes, trading_days,
+                                     hold_days, benchmark, stop_loss=-1.0)
+
+    # 基准逐日净值
+    bench_nav = []
+    if trading_days[0] in benchmark.index:
+        base_price = float(benchmark.loc[trading_days[0]]['close'])
+        for d in trading_days:
+            if d in benchmark.index:
+                bench_nav.append(float(benchmark.loc[d]['close']) / base_price)
+            else:
+                bench_nav.append(bench_nav[-1] if bench_nav else 1.0)
+    else:
+        bench_nav = [1.0] * len(trading_days)
+
+    dates = [d.to_pydatetime() if hasattr(d, 'to_pydatetime') else d for d in trading_days]
+    fig, ax = plt.subplots(figsize=(14, 7))
+
+    items = [
+        (nav_cap, '止损cap -5%（当前）', '#E63946'),
+        (nav_real, '真实止损（实际价卖出）', '#2A9D8F'),
+        (nav_none, '无止损', '#457B9D'),
+    ]
+    for nav, label, color in items:
+        dd = calc_dd(nav)
+        ax.plot(dates, [(v-1)*100 for v in nav], color=color, linewidth=2.2,
+                label=f'{label} {(nav[-1]-1)*100:+.1f}% (回撤{dd:.1f}%)')
+
+    ax.plot(dates, [(v-1)*100 for v in bench_nav], color='#6C757D',
+            linewidth=1.8, linestyle='--',
+            label=f'沪深300 {(bench_nav[-1]-1)*100:+.1f}%')
+
+    ax.axhline(y=0, color='black', linewidth=0.5, alpha=0.3)
+    ax.set_xlabel('日期', fontsize=11)
+    ax.set_ylabel('累计收益率 (%)', fontsize=11)
+    ax.set_title('止损模型验证：cap vs 真实 vs 无止损（2024-2026）',
+                 fontsize=14, fontweight='bold')
+    ax.legend(loc='upper left', fontsize=11, framealpha=0.9)
+    ax.grid(True, alpha=0.3, linestyle='-')
+    ax.xaxis.set_major_locator(MonthLocator())
+    ax.xaxis.set_major_formatter(DateFormatter('%Y-%m'))
+    fig.autofmt_xdate(rotation=30)
+
+    plt.tight_layout()
+    out_path = './reports/charts/daily_curve.png'
+    os.makedirs('./reports/charts', exist_ok=True)
+    plt.savefig(out_path, dpi=150, bbox_inches='tight')
+    print(f"\n图表已保存: {out_path}")
+    print(f"数据点数: {len(trading_days)}个交易日")
+    print(f"--- 止损模型验证 ---")
+    for nav, label, _ in items:
+        dd = calc_dd(nav)
+        print(f"{label}: {(nav[-1]-1)*100:+.2f}% | 最大回撤 {dd:.1f}%")
+    print(f"沪深300: {(bench_nav[-1]-1)*100:+.2f}%")
+
+
+if __name__ == "__main__":
+    import argparse
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    main()

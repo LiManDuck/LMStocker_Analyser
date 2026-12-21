@@ -739,5 +739,7 @@ def plot_backtest_results(results, daily_navs=None, trading_days=None, benchmark
     print(f"\n净值曲线已保存: {out_path}")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
+    import argparse
+    argparse.ArgumentParser(description=__doc__).parse_args()
     run_backtest()

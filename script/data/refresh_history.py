@@ -39,6 +39,8 @@ def main():
                 time.sleep(3)
     print('DONE: %d/%d cached (%.0fs)' % (len(ok), len(codes), time.time()-t0))
 
-if __name__ == '__main__':
+if __name__ == "__main__":
+    import argparse
+    argparse.ArgumentParser(description=__doc__).parse_args()
     main()
 

@@ -1,0 +1,68 @@
+"""检查脚本搬迁后各入口和子进程。测试不采集、不发送、不发布。"""
+import contextlib
+import io
+from importlib.util import find_spec
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+from unittest.mock import patch
+
+from script import ROOT
+from script.__main__ import main as list_commands
+from script.daily import run_daily_update as daily
+from script.daily.publish_site import FRONT_DIR
+
+
+class ScriptLayoutTest(unittest.TestCase):
+    def test_locations(self):
+        from script.data.prepare_history import CACHE
+        from script.report.grid_reports import OUT
+        from script.study.run_factor_study import STUDIES
+
+        self.assertEqual(ROOT, Path(__file__).resolve().parents[1])
+        self.assertEqual(Path(FRONT_DIR), ROOT.parent / 'LMStocker_front')
+        self.assertEqual(CACHE, ROOT / 'cache')
+        self.assertEqual(STUDIES, ROOT / 'cache/studies')
+        self.assertEqual(OUT, ROOT / 'docs/strategies/core')
+
+    def test_command_index(self):
+        output = io.StringIO()
+        with patch('sys.argv', ['script']), contextlib.redirect_stdout(output):
+            list_commands()
+        names = [line.split()[-1] for line in output.getvalue().splitlines()
+                 if line.startswith('  python -m ')]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertIn('script.daily.run_daily_update', names)
+        self.assertIn('script.daily.run_weak_auction', names)
+        self.assertIn('script.study.run_strategy_grid', names)
+        self.assertNotIn('script.daily.publish_site', names)
+        self.assertFalse(any(k.startswith('script.archive.') for k in names))
+        for name in names:
+            self.assertIsNotNone(find_spec(name), name)
+
+    def test_shell_from_different_directory(self):
+        result = subprocess.run(['bash', ROOT / 'script/daily/daily.sh', '--help'],
+                                cwd=ROOT.parent, env={'PYTHON':sys.executable, 'PATH':'/bin:/usr/bin'},
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('--skip-market', result.stdout)
+
+    def test_daily_subprocesses(self):
+        with patch('sys.argv', ['daily']), patch.object(daily, 'run', return_value=True) as run, \
+                patch.object(daily, 'deploy') as deploy, patch.object(daily, '_send_email') as mail:
+            self.assertEqual(daily.main(), 0)
+        commands = [c.args[1] for c in run.call_args_list]
+        self.assertEqual([cmd[2] for cmd in commands], [
+            'script.data.sync_stock_data', 'script.data.sync_market_data', 'script.data.sync_rotation',
+            'script.data.sync_observations', 'script.data.sync_observations', 'front.build_site'])
+        self.assertEqual([cmd[3] for cmd in commands if cmd[2].endswith('sync_observations')],
+                         ['bars', 'boards'])
+        for call in run.call_args_list:
+            cmd = call.args[1]
+            self.assertEqual(cmd[:2], [sys.executable, '-m'])
+            self.assertIsNotNone(find_spec(cmd[2]))
+            self.assertGreater(call.kwargs['timeout'], 0)
+        deploy.assert_not_called()
+        mail.assert_not_called()
+

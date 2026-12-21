@@ -109,5 +109,7 @@ def run():
             print(batch,key,len(a['versions']))
 
 
-if __name__=='__main__':
+if __name__ == "__main__":
+    import argparse
+    argparse.ArgumentParser(description=__doc__).parse_args()
     run()
