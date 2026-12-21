@@ -73,12 +73,10 @@ def _http_get(url, timeout=8.0):
 
 def _tencent_quotes(codes):
     """腾讯批量实时行情：返回 {code: {...}}。字段：现价/昨收/今开/成交量(手)/时间。"""
-    import requests
     out = {}
     if not codes:
         return out
     syms = [(('sh' if c.startswith('6') else 'sz') + c) for c in codes]
-    headers = {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://gu.qq.com/'}
     for i in range(0, len(syms), 60):
         batch = syms[i:i + 60]
         url = 'https://qt.gtimg.cn/q=' + ','.join(batch)
