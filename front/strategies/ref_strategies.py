@@ -4,7 +4,7 @@
 
 19 个参考策略复用同一套 BaseGenerator 能力：
   - 当日/昨日选股：registry 的 compute()（用最后一根日K，即「数据日」的选股结果）；
-  - 历史回测：读 test/backtest_<name>_stats.json（run_strategy_backtest.py 产物，单版本）。
+  - 历史回测：读 test/backtest_<name>_stats.json（script/backtest/run_strategy_backtest.py 产物，单版本）。
 """
 from typing import List, Type
 

@@ -110,7 +110,7 @@ class Minute(unittest.TestCase):
             self.assertEqual(sum(flags),1)
 
     def test_next_three_limit(self):
-        from run_pulse_study import observe,segment
+        from script.study.run_pulse_study import observe,segment
         raw={d:[10,10.2,9.9,10,200,10,2,0,1,3] for d in 'abc'}
         raw['a'][1]=11
         r=observe(list('abc'),raw,{})

@@ -9,8 +9,8 @@ import numpy as np
 from front.desk import month_start, pulse_orders
 from front.panorama import monsters
 from front.rotation import wilder
-from run_strategy_grid import GRID,variations
-from scripts.refresh_tracking import refresh
+from script.study.run_strategy_grid import GRID,variations
+from script.daily.refresh_tracking import refresh
 from src.analysis.factor_report import trajectory
 from src.analysis.strategies.bottom_surge import fastest, setup, SurgeConfig
 from src.analysis.strategies.offensive_intraday.short import prior_boards,score,CONFIGS

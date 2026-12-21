@@ -7,7 +7,7 @@ import numpy as np
 
 from config.concepts import classify, pending, market_topic
 from front.desk import theme_counts
-from run_strategy_grid import conditional_grid, balanced_grid
+from script.study.run_strategy_grid import conditional_grid, balanced_grid
 from src.analysis.research_signals import PROB, active_versions
 from src.analysis.strategies.base import StrategySignal
 from src.analysis.strategies.conditional_strength import activity_score

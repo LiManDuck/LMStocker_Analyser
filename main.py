@@ -19,12 +19,6 @@ if 'http_proxy' in os.environ:
 if 'https_proxy' in os.environ:
     del os.environ['https_proxy']
 
-# 添加src目录到Python路径
-sys.path.append(os.path.join(os.path.dirname(__file__), 'src'))
-
-from src.scheduler.task_scheduler import TaskScheduler
-from src.analysis.market_analyzer import MarketAnalyzer
-from src.notification.email_sender import EmailSender
 from config.config import LOG_CONFIG
 
 def setup_logging():
@@ -42,9 +36,6 @@ def setup_logging():
 
 def main():
     """主函数"""
-    setup_logging()
-    logger = logging.getLogger(__name__)
-
     parser = argparse.ArgumentParser(description='股票量化分析系统')
     parser.add_argument('--mode', choices=['daemon', 'analysis', 'email', 'test', 'momentum', 'backtest'],
                        default='daemon', help='运行模式')
@@ -58,11 +49,14 @@ def main():
     parser.add_argument('--include-bj', action='store_true', help='a_share 含北交所（默认不含）')
 
     args = parser.parse_args()
+    setup_logging()
+    logger = logging.getLogger(__name__)
 
     try:
         logger.info(f"股票分析系统启动 - 模式: {args.mode}")
 
         if args.mode == 'daemon':
+            from src.scheduler.task_scheduler import TaskScheduler
             # 守护进程模式 - 启动定时任务
             logger.info("启动守护进程模式...")
             scheduler = TaskScheduler()
@@ -91,6 +85,7 @@ def main():
                 print("\n程序已停止")
 
         elif args.mode == 'analysis':
+            from src.analysis.market_analyzer import MarketAnalyzer
             # 手动分析模式
             logger.info("执行手动分析...")
             print("正在执行股票分析...")
@@ -139,6 +134,8 @@ def main():
                 print("分析失败，请检查日志")
 
         elif args.mode == 'email':
+            from src.analysis.market_analyzer import MarketAnalyzer
+            from src.notification.email_sender import EmailSender
             # 邮件发送模式
             logger.info("发送邮件...")
             print("正在发送邮件...")
@@ -165,6 +162,7 @@ def main():
                 print("没有找到分析结果，请先执行分析")
 
         elif args.mode == 'test':
+            from src.notification.email_sender import EmailSender
             # 测试模式
             logger.info("运行系统测试...")
             print("正在运行系统测试...")
@@ -200,7 +198,7 @@ def main():
         elif args.mode == 'momentum':
             # 动量策略选股 + 一键邮件（开发任务1-2/1-3）
             logger.info("动量策略模式...")
-            from send_momentum_report import generate_report
+            from script.report.send_momentum_report import generate_report
             from config.stock_universe import DEFAULT_UNIVERSE
             universe = args.universe if args.universe else ','.join(DEFAULT_UNIVERSE)
             logger.info(f"股票范围: {universe}")
@@ -217,10 +215,10 @@ def main():
         elif args.mode == 'backtest':
             # 策略回测执行（开发任务1 - 回测执行）
             logger.info("策略回测模式...")
-            from run_strategy_backtest import main as backtest_main
+            from script.backtest.run_strategy_backtest import main as backtest_main
             from config.stock_universe import DEFAULT_UNIVERSE
             # 复用本进程已解析的 args：universe/limit/include_bj 语义一致
-            sys.argv = ['run_strategy_backtest.py',
+            sys.argv = ['script/backtest/run_strategy_backtest.py',
                         '--universe', args.universe or ','.join(DEFAULT_UNIVERSE)]
             if args.limit:
                 sys.argv += ['--limit', str(args.limit)]
