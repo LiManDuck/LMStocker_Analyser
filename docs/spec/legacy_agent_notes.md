@@ -47,10 +47,10 @@ python main.py --mode daemon
 python main.py --mode email
 
 # 运行回测
-python run_backtest_optimized.py
+python -m script.backtest.run_backtest_optimized
 
 # 更新沪深300成分股列表（写入 data/csi300_stocks.json）
-python update_csi300_stocks.py
+python -m script.data.update_csi300_stocks
 ```
 
 ## 架构
@@ -197,9 +197,9 @@ symbol = f"{market}{stock_code}"
 ### 一键邮件脚本（Task 1-3）
 ```bash
 # 多策略选股 → 生成报告 → QQ 邮箱发送前 100 只
-python send_momentum_report.py
-python send_momentum_report.py --universe a_share,etf --top 100
-python send_momentum_report.py --limit 50 --no-send        # 小样本验证
+python -m script.report.send_momentum_report
+python -m script.report.send_momentum_report --universe a_share,etf --top 100
+python -m script.report.send_momentum_report --limit 50 --no-send        # 小样本验证
 python main.py --mode momentum                              # 等价入口
 ```
 - 报告含：复合排名 / 名称 / 代码 / 类型 / 现价 / 各策略(超额动量·原始动量·得分·排名)；策略3展示"二次放量倍数"
@@ -207,11 +207,11 @@ python main.py --mode momentum                              # 等价入口
 
 ### 回测执行（Task 1 - 回测执行）
 ```bash
-python run_strategy_backtest.py                                   # 全策略回测 csi300, 输出到 test/
-python run_strategy_backtest.py --universe csi300 --strategies volume_breakout
-python run_strategy_backtest.py --limit 50                        # 小样本快速验证
-python run_strategy_backtest.py --forward-days 10                 # 覆盖回测参数
-python run_strategy_backtest.py --output-dir test                 # 显式指定输出目录
+python -m script.backtest.run_strategy_backtest                                   # 全策略回测 csi300, 输出到 test/
+python -m script.backtest.run_strategy_backtest --universe csi300 --strategies volume_breakout
+python -m script.backtest.run_strategy_backtest --limit 50                        # 小样本快速验证
+python -m script.backtest.run_strategy_backtest --forward-days 10                 # 覆盖回测参数
+python -m script.backtest.run_strategy_backtest --output-dir test                 # 显式指定输出目录
 python main.py --mode backtest                                    # 等价入口
 ```
 - **真实结果落盘 `test/`**（核心）：每个策略一份逐笔交易 CSV + 统计 JSON + 全局 summary：

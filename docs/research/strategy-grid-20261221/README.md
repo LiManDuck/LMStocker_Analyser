@@ -64,7 +64,7 @@ W3 复查触板率上升，验证段下降。W1 和 W3 复查最高分档分别 
 
 ### 近期主板逐波核对
 
-用 `python -m scripts.audit_pulse_waves --start 2026-12-04 --end 2026-12-18` 读取本地近期分钟库。统计所有可用主板代码的独立候选，尚未筛流通盘、封板和双波。有效股日指分钟序列通过完整性检查，达标股日指当天至少一波有效。六列拒绝原因按从左到右首个未通过条件计数，互不重复。
+用 `python -m script.check.audit_pulse_waves --start 2026-12-04 --end 2026-12-18` 读取本地近期分钟库。统计所有可用主板代码的独立候选，尚未筛流通盘、封板和双波。有效股日指分钟序列通过完整性检查，达标股日指当天至少一波有效。六列拒绝原因按从左到右首个未通过条件计数，互不重复。
 
 | 日期 | 有记录 | 有效股日 | 候选 | 涨幅不足 | 整段量能不足 | 上涨分钟量占比低 | 波内回撤过深 | 尾端回吐过多 | 确认期回吐过多 | 通过 | 达标股日 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -95,7 +95,7 @@ Tiger 取消双涨停二板 1.5 倍量门槛，保留量比评分。按次日开
 
 ## 复现
 
-`run_strategy_grid.py` 的 daily、auction、archive、minutes 分别生成 daily-grid、opening-grid、history-grid、minutes-grid。日线生成后其余模式通过 `--base` 指向同一批次。分时用 `run_pulse_study.py`，本轮为 pulse-wave，之前的 pulse-seal、pulse-pair、pulse-dual 保存形成过程。以上批次名后缀均为 `-20261221`。新增运行换新编号，不能覆盖快照。先用 `python -m front.study` 按批次导出，分钟研究另导出 `front.minute_charts`，再运行 `python -m front.catalog`、`python -m scripts.grid_reports`。最后按[运行手册](../../spec/scripts.md)重刷选股，保留真实盘前记录。
+`script/study/run_strategy_grid.py` 的 daily、auction、archive、minutes 分别生成 daily-grid、opening-grid、history-grid、minutes-grid。日线生成后其余模式通过 `--base` 指向同一批次。分时用 `script/study/run_pulse_study.py`，本轮为 pulse-wave，之前的 pulse-seal、pulse-pair、pulse-dual 保存形成过程。以上批次名后缀均为 `-20261221`。新增运行换新编号，不能覆盖快照。先用 `python -m front.study` 按批次导出，分钟研究另导出 `front.minute_charts`，再运行 `python -m front.catalog`、`python -m script.report.grid_reports`。最后按[运行手册](../../spec/scripts.md)重刷选股，保留真实盘前记录。
 
 ## 追加的三态活跃度实验
 

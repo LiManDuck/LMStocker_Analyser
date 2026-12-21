@@ -40,9 +40,9 @@
 从 main-r2-20261215 和 tiger-r3-20261215 两份本地冻结行情读取，指纹必须相同。P1–P5 只改变当时可用信息。每版按 20/40/60/80 分位固定分档，分数相同不拆，不能强制制造五个非空档位。收益终点跨出样本段即剔除。
 
 ```sh
-python run_rank_study.py --run sample-rank
-python -m scripts.paired_rank cache/studies/sample-rank
-python -m scripts.rail_validation cache/sample-early.json
+python -m script.study.run_rank_study --run sample-rank
+python -m script.check.paired_rank cache/studies/sample-rank
+python -m script.check.rail_validation cache/sample-early.json
 python -m front.study sample-rank --price-run main-r2-20261215
 ```
 

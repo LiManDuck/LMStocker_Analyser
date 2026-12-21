@@ -49,10 +49,10 @@
 
 ```bash
 # 单变体（conda env stock）
-python run_tiger_recall.py --universe a_share --exclude-star --top 300 --preset spec       --sell-mode open
-python run_tiger_recall.py --universe a_share --exclude-star --top 300 --preset spec       --sell-mode close
-python run_tiger_recall.py --universe a_share --exclude-star --top 300 --preset calibrated --sell-mode open
-python run_tiger_recall.py --universe a_share --exclude-star --top 300 --preset calibrated --sell-mode close
+python -m script.recall.run_tiger_recall --universe a_share --exclude-star --top 300 --preset spec       --sell-mode open
+python -m script.recall.run_tiger_recall --universe a_share --exclude-star --top 300 --preset spec       --sell-mode close
+python -m script.recall.run_tiger_recall --universe a_share --exclude-star --top 300 --preset calibrated --sell-mode open
+python -m script.recall.run_tiger_recall --universe a_share --exclude-star --top 300 --preset calibrated --sell-mode close
 # 或一键 4 变体：bash _run_all_recall.sh
 ```
 

@@ -22,7 +22,7 @@
 
 ### 指数 A4 与共同预热复核
 
-[完整统计](index_common.json) · [脚本](../../../scripts/index_timing.py)。原表中斜率标准分至少需 138 根行情才可计算。重跑时每种条件都从斜率可算的首日开始，统一排除跨分期终点。A4 只取趋势与宽度交集，无个股低波动限制。下表为有效日数 / 指数上涨比例 %。
+[完整统计](index_common.json) · [脚本](../../../script/check/index_timing.py)。原表中斜率标准分至少需 138 根行情才可计算。重跑时每种条件都从斜率可算的首日开始，统一排除跨分期终点。A4 只取趋势与宽度交集，无个股低波动限制。下表为有效日数 / 指数上涨比例 %。
 
 | 指数条件 | 早期 | 训练 | 验证 | 复查 |
 |---|---:|---:|---:|---:|
@@ -47,14 +47,14 @@
 需要保留 main-r2-20261215 冻结快照，行情指纹见配置。行情及申万文件不随仓库分发。按[数据手册](../../spec/data_sources.md)准备缓存。重跑请给新编号。
 
 ```sh
-python scripts/prepare_history.py industry
-python scripts/prepare_history.py history
-python run_astra_study.py --run sample-a4
-python run_astra_study.py --run sample-a4 --early
-python -m scripts.index_timing cache/studies/sample-a4/index_common.json
-python run_peer_checks.py
-python run_reference_study.py --run sample-ref
-python run_factor_study.py --run sample-ref --report-only
+python -m script.data.prepare_history industry
+python -m script.data.prepare_history history
+python -m script.study.run_astra_study --run sample-a4
+python -m script.study.run_astra_study --run sample-a4 --early
+python -m script.check.index_timing cache/studies/sample-a4/index_common.json
+python -m script.check.run_peer_checks
+python -m script.study.run_reference_study --run sample-ref
+python -m script.study.run_factor_study --run sample-ref --report-only
 ```
 
 下次优先按真实板块成员快照积累连续日期，预先固定热度定义与涨停分母，比较同日同业的前排收益。竞价需要有单位和时钟的长历史，禁止将盘后才公布的数据写入早盘选股。

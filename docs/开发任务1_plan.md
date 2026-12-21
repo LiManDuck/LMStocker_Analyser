@@ -30,7 +30,7 @@
 | `src/analysis/strategies/momentum_12_1_weekly.py` | 12-1 **周**动量（同上，时间尺度为周） |
 | `src/analysis/strategies/fifty_two_week_high.py` | 52 周新高距离（George-Hwang 经典动量变体，价格驱动，兼容 ETF） |
 | `src/analysis/strategies/registry.py` | 策略注册表 + `run_momentum_scan()` 运行器（取历史→算分→合并→排名→TopN） |
-| `send_momentum_report.py` | 一键脚本：构建池→跑多策略→渲染HTML/MD→QQ邮箱发送前100只 |
+| `script/report/send_momentum_report.py` | 一键脚本：构建池→跑多策略→渲染HTML/MD→QQ邮箱发送前100只 |
 
 ### 修改（最小化、向后兼容）
 
@@ -101,13 +101,13 @@ score = -dist                                # 转成越大越强
 4. 合并：每股 `{code,name,price, strategies:{name:{score,raw_mom,excess_mom}}}`；
 5. 每策略独立排名 + 复合排名（各策略排名均值）；返回 TopN（默认100）+ 各策略 TopN。
 
-### 4. `send_momentum_report.py`
+### 4. `script/report/send_momentum_report.py`
 
 ```
-python send_momentum_report.py
+python -m script.report.send_momentum_report
   [--universe a_share,etf]        # 默认
   [--strategies momentum_12_1,momentum_12_1_weekly,fifty_two_week_high]  # 默认全部
-  [--top 100] [--benchmark csi300] [--limit N](测试用) [--no-send]
+  [--top 100] [--benchmark csi300] [--limit N]（测试用） [--no-send]
 ```
 - 顶部禁用代理（同 main.py）；
 - HTML 表格列：排名 | 名称 | 代码 | 现价 | 各策略(原始动量/超额动量/得分) | 复合排名；
@@ -122,6 +122,6 @@ python send_momentum_report.py
 ## 验证方式
 
 1. `python -m py_compile` 逐文件语法检查（本地可做）；
-2. 用户机器：`python send_momentum_report.py --limit 30 --no-send` 小样本验证流程；
-3. `python send_momentum_report.py` 全量生成报告 + 发邮件；
+2. 用户机器：`python -m script.report.send_momentum_report --limit 30 --no-send` 小样本验证流程；
+3. `python -m script.report.send_momentum_report` 全量生成报告 + 发邮件；
 4. `python main.py --mode analysis` 确认旧链路无回归。

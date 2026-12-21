@@ -66,11 +66,11 @@
 
 ## 复跑
 
-[信号与参数](../../../src/analysis/tiger.py) · [统计与实验](../../../src/analysis/tiger_study.py) · [研究入口](../../../run_tiger_study.py) · [文档导出](../../../src/analysis/tiger_report.py)
+[信号与参数](../../../src/analysis/tiger.py) · [统计与实验](../../../src/analysis/tiger_study.py) · [研究入口](../../../script/study/run_tiger_study.py) · [文档导出](../../../src/analysis/tiger_report.py)
 
 本地 `cache/studies/tiger-v2-20261220/` 保留新旧摘要、逐笔、实验和 1,922 份日线。旧版 3,304 条信号的原始字段已与[原批次](../tiger-20261220/README.md)逐笔核对。以下命令从冻结批次重建逐版文档与表格。行情更新后全量复跑应使用新的 `--run` 名称，去掉 `--report-only`，批次存在时拒绝覆盖。
 
 ```bash
-python run_tiger_study.py --run tiger-v2-20261220 --report-only
+python -m script.study.run_tiger_study --run tiger-v2-20261220 --report-only
 python -m unittest discover -s test -p 'test_tiger*.py'
 ```

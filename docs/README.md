@@ -24,7 +24,7 @@
 - [全仓策略开发规范](spec/strategy_versions.md) 涵盖参数版本、打分分层、单因子实验、归档与前端验收。
 
 - [架构](spec/architecture.md)、[参数语义](spec/strategies.md)、[行情和数据权限](spec/data_sources.md)、[站点使用](spec/frontend.md)。
-- [运行命令与两项定时任务](spec/scripts.md)、[脚本归档和审查](脚本索引.md)、[早期审查](spec/review.md)。
+- [脚本快速入门](../script/README.md)、[分类索引](脚本索引.md)、[运行命令与两项定时任务](spec/scripts.md)、[早期审查](spec/review.md)。
 - [本轮需求](../ai-work/开发需求_astra_2026-12-21.md) 与 [开发记录](../ai-work/开发记录_2026-12-21.md)。早期需求、开发指导、`stratrge_source/` 原始设计和 [旧笔记](spec/legacy_agent_notes.md) 保留原路径作为历史材料。
 
 选股、排名、回测和跟踪统一限沪深主板。当前正式站日线样本截至 2026-12-18，较早批次以各自冻结日为准。2026 年数据已参与研究。指数与行业统计须连同各表的样本、时间窗口和可获得信息一起阅读。

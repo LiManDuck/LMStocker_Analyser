@@ -37,9 +37,9 @@
 - 当日信号、回放和早盘竞价要区分来源。空结果不补旧票。不用当日收盘信息反推开盘决策，题材映射不能早于其采集日生效。观察期起点、可用日期、样本覆盖和成交假设需在页面及报告说明。
 - 复盘侧重排名与后续路径。研究参照开盘、跟踪参照收盘，竞价两者都按信号日开盘。亏损样本、负超额和短历史必须如实展示。
 
-- Tiger 统一由 `src/analysis/tiger.py` 产出两支信号。底部双涨停 J3 沿用 `tiger_capture`，底部震荡向上 E2 沿用 `tiger_strategy`。用 `run_tiger_study.py` 跑全量三年与买入后 60 日最高价六档分布，按信号年统计，同日同股合计优先 J3。不得套用旧固定期报告或前十截断。
+- Tiger 统一由 `src/analysis/tiger.py` 产出两支信号。底部双涨停 J3 沿用 `tiger_capture`，底部震荡向上 E2 沿用 `tiger_strategy`。用 `script/study/run_tiger_study.py` 跑全量三年与买入后 60 日最高价六档分布，按信号年统计，同日同股合计优先 J3。不得套用旧固定期报告或前十截断。
 
-- 进攻型分时 W1 当天与 W3 近三日分别排名。按三分钟整段放量、上涨分钟占量、波内与段末回撤及随后五分钟回吐逐波确认，拒绝的候选只做复核。徐家汇 2026-12-14 只保留 10:59 一波，近 5 / 10 日封板只数信号日前交易日。真实选股和回放按版本存入 `cache/selections.sqlite3`，变更策略重刷回放，历史原件不改。日更与 `python -m scripts.refresh_tracking` 默认只续最近一个月，老记录按各自更新日解释。
+- 进攻型分时 W1 当天与 W3 近三日分别排名。按三分钟整段放量、上涨分钟占量、波内与段末回撤及随后五分钟回吐逐波确认，拒绝的候选只做复核。徐家汇 2026-12-14 只保留 10:59 一波，近 5 / 10 日封板只数信号日前交易日。真实选股和回放按版本存入 `cache/selections.sqlite3`，变更策略重刷回放，历史原件不改。日更与 `python -m script.daily.refresh_tracking` 默认只续最近一个月，老记录按各自更新日解释。
 - [本轮研究](docs/research/strategy-grid-20261221/README.md)与[看盘说明](docs/spec/panorama.md)记录估算口径。概念回溯只供观察，禁止进入历史排名。
 - 在 [概念表](config/concepts.json) 人工归类，运行 `python -m config.concepts` 查新标签。上位概念同股同日去重，未审核项和行情榜单不计入。修改后重建看盘和选股，保留原始成员。
 - 三态日更 V1 过滤窄箱、低活跃和过度波动，R2a 仍为研究对照。变更需冻结同池对比并重算当前回放。
@@ -60,18 +60,23 @@
 
 ## 常用命令
 
+新增脚本按用途放到 [script/](script/README.md) 各组，使用 `from script import ROOT` 和 `python -m script.<分类>.<模块>`，同步更新[脚本索引](docs/脚本索引.md)。根目录只保留 `main.py`。两项 LaunchAgent 直接执行 `-m script.daily.…`，调整入口须同步核对配置、工作目录和日志。
+
 ```bash
+# 查询脚本，可省略 daily 查看所有组
+python -m script daily
+
 # 日更默认不部署、不发送。发布与邮件按需使用 --deploy / --email
-python run_daily_update.py
+python -m script.daily.run_daily_update
 
 # 主策略离线重建。显式指定 daily，缺省 all 会运行移植策略
 python -m front.build_site --offline --strategies daily --out ../LMStocker_front
 
 # 在独立目录复核旧版固定期报告，保留原件
-python run_factor_study.py --run main-r2-20261215 --report-only --output "$(mktemp -d)"
+python -m script.study.run_factor_study --run main-r2-20261215 --report-only --output "$(mktemp -d)"
 
 # 9:25 弱转强竞价
-python run_weak_auction.py --dry-run
+python -m script.daily.run_weak_auction --dry-run
 
 # 单策略重建（旧写法仍有效）
 python -m front.build_site --strategies tiger_capture --universe main_board \
@@ -93,7 +98,7 @@ python -m front.build_site --strategies tiger_capture --universe main_board \
 - 东财 push2 会临时限流（5 分钟~更久）：先重试/回退，别在失败时密集重试。
 - 同花顺 `stock_fund_flow_concept_ths` 支持 即时/3日排行/5日排行/10日排行/20日排行。
 - 深交所名录 SSL 易断：重试 4 次 + 合并旧数据（绝不能覆盖成残缺列表）。
-- 日更默认采集分钟和板块，分时源故障时可用 --skip-minute。近期 bars 用 sh000300，历史分钟在 cache/minute_history.sqlite3，按来源、代码、日期隔离。用 scripts.sample_minutes 增量入库，历史样本与真实指数截面分开。按需运行 `sync_observations.py bars`、`boards`、`auction`。bars 同步当日股本估值，也可单跑 float，严禁跨日回填。详见运行手册。
+- 日更默认采集分钟和板块，分时源故障时可用 --skip-minute。近期 bars 用 sh000300，历史分钟在 cache/minute_history.sqlite3，按来源、代码、日期隔离。用 script.data.sample_minutes 增量入库，历史样本与真实指数截面分开。按需运行 `python -m script.data.sync_observations bars`、`boards`、`auction`。bars 同步当日股本估值，也可单跑 float，严禁跨日回填。详见运行手册。
 - `.env` 未配置 QQ SMTP 时日报会跳过发送，需设置 `EMAIL_ADDRESS` / `EMAIL_PASSWORD` / `TO_EMAIL`（模板见 `.env.example`）。
 - 弱转强竞价已改走腾讯 `qt.gtimg.cn`（实时行情）+ `day/query`（09:30 首笔量代理，不等于已验证的 09:25 竞价量），不再依赖东财盘前快照（易限流）。
 

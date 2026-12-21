@@ -85,7 +85,7 @@
 
 ## 四、实盘扫描：前 100 火车头（全A股+ETF, 无股票池限制）
 
-执行: `send_momentum_report.py --strategies railroad_strategy --universe a_share,etf --top 100`
+执行: `python -m script.report.send_momentum_report --strategies railroad_strategy --universe a_share,etf --top 100`
 
 - 股票池: 全A股+ETF = 5232 只（成功获取深历史 4528 只, 87%）
 - 横截面 RPS 矩阵: 4528 股 × 567 全局交易日

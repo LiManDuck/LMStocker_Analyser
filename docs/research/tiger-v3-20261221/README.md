@@ -84,12 +84,12 @@ J2 同口径重跑得到 4 条信号、2 笔完整观察。J3 得到 20 条、15
 - [历史归档](../../spec/data_sources.md)的未复权昨收、ST 和交易状态可用时按原价判定封板，原价源至 2026-09-24。本批 286 个 A 日有原价，其他日期按前复权昨收乘以 110% 四舍五入至分，要求最高和收盘同在该价。特殊限价、除权及 ST 变化可能误判。价格路径计算统一复权基准。
 - [新版明细](signals.csv)与[对照明细](baseline_signals.csv)的 `bucket` 从 0 到 5，`multiple` 为区间最高倍数。前缀 `a_` 指首板收盘分母，`sellable_` 指可卖期，`a_sellable_` 指二者同时采用。未成熟档位留空。`win` 表示买入价的两倍及以上，`bars` 为实际观察天数，`primary` 表示合计保留。
 - [新版摘要](summary.json)与[对照摘要](baseline_summary.json)记录条件、分年统计和参数。[分布表](distribution.csv)按版组、形态、年份、排名、分母与观察期拆分。[实验数据](sweeps.csv)保留每个参数点及其分年和前排结果。
-- 本地冻结在 `cache/studies/tiger-v3-20261221/`。已核对 574 条新旧信号、279 份冻结日线、交易日历、四种分组和净收益。J2 与 E2 的 279 条对照信号和分数均与上一批一致。[信号](../../../src/analysis/tiger.py) · [统计](../../../src/analysis/tiger_study.py) · [全量研究](../../../run_tiger_study.py)。
+- 本地冻结在 `cache/studies/tiger-v3-20261221/`。已核对 574 条新旧信号、279 份冻结日线、交易日历、四种分组和净收益。J2 与 E2 的 279 条对照信号和分数均与上一批一致。[信号](../../../src/analysis/tiger.py) · [统计](../../../src/analysis/tiger_study.py) · [全量研究](../../../script/study/run_tiger_study.py)。
 
 从冻结数据重建表格和逐版文档可执行以下命令。更新行情后全量复跑需使用新批次名并移除 `--report-only`，禁止覆盖旧批次。
 
 ```bash
-python run_tiger_study.py --run tiger-v3-20261221 --report-only
+python -m script.study.run_tiger_study --run tiger-v3-20261221 --report-only
 python -m unittest discover -s test -p 'test*tiger*.py'
 node --test test/test_tiger_distribution.js
 ```

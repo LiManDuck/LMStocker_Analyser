@@ -1,6 +1,6 @@
 # MA60 双模式
 
-[总表](../../README.md) · [信号](../../../../src/analysis/market_analyzer.py) · [旧回测](../../../../run_backtest_optimized.py)
+[总表](../../README.md) · [信号](../../../../src/analysis/market_analyzer.py) · [旧回测](../../../../script/backtest/run_backtest_optimized.py)
 
 以沪深300收盘与 60 日均线关系切换。强市强调动量、成长，弱市偏低波动、低市净率和高净资产收益率。模式间评分权重不同，不能跨模式比较原分。
 

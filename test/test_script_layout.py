@@ -83,4 +83,3 @@ class ScriptLayoutTest(unittest.TestCase):
             self.assertGreater(call.kwargs['timeout'], 0)
         deploy.assert_not_called()
         mail.assert_not_called()
-

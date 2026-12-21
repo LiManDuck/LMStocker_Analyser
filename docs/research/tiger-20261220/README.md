@@ -53,7 +53,7 @@
 本轮数据冻结在本地 `cache/studies/tiger-20261220/`，包括摘要、明细和每个出现信号的股票日线。执行下列命令可以从已有冻结批次重建逐版表和 CSV。新批次先更新日线和基准，再使用新批次名运行，已有批次拒绝覆盖。
 
 ```bash
-python run_tiger_study.py --run tiger-20261220 --report-only
+python -m script.study.run_tiger_study --run tiger-20261220 --report-only
 python -m unittest discover -s test -p 'test_tiger_signals.py'
 ```
 
