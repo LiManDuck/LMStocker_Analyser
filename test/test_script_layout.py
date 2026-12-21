@@ -48,6 +48,24 @@ class ScriptLayoutTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('--skip-market', result.stdout)
 
+    def test_launch_agent_entrypoints(self):
+        for task, flags in [('run_daily_update', ['--deploy', '--email']),
+                            ('run_weak_auction', ['--deploy'])]:
+            with self.subTest(task=task):
+                self.assertFalse((ROOT / (task + '.py')).exists())
+                help_text = subprocess.check_output(
+                    [sys.executable, '-m', 'script.daily.' + task, '--help'],
+                    cwd=ROOT, text=True, timeout=15)
+                for flag in flags:
+                    self.assertIn(flag, help_text)
+
+    def test_stalled_sync_returns_failure(self):
+        with self.assertLogs(daily.log, level='INFO') as messages:
+            ok = daily.run('测试同步', [sys.executable, '-c', 'import time; time.sleep(5)'],
+                           timeout=0.1)
+        self.assertFalse(ok)
+        self.assertIn('超时', messages.output[-1])
+
     def test_daily_subprocesses(self):
         with patch('sys.argv', ['daily']), patch.object(daily, 'run', return_value=True) as run, \
                 patch.object(daily, 'deploy') as deploy, patch.object(daily, '_send_email') as mail:
