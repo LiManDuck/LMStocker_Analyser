@@ -19,6 +19,7 @@ import math
 import os
 import logging
 import random
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import List, Dict, Optional
 from datetime import datetime, date
@@ -73,7 +74,11 @@ def _drop_intraday_partial(dates, arrays):
 class DeepHistoryFetcher:
     """异步批量深历史获取器（OHLCV）。"""
 
-    def __init__(self, max_concurrent: int = 20, count: int = DEFAULT_COUNT, force: bool = False):
+    def __init__(self, max_concurrent: int = 20, count: int = DEFAULT_COUNT, force: bool = False,
+                 *, stop_on_limit: bool = False):
+        self.stop_on_limit = stop_on_limit
+        self.blocked = False
+        self.responses = Counter()
         self.max_concurrent = max_concurrent
         self.count = count
         # 日更、竞价和回测共享缓存，短窗口调用也要保留研究所需的长度。
@@ -157,13 +162,20 @@ class DeepHistoryFetcher:
                           max_retries: int = 3, timeout: int = 15) -> Optional[str]:
         headers = {'User-Agent': self._ua(), 'Referer': 'https://gu.qq.com/'}
         for attempt in range(max_retries):
+            if self.blocked:
+                return None
             try:
                 async with session.get(url, headers=headers, timeout=timeout) as resp:
+                    self.responses[resp.status] += 1
+                    if self.stop_on_limit and resp.status in (401, 403, 429, 501):
+                        self.blocked = True
+                        return None
                     if resp.status == 200:
                         return await resp.text()
                     if attempt < max_retries - 1:
                         await asyncio.sleep(0.5 * (2 ** attempt))
             except Exception as e:
+                self.responses[type(e).__name__] += 1
                 logger.debug(f"请求失败 {url[:60]} (尝试{attempt+1}): {e}")
                 if attempt < max_retries - 1:
                     await asyncio.sleep(0.5 * (2 ** attempt))
@@ -220,6 +232,8 @@ class DeepHistoryFetcher:
 
     async def _fetch_one(self, session: aiohttp.ClientSession, code: str) -> Optional[StockHistory]:
         async with self.semaphore:
+            if self.blocked:
+                return None
             symbol = symbol_for_code(code)
 
             cached = self._load_cache(symbol)
@@ -231,7 +245,7 @@ class DeepHistoryFetcher:
             url = (f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get"
                    f"?param={symbol},day,,,{self.fetch_count},qfq&_var=kline_dayqfq")
             text = await self._fetch_text(session, url)
-            if not text or 'kline_dayqfq=' not in text:
+            if not self.blocked and (not text or 'kline_dayqfq=' not in text):
                 # 指数等可能直接返回 JSON，再试一次不带 _var
                 url2 = (f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get"
                         f"?param={symbol},day,,,{self.fetch_count},qfq")
@@ -239,6 +253,7 @@ class DeepHistoryFetcher:
 
             parsed = self._parse_klines(text, symbol)
             if parsed is None:
+                self.responses['无有效日线'] += 1
                 # 重拉失败 -> 回退本地旧数据，避免该股票本次直接缺失
                 fallback = self._load_cache(symbol, ignore_freshness=True)
                 if fallback is not None:

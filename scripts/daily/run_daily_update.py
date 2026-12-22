@@ -5,7 +5,7 @@
 数据来源与调用限制（各策略依赖的数据形态）：
   1. 日K历史 cache/history_deep（腾讯 fqkline，320/800 根/只）—— tiger_capture、railroad_strategy、
      market_regime_strategy、weak_to_strong、bottom_volume_board 等全部策略都依赖。
-     限制：无严格配额，但并发过高会被掐；默认并发 20 + 重试。由 build_site --force-history 全量重拉。
+     收盘优先分批同步主板日线。首轮覆盖不足时，采集分时和板块后只补缺失日线一次。
   2. 股市快照（东财 stock_zh_a_spot_em，push2）—— 主表/换手/市值/成交额。
      限制：东财 push2 对 IP 有临时限流（约 5 分钟起，反复触发更久）。失败不阻塞主流程，非策略必需。
   3. 涨跌停池（东财 stock_zt_pool_em / stock_zt_pool_dtgc_em）—— 大盘视图。
@@ -50,7 +50,8 @@ def run(desc, cmd, timeout=None):
         p = subprocess.run(cmd, cwd=ROOT, timeout=timeout,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         out = (p.stdout or '').strip().splitlines()
-        for line in out[-6:]:
+        keep = 20 if p.returncode else 6
+        for line in out[-keep:]:
             log.info('   %s', line)
         ok = p.returncode == 0
         log.info('  %s %s (%.0fs)', '✔' if ok else '✘ 退出码=%d' % p.returncode, desc, time.time() - t)
@@ -95,8 +96,12 @@ def main():
         if not run('同步概念轮动', [PY, '-m', 'scripts.data.sync_rotation', '--workers', '3'], timeout=210):
             log.warning('概念指数未完整更新，页面将保留最近有效日期')
 
-        if not run('同步近两周热门概念及成分', [PY, '-m', 'scripts.data.sync_concept_history'], timeout=240):
-            log.warning('热门概念成分未完整更新，页面将标注已采集的范围和日期')
+    # 先取主板，避免与概念成员的补充行情争用同一日线接口。
+    history_cmd = [PY, '-m', 'scripts.data.sync_close_history', '--universe', args.universe]
+    history_ok = args.skip_history or run('同步收盘日线', history_cmd, timeout=900)
+    if not history_ok:
+        failed_at = time.monotonic()
+        log.warning('日线首轮未通过，先采集分时与板块，再补缺失行情')
 
     jobs=list(args.observations or [])
     if not args.skip_history:
@@ -108,18 +113,25 @@ def main():
         if kind=='bars' and not results[-1][1]:
             args.include_minute=False
 
-    # 深历史：一键日更默认**全量重拉**（不做“是否够新”的猜测），由 build_site --force-history 执行
-    # --skip-history 可跳过重拉（仅用本地已有数据）
+    if not history_ok:
+        # 即使分时和板块缓存已齐，也不在行情服务拒绝请求后立即重试。
+        wait = 300 - (time.monotonic() - failed_at)
+        if wait > 0:
+            log.info('等待 %.0f 秒后补拉日线', wait)
+            time.sleep(wait)
+        if not run('补拉缺失收盘日线', history_cmd + ['--only-missing'], timeout=900):
+            log.error('收盘日线补拉未通过，保留原站点，停止发布与发送')
+            return 1
+
+    if not args.skip_market and not run('同步近两周热门概念及成分',
+                                       [PY, '-m', 'scripts.data.sync_concept_history'], timeout=240):
+        log.warning('热门概念成分未完整更新，页面将标注已采集的范围和日期')
 
     # 重建前端（选股 + 回测 + 大盘视图）
     # 分钟源不可用时保留上次覆盖日。
     exclude = '' if args.include_minute else MINUTE_STRATEGIES
     cmd = [PY, '-m', 'front.build_site', '--strategies', 'daily', '--universe', args.universe,
-           '--top', str(args.top), '--backtest-top', str(args.backtest_top), '--out', FRONT_DIR]
-    if not args.skip_history:
-        cmd.append('--force-history')
-    else:
-        cmd.append('--offline')
+           '--top', str(args.top), '--backtest-top', str(args.backtest_top), '--out', FRONT_DIR, '--offline']
     if not args.skip_history:
         cmd.append('--require-today')
     if exclude:

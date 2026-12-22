@@ -118,8 +118,8 @@ class ScriptLayoutTest(unittest.TestCase):
         commands = [c.args[1] for c in run.call_args_list]
         self.assertEqual([cmd[2] for cmd in commands], [
             'scripts.data.sync_stock_data', 'scripts.data.sync_market_data', 'scripts.data.sync_rotation',
-            'scripts.data.sync_concept_history',
-            'scripts.data.sync_observations', 'scripts.data.sync_observations', 'front.build_site'])
+            'scripts.data.sync_close_history', 'scripts.data.sync_observations',
+            'scripts.data.sync_observations', 'scripts.data.sync_concept_history', 'front.build_site'])
         self.assertEqual([cmd[3] for cmd in commands if cmd[2].endswith('sync_observations')],
                          ['bars', 'boards'])
         for call in run.call_args_list:

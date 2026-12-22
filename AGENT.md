@@ -1,7 +1,7 @@
 # AGENT.md —— 本代码仓开发必读
 
 > 长期记忆（需求原文、每轮记录）在 `ai-work/`；设计细节在 `docs/spec/`。
-> 每次开发前先读本文件与当前需求文档（最近一轮见 `ai-work/开发需求_astra_2026-12-21.md`）。
+> 每次开发前先读本文件与当前需求文档（最近一轮见 `ai-work/开发需求_astra_2026-12-22.md`）。
 
 ## 核心约束
 
@@ -85,7 +85,7 @@ python -m front.build_site --strategies tiger_capture --universe main_board \
 
 ## 数据/前端要点（速记）
 
-- 日K缓存：`cache/history_deep/`（腾讯 fqkline，800 根/只）；缓存校验「最后一根K线落后>2天」→ 自动重取；日更 `--force-history` 全量重拉。
+- 日K缓存：`cache/history_deep/`（腾讯 fqkline，800 根/只）；缓存校验「最后一根K线落后>2天」→ 自动重取；收盘日更用 `scripts.data.sync_close_history` 先强刷，失败后补拉一次，再离线构建并校验当日覆盖。
 - 历史选股：`data/<策略>/history/<数据日>.json`（不删除）；`changes.json` 近 N 日命中矩阵。
 - 前端 SPA 位于 `front/templates/{index.html,app.js,desk.js,patterns.js,review.js,evidence.js,tiger.js,panorama.js,style.css}`，ECharts 在 vendor。前端修改先改模板再构建相邻仓，勿只改生成文件。
 - `cache/observations.sqlite3` 保存分钟、板块、首笔量。研究快照在 `cache/studies/`，静态分片在前端 `data/studies/`。日更不会自动重跑研究。
