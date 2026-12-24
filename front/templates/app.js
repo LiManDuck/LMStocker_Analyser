@@ -92,6 +92,7 @@
     lab.textContent='策略对照';
     lab.onclick=()=>location.hash='#/lab';
     nav.appendChild(lab);
+    overviewLink('shapes','历史走势回顾');
     const title=document.createElement('div');
     title.className='group-title';
     title.textContent='短线策略';
@@ -809,6 +810,15 @@
     var name = activeName();
     var main = $('main');
     if (name === 'lab') {desk.overview(site);return;}
+    if (name === 'shapes') {
+      main.innerHTML='<div class="loading">正在载入历史走势…</div>';
+      fetchJson('data/shape_review.json').then(data=>{
+        if (token===routeId) renderShapeReview(main,data,{esc,ensureChart,pct,cls});
+      }).catch(err=>{
+        if (token===routeId) main.innerHTML='<div class="empty">走势载入失败 · '+esc(err.message)+' · 请刷新重试</div>';
+      });
+      return;
+    }
     if (name === 'market'||name === 'rsi') { renderMarket(name === 'rsi'); return; }
     if(['trend','sentiment'].includes(name)){
       desk.panorama.page(name).catch(err=>{if(token===routeId)main.append(document.createTextNode(err.message));});

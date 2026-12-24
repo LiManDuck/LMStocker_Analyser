@@ -97,6 +97,8 @@ def ensure_templates(out_dir):
              ('patterns.js', os.path.join(assets, 'patterns.js')),
              ('review.js', os.path.join(assets, 'review.js')),
              ('concept_history.js', os.path.join(assets, 'concept_history.js')),
+             ('shape_review.js', os.path.join(assets, 'shape_review.js')),
+             ('shape_review.css', os.path.join(assets, 'shape_review.css')),
              ('panorama.js', os.path.join(assets, 'panorama.js')),
              ('desk.js', os.path.join(assets, 'desk.js')),
              ('app.js', os.path.join(assets, 'app.js')),
@@ -108,6 +110,12 @@ def ensure_templates(out_dir):
                 content = f.read().replace('__V__', ver)
             with open(dst, 'w', encoding='utf-8') as f:
                 f.write(content)
+
+    # 历史样本已单独冻结。日更只搬运小型结果，不重新联网拉取历史分钟。
+    study = Path(ROOT) / 'docs/research/shape-review-20261224/r2/review.json'
+    target = Path(out_dir) / 'data/shape_review.json'
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(study, target)
 
 
 def main():

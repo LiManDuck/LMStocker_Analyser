@@ -8,6 +8,8 @@
 
 ## 看策略与实验
 
+[历史走势回顾 · 底部首板回封与次日午后直拉回落](research/shape-review-20261224/README.md) · [查看分时和后续结果](https://tocker-front.limanduck.workers.dev/#/shapes)
+
 [主板逐因子实验](research/strategy-grid-20261221/README.md) · [短线看盘、主升浪与按月更新](spec/panorama.md)
 
 [Tiger 底部双涨停与底部震荡向上](research/tiger-v3-20261221/README.md) · [32 个因子的 242 次观察](research/tiger-v3-20261221/sweeps.md) · [第一版](research/tiger-20261220/README.md)

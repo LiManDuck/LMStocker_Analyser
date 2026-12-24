@@ -242,3 +242,7 @@ python -m front.catalog
 ```bash
 python -m front.build_site --offline --strategies daily --replay-days 250 --history-display 30 --top 40 --out ../LMStocker_front
 ```
+
+### 历史走势回顾
+
+[完整口径与复现](../research/shape-review-20261224/README.md)。使用 `python -m scripts.study.run_shape_review --out cache/shape_check` 在已准备的缓存上复核。首次准备需要研究依赖、本地已核验的原价包，并加 `--prepare --fetch`。保留原样本，缺失与冲突独立计数，后续扩展另建版本。页面日常构建只从 `docs/research/shape-review-20261224/r2/review.json` 复制结果，不对历史样本发起网络请求。
