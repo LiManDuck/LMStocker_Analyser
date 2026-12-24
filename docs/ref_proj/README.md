@@ -1,5 +1,7 @@
 # 参考项目
 
+[2026-12-24 沪深主板数据源与回测框架](2026-12/market-tools.md) 比较 RQData、天勤、vn.py、WonderTrader 和 CTP，附[竞价及分钟覆盖实测](2026-12/market-checks.md)。候选服务尚未接入。
+
 [2026-12-16 全主题筛查与源码精读](2026-12/README.md) · [策略总表](../strategies/README.md)
 
 [2026-12-15 扩展阅读](2026-12-15.md) 包括行情看板、游资复盘、QFO、Alphalens、Qlib 及其在本仓的取舍。另已克隆 QFO 与 Alphalens。

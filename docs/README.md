@@ -4,6 +4,8 @@
 
 [2026-12-21 代码审查](reviews/2026-12-21/README.md) · [优先级、复现与验收](../ai-work/审查待办_2026-12-21.md) · [系统架构](spec/architecture.md)
 
+[2026-12-24 数据源与回测框架选型](ref_proj/2026-12/market-tools.md) · [竞价与分钟数据缺口复查](ref_proj/2026-12/market-checks.md)
+
 ## 看策略与实验
 
 [主板逐因子实验](research/strategy-grid-20261221/README.md) · [短线看盘、主升浪与按月更新](spec/panorama.md)
