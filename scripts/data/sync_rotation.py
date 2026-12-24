@@ -31,7 +31,7 @@ def fetch(pair, day):
             return 'empty'
         closes.update(update)
         write_json(path,dict(name=name,code=code,closes=closes))
-        return 'ok'
+        return 'ok' if day in closes else 'stale'
     except Exception as exc:
         return type(exc).__name__
 
@@ -42,6 +42,7 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--workers',type=int,choices=(1,2,3),default=2)
     ap.add_argument('--limit',type=int)
+    ap.add_argument('--require-today', action='store_true', help='收盘任务要求目标日覆盖至少 80%')
     args=ap.parse_args()
     now=datetime.now(ZoneInfo('Asia/Shanghai'))
     day=now.date().isoformat()
@@ -52,14 +53,18 @@ def main():
     pairs=[(str(r['name']),str(r['code'])) for _,r in frame.iterrows() if str(r['code']).isdigit()]
     if not pairs:
         raise ValueError('概念指数清单为空')
+    pairs = pairs[:args.limit]
     stats=Counter()
     with ThreadPoolExecutor(args.workers) as pool:
-        for i,state in enumerate(pool.map(lambda p:fetch(p,day),pairs[:args.limit]),1):
+        for i,state in enumerate(pool.map(lambda p:fetch(p,day),pairs),1):
             stats[state]+=1
             if i%20==0:
                 print('指数',i,dict(stats),flush=True)
-    print(day,len(pairs),dict(stats),flush=True)
-    return 0 if stats['cached']+stats['ok'] else 1
+    fresh = stats['cached'] + stats['ok']
+    print(day, '目标日覆盖', fresh, '/', len(pairs), dict(stats), flush=True)
+    if args.require_today:
+        return 0 if pairs and fresh >= .8 * len(pairs) else 1
+    return 0 if fresh + stats['stale'] else 1
 
 
 if __name__=='__main__':

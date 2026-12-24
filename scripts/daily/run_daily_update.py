@@ -31,6 +31,7 @@ import logging
 import subprocess
 
 from scripts import ROOT
+from scripts.daily.timing import elapsed, start_timer
 from scripts.daily.publish_site import FRONT_DIR, deploy
 os.environ['NO_PROXY'] = '*'
 os.environ['no_proxy'] = '*'
@@ -45,7 +46,7 @@ log = logging.getLogger('daily')
 
 def run(desc, cmd, timeout=None):
     log.info('▶ %s', desc)
-    t = time.time()
+    t = start_timer()
     try:
         p = subprocess.run(cmd, cwd=ROOT, timeout=timeout,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -54,10 +55,10 @@ def run(desc, cmd, timeout=None):
         for line in out[-keep:]:
             log.info('   %s', line)
         ok = p.returncode == 0
-        log.info('  %s %s (%.0fs)', '✔' if ok else '✘ 退出码=%d' % p.returncode, desc, time.time() - t)
+        log.info('  %s %s (%s)', '✔' if ok else '✘ 退出码=%d' % p.returncode, desc, elapsed(t))
         return ok
     except subprocess.TimeoutExpired:
-        log.info('  ✘ 超时: %s', desc)
+        log.info('  ✘ 超时 %s，限时 %ss (%s)', desc, timeout, elapsed(t))
         return False
     except Exception as e:
         log.info('  ✘ 异常 %s: %s', desc, e)
@@ -83,7 +84,7 @@ def main():
     ap.add_argument('--backtest-top', type=int, default=60)
     args = ap.parse_args()
 
-    t0 = time.time()
+    t0 = start_timer()
     results = []
 
     if not args.skip_snapshot:
@@ -93,7 +94,7 @@ def main():
         results.append(('大盘/板块/概念', run('同步大盘/板块/概念', [PY, '-m', 'scripts.data.sync_market_data', '--days', '24'], timeout=900)))
 
         # 概念指数按独立截止日展示，供应商超时仍可用既有缓存。
-        if not run('同步概念轮动', [PY, '-m', 'scripts.data.sync_rotation', '--workers', '3'], timeout=210):
+        if not run('同步概念轮动', [PY, '-m', 'scripts.data.sync_rotation', '--workers', '3', '--require-today'], timeout=210):
             log.warning('概念指数未完整更新，页面将保留最近有效日期')
 
     # 先取主板，避免与概念成员的补充行情争用同一日线接口。
@@ -151,7 +152,7 @@ def main():
     log.info('=' * 60)
     for name, ok in results:
         log.info('  %s %s', '✔' if ok else '✘', name)
-    log.info('总计 %.0fs', time.time() - t0)
+    log.info('总计 %s', elapsed(t0))
     return 0 if all(ok for _, ok in results) else 1
 
 

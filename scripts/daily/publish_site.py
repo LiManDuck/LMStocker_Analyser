@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 from scripts import ROOT
+from scripts.daily.timing import elapsed, start_timer
 
 # 在行情脚本禁用数据代理之前保存部署环境。
 PUBLISH_ENV = dict(os.environ)
@@ -24,12 +25,15 @@ def deploy(directory, log):
         log.error("找不到 npx，请检查 LaunchAgent 的 PATH")
         return False
     env['PATH'] = str(Path(npx).parent)+os.pathsep+env.get('PATH','')
+    started = start_timer()
     try:
         r = subprocess.run([npx,'--prefer-offline',WRANGLER_PACKAGE,'deploy'],cwd=directory,env=env,
                            stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=600)
     except (OSError,subprocess.TimeoutExpired) as exc:
         log.error("发布异常 %s",exc)
         return False
+    finally:
+        log.info('Cloudflare 发布耗时 %s', elapsed(started))
     for line in r.stdout.splitlines()[-10:]:
         log.info('%s',line)
     if r.returncode:
