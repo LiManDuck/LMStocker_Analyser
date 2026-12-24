@@ -19,9 +19,11 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   box.dataset.strategy=key;
   // 观察长度、均线、信号名。区间形态的起点按事件日期再扩展。
   const tiger=/^([JE])[123]$/.test(version)&&key.startsWith('tiger');
+  const shape=key==='shape_review';
   const emei=tiger&&key==='tiger_strategy';
   const rejected=tiger&&row.matched===false;
   const presets={
+    shape_review:[31,[5,20],'确认日 T'],
     historical_spike:[35,[5,20],'30 日异动'],bottom_surge:[60,[10,20],'一分钟异动'],sentiment:[32,[10],'涨停'],trend:[70,[20,60],'主升观察'],
     tiger_capture:[18,[],'B 板确认'], tiger_strategy:[15,[20],'B 板放量'],
     railroad_strategy:[42,[10,20,250],'强势回踩'], bottom_volume_board:[23,[10],'量能维持'],
@@ -67,7 +69,18 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     info.push([name,(typeof value==='number'?num(value,digits):String(value))+unit]);
   }
   const priceAt=(date,field)=>k[field][k.dates.indexOf(date)];
-  if(tiger) {
+  if(shape) {
+    const first=k.dates.indexOf(v.first);
+    if(first>=0 && first<i) {
+      area=[first,i,'首板回封'];
+      mark(first,'首板回封',gold,'below',k.close[first]);
+    }
+    level(k.close[i],'确认收盘');
+    fact('首板收盘',k.close[first],' 元');
+    fact('确认收盘',k.close[i],' 元');
+    fact('确认日最高',k.high[i],' 元');
+    fact('确认日最低',k.low[i],' 元');
+  } else if(tiger) {
     range(k.dates.indexOf(v.a_date),rejected?'对照首板':'放量首板');
     const floor=emei?v.a_low:v.a_low*.96;
     const ceiling=v.a_high*(emei?1.10:1.04);
@@ -175,7 +188,8 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   const exit=k.dates.indexOf(endDay);
   if(tiger&&row.hit_day&&v.target!=null)mark(k.dates.indexOf(row.hit_day),'首次倍价',red,'above',v.target);
   if(tiger&&row.peak_day&&row.peak_day!==row.hit_day)mark(k.dates.indexOf(row.peak_day),'区间最高',gold);
-  if(exit>i)mark(exit,row.short?row.exit.reason:'观察截止',purple,tiger?'below':'above',row.short?row.exit.price:k.close[exit]);
+  const exitLabel=shape?'T+'+(exit-i):row.short?row.exit?.reason:'观察截止';
+  if(exit>i)mark(exit,exitLabel,purple,tiger?'below':'above',row.short?row.exit.price:k.close[exit]);
   const known=info.length;
   if(tiger){
     if(row.start)fact('次日开盘',row.price);fact('期末净收益',row.net,'%');fact('超额',row.excess,'%');fact('区间最高',row.peak);fact('观察截止',row.end);
@@ -203,7 +217,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     bar.append(button);
   }
   if(typeof v.detail==='string')box.append(el('p','caption',esc(v.detail)));
-  requestAnimationFrame(()=>{if(box.isConnected)bar.firstChild.click();});
+  requestAnimationFrame(()=>{if(box.isConnected)(shape?bar.children[2]:bar.firstChild).click();});
 
   function draw(start,end,button) {
     for(const b of bar.children)b.classList.toggle('active',b===button);
@@ -277,6 +291,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
             '　下影 '+ratio(Math.min(k.open[t],k.close[t])-k.low[t]):'<br>盘中最高相对昨收 '+ratio(k.high[t]-k.close[t-1]);
           return '<b>'+dates[j]+'　'+change+'</b><br>开 '+num(k.open[t])+'　收 '+num(k.close[t])+
             '<br>高 '+num(k.high[t])+'　低 '+num(k.low[t])+'<br>成交量 '+formatVolume(k.volume[t])+extra+
+            (shape&&t>i?'<br>T+'+(t-i)+' 相对确认收盘 '+pct(100*(k.close[t]/k.close[i]-1)):'')+
             lines.map(x=>'<br>'+x.name+'　'+(num(x.data[j])||'—')).join('')+
             visible.filter(p=>p.at===t).map(p=>'<br>◆ '+esc(p.name)).join('');
         }},
@@ -293,6 +308,12 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
         ...lines,{name:'成交量',type:'bar',xAxisIndex:1,yAxisIndex:1,data:volume,barMaxWidth:24,
           markLine:{symbol:'none',silent:true,label:{show:false},data:volumeLines}}]
     });
+    if(shape) {
+      box.dataset.signalOnly=String(end===i+1);
+      caption.textContent=dates[0]+' 至 '+dates.at(-1)+' · 未复权 · 元 / 股 · 首板前 '+(i-start-1)+' 日，'+
+        (end>i+1?'浅绿区为确认后 '+(end-i-1)+' 个交易日。':'截至确认日收盘。');
+      return;
+    }
     caption.textContent=(tiger?'浅金区为首板前历史，蓝区为整理边界。金色量柱为首板，金色点线为前 60 日均量的 1.5 倍。'+(area?.[0]>=60?'紫线为前 60 日最大量。':'前置行情不足 60 日。')+(version==='J2'?'蓝线为二板最低量。':'')+'':'')+dates[0]+' 至 '+dates.at(-1)+' · '+length+' 根日线 · '+(end>i+1?'浅绿区为信号后走势。':'')+
       (row.source==='auction_live'&&k.volume[i]==null?'末根仅含竞价报价，尚无全天成交量。':'')+
       (row.session!=null||row.signal_open!=null?'信号当日开盘为起点，当日不可卖出。':row.start?'次日开盘为回测起点。':'信号当日不可买入。');

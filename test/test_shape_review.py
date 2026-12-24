@@ -5,7 +5,8 @@ from unittest import TestCase
 
 import numpy as np
 
-from scripts.study.run_shape_review import STUDY
+from front.build_site import shape_review_data
+from scripts.study.run_shape_review import STUDY, price_path
 from src.analysis.shape_review import (TIMES, daily_candidates, forward, inspect_pair, matches,
                                        minute_issue, rally_info, seal_events)
 
@@ -98,6 +99,29 @@ class ShapeReviewTest(TestCase):
         self.daily[33,7]=0
         self.assertIsNone(forward(self.days,self.daily,self.market,31)['results'][2]['net'])
         self.assertEqual(len(forward(self.days,self.daily,self.market,40)['results']),1)
+
+    def test_path_stops_at_first_gap_but_keeps_untradeable_prices(self):
+        self.daily[32,0:4]=1133
+        self.daily[33,5]=1133
+        self.assertIsNone(forward(self.days,self.daily,self.market,31)['entry'])
+        self.assertEqual(len(price_path(self.days,self.daily,31)),10)
+        for field,value in [(7,0),(6,1),(5,1000),(4,0),(2,0),(1,900)]:
+            daily=self.daily.copy()
+            daily[34,field]=value
+            path=price_path(self.days,daily,31)
+            self.assertEqual([bar[0] for bar in path],list(self.days[32:34]))
+            self.assertEqual(path[0][4],1133)
+
+    def test_chart_extension_preserves_frozen_study(self):
+        original=json.loads((STUDY/'review.json').read_text())
+        display=shape_review_data()
+        for row in display['rows']:
+            self.assertEqual(len(row['candles']),52)
+            self.assertEqual(row['candles'][31][0],row['date'])
+            self.assertEqual(row['candles'][31][4],row['close'])
+            self.assertEqual(row['candles'][32][1],row['entry'])
+            row['candles']=row['candles'][:42]
+        self.assertEqual(display,original)
 
     def test_frozen_audit(self):
         data=json.loads((STUDY/'review.json').read_text())

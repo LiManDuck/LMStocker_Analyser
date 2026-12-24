@@ -23,6 +23,23 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../front/templates/patte
 const dates=Array.from({length:32},(_,i)=>new Date(Date.UTC(2026,9,i+1)).toISOString().slice(0,10));
 const kline={dates,...Object.fromEntries(['open','high','low','close','volume'].map(k=>[k,dates.map(()=>k==='volume'?200:10)]))};
 
+test('历史走势默认包含后续，按确认日切换窗口并隐藏未来标记',()=>{
+  const host=new Element();
+  let opt;
+  const row={day:dates[11],start:dates[12],exit_date:dates[16],kline,values:{first:dates[10]}};
+  context.strategyChart(host,row,{},'shape_review',{esc:String,num:String,pct:String,computeMA:x=>x,ensureChart:(_,o)=>{opt=o;}});
+  const markers=()=>Array.from(opt.series[0].markPoint.data,p=>p.name);
+  assert.deepEqual(markers(),['首板回封','确认日 T','次日开盘','T+5']);
+  assert.equal(opt.xAxis[0].data.at(-1),dates[31]);
+  assert.deepEqual(Array.from(opt.series,s=>s.name),['日线','MA5','MA20','成交量']);
+  host.querySelector('.pattern-bar').children[0].click();
+  assert.equal(opt.xAxis[0].data.at(-1),dates[16]);
+  host.querySelector('.pattern-bar').children[1].click();
+  assert.equal(opt.xAxis[0].data.at(-1),dates[11]);
+  assert.deepEqual(markers(),['首板回封','确认日 T']);
+  assert.equal(host.dataset.signalOnly,'true');
+});
+
 for(const [key,version] of [['tiger_capture','J1'],['tiger_strategy','E1'],['tiger_strategy','v2'],['railroad_strategy','v3a']]) {
   test(key+' '+version,()=>{
     const host=new Element();

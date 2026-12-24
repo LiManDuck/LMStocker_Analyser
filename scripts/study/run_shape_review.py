@@ -16,6 +16,18 @@ from src.analysis.shape_review import LAST, RULE, TIMES, daily_candidates, inspe
 STUDY = ROOT/'docs/research/shape-review-20261224/r2'
 
 
+def price_path(days, daily, signal, length=20):
+    """确认后连续可比的原价日线。与买入资格、退出限制和回测持有期独立。"""
+    bars = []
+    for i in range(signal+1, min(len(days), signal+1+length)):
+        op,high,low,close,vol,prev,st,status = map(int,daily[i])
+        if (status!=1 or st or vol<=0 or prev!=daily[i-1,3] or low<=0
+                or low>min(op,close) or high<max(op,close)):
+            break
+        bars.append([str(days[i]),op,high,low,close,vol])
+    return bars
+
+
 def summarize(rows, horizon):
     outcomes = [r['results'][horizon-1]['net'] for r in rows if len(r['results'])>=horizon]
     net = [a for a in outcomes if a is not None]
@@ -34,7 +46,7 @@ def build(fetch=False, workers=4):
         download([(str(codes[j]),str(dates[i]),str(dates[i+1])) for j,i in found],workers)
     names = {r['code']:r['name'] for r in json.loads((CACHE/'a_share_list.json').read_text())}
     reasons = Counter()
-    rows,audit = [],[]
+    rows,audit,paths = [],[],{}
     for j,i in found:
         code = str(codes[j])
         path = DEST/f'{code}.json'
@@ -47,6 +59,7 @@ def build(fetch=False, workers=4):
         if case:
             case.update(code=code,name=names.get(code,''))
             rows.append(case)
+            paths[code+'@'+case['date']] = price_path(dates,raw[j],i+1)
     rows.sort(key=lambda r:(r['date'],r['code']),reverse=True)
     first = str(dates[RULE.bottom_days+1])
     stats.update(issues=dict(reasons),verified=len(rows)+reasons['close_or_retreat'],
@@ -57,7 +70,7 @@ def build(fetch=False, workers=4):
     stats['strict'] = len(sample)
     return dict(version='R2',start=first,end=LAST,pricesEnd=str(dates[-1]),rule=asdict(RULE),
                 sources=dict(raw=SHA,minutes=STOCK),stats=stats,
-                baseline={str(n):summarize(sample,n) for n in (2,3,5,10)},times=TIMES,rows=rows),audit
+                baseline={str(n):summarize(sample,n) for n in (2,3,5,10)},times=TIMES,rows=rows),audit,paths
 
 
 def main():
@@ -69,10 +82,10 @@ def main():
     args = ap.parse_args()
     if args.prepare:
         prepare()
-    result,audit = build(args.fetch,args.workers)
+    result,audit,paths = build(args.fetch,args.workers)
     print(result['stats'],result['baseline'])
     args.out.mkdir(exist_ok=True,parents=True)
-    for filename,content in [('review.json',result),('audit.json',audit)]:
+    for filename,content in [('review.json',result),('audit.json',audit),('paths.json',paths)]:
         path = args.out/filename
         text = json.dumps(content,ensure_ascii=False,separators=(',',':'),allow_nan=False)+'\n'
         if path.exists() and args.out.resolve()==STUDY.resolve() and path.read_text()!=text:

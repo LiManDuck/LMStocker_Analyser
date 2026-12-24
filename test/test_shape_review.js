@@ -31,3 +31,22 @@ test('胜率只计成熟净收益并按相同区间比较',()=>{
   assert.equal(stat.mean,1); assert.equal(stat.median,1);
   assert.equal(stat.excess,0);
 });
+
+test('按确认日收盘对齐，日 K 价格由分转元，涨跌与扣费回测分开',()=>{
+  const paths=require('../docs/research/shape-review-20261224/r2/paths.json');
+  const cases=ctx.shapeCases(review,120,2).nearby;
+  const expected=[['-3.89','-1.11','-1.25'],['10.00','12.60','-6.05'],['-9.56','-24.74','-13.82']];
+  cases.forEach(({row:r},i)=>{
+    const row={...r,candles:r.candles.slice(0,32).concat(paths[r.code+'@'+r.date])};
+    const path=ctx.shapePath(row), stock=ctx.shapeStock({row},'R2',5);
+    assert.equal(path[0].change,0);
+    assert.deepEqual([1,5,20].map(n=>path[n].change.toFixed(2)),expected[i]);
+    assert.equal(stock.kline.open[32],r.entry/100);
+    assert.equal(stock.kline.close[31],r.close/100);
+    assert.equal(stock.kline.volume[30],r.candles[30][5]);
+    assert.equal(stock.exit_date,path[5].date);
+    assert.notEqual(path[5].change.toFixed(2),r.results[4].net.toFixed(2));
+    row.candles[33]=[row.candles[33][0]];
+    assert.equal(ctx.shapePath(row).length,2);
+  });
+});

@@ -813,7 +813,7 @@
     if (name === 'shapes') {
       main.innerHTML='<div class="loading">正在载入历史走势…</div>';
       fetchJson('data/shape_review.json').then(data=>{
-        if (token===routeId) renderShapeReview(main,data,{esc,ensureChart,pct,cls});
+        if (token===routeId) renderShapeReview(main,data,{esc,ensureChart,pct,cls,expandChart});
       }).catch(err=>{
         if (token===routeId) main.innerHTML='<div class="empty">走势载入失败 · '+esc(err.message)+' · 请刷新重试</div>';
       });

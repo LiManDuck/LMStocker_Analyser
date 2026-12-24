@@ -85,6 +85,25 @@ def signal_notes():
     return result
 
 
+def shape_review_data():
+    """仅为展示拼接连续后续 K 线，保留冻结研究的信号和交易假设。"""
+    study = Path(ROOT) / 'docs/research/shape-review-20261224/r2'
+    review = json.loads((study / 'review.json').read_text())
+    paths = json.loads((study / 'paths.json').read_text())
+    for row in review['rows']:
+        key = row['code'] + '@' + row['date']
+        path = paths[key]
+        candles = row['candles']
+        split = review['rule']['bottom_days'] + 2
+        dates = [row['date']] + [bar[0] for bar in path]
+        overlap = min(len(path), len(candles)-split)
+        if (candles[split-1][0]!=row['date'] or path[:overlap]!=candles[split:split+overlap]
+                or dates!=sorted(set(dates)) or dates[-1]>review['pricesEnd']):
+            raise ValueError('走势回顾的日线与冻结记录不符 ' + key)
+        row['candles'] = candles[:split] + path
+    return review
+
+
 def ensure_templates(out_dir):
     tpl = os.path.join(ROOT, 'front', 'templates')
     assets = os.path.join(out_dir, 'assets')
@@ -112,10 +131,7 @@ def ensure_templates(out_dir):
                 f.write(content)
 
     # 历史样本已单独冻结。日更只搬运小型结果，不重新联网拉取历史分钟。
-    study = Path(ROOT) / 'docs/research/shape-review-20261224/r2/review.json'
-    target = Path(out_dir) / 'data/shape_review.json'
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(study, target)
+    write_json(Path(out_dir) / 'data/shape_review.json', shape_review_data())
 
 
 def main():

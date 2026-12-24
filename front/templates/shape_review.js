@@ -24,9 +24,32 @@ function shapeStats(items, day) {
     excess:avg(results.filter(x=>Number.isFinite(x.bench)).map(x=>x.net-x.bench))};
 }
 
-function renderShapeReview(root, data, {esc,ensureChart,pct,cls}) {
+// 价格走势以确认日收盘为零点。缺失不能跳过，也不受模拟成交资格影响。
+function shapePath(row) {
+  const start=row.candles.findIndex(b=>b[0]===row.date);
+  const path=[];
+  if(start<0 || !(row.close>0))return path;
+  for(const [date,,,,close] of row.candles.slice(start,start+21)) {
+    if(!(close>0))break;
+    path.push({date,close,change:100*(close-row.close)/row.close});
+  }
+  return path;
+}
+
+function shapeStock({row:r},version,horizon) {
+  const bars=r.candles, dates=bars.map(b=>b[0]), i=dates.indexOf(r.date);
+  const kline={dates,open:bars.map(b=>b[1]/100),high:bars.map(b=>b[2]/100),
+    low:bars.map(b=>b[3]/100),close:bars.map(b=>b[4]/100),volume:bars.map(b=>b[5])};
+  return {key:'shape_review',code:r.code,name:r.name||'名称缺失',day:r.date,version,kline,
+    start:r.entry?dates[i+1]:null,exit_date:dates[i+horizon],
+    values:{first:r.first}};
+}
+
+function renderShapeReview(root, data, {esc,ensureChart,pct,cls,expandChart}) {
   const {rule,stats:s}=data;
-  let speed=rule.rise_minutes, minutes=rule.minutes, limit=rule.range_pct, horizon=5, chart='minute', group, chosen;
+  let speed=rule.rise_minutes, minutes=rule.minutes, limit=rule.range_pct, horizon=5, group;
+  const opened=new Map();
+  let compare=false;
   const $=selector=>root.querySelector(selector);
   const time=t=>String(t).padStart(4,'0').replace(/(..)(..)/,'$1:$2');
   const price=v=>(v/100).toFixed(2);
@@ -67,14 +90,14 @@ function renderShapeReview(root, data, {esc,ensureChart,pct,cls}) {
         </details>
       </section>
       <section class="sr-results"></section>
-      <section class="sr-case"></section>
       <section class="sr-list"></section>
+      <div class="sr-cases"></div>
     </div>`;
 
-  function refresh(resetGroup=true) {
+  function refresh(resetGroup=true,resetCharts=resetGroup) {
     const {exact,nearby,other}=shapeCases(data,minutes,limit,speed);
     const original=speed===rule.rise_minutes && minutes===rule.minutes && limit===rule.range_pct;
-    if (resetGroup) {group=exact.length?'exact':nearby.length?'nearby':'other';chosen=null;}
+    if (resetGroup) group=exact.length?'exact':nearby.length?'nearby':'other';
     const end=minutes===120?1300:data.times[minutes], stat=shapeStats(exact,horizon);
     $('#sr-length').value=minutes;
     $('#sr-speed').value=speed;
@@ -103,60 +126,104 @@ function renderShapeReview(root, data, {esc,ensureChart,pct,cls}) {
         const st=shapeStats(exact,n);return '<button data-horizon="'+n+'" aria-pressed="'+(horizon===n)+'">T+'+n+' 平均 '+pm(st.mean)+' <small>'+st.n+' 笔</small></button>';
       }).join('')+'</div>':''}`;
     const items={exact,nearby,other}[group];
-    if(!items.some(x=>x.row===chosen)) chosen=items[0]?.row;
-    const title={exact:'命中记录',nearby:'接近案例',other:'时序不符'}[group];
-    $('.sr-list').innerHTML=`
-      <div class="sr-row"><h2>历史明细</h2><div class="sr-buttons">${buttons(['exact','nearby','other'],group,'group',g=>({exact:'命中 '+exact.length,nearby:'振幅超限 '+nearby.length,other:'时序不符 '+other.length})[g])}</div></div>
-      <p>${group==='exact'?'按确认日从近到远排列。':group==='other'?'收盘与回落达标，但最高点过早或拉升段不符合条件，均不计入回测。':'按振幅从小到大排列，全部排除在当前回测之外。'}点击任意一行回看两天分时和后续走势。</p>
-      ${!items.length?'<p class="sr-none">此分组暂无样本</p>':`<div class="sr-scroll"><table><thead><tr>
-        <th>股票</th><th>确认日</th><th>低开</th><th>横盘振幅</th><th>直拉用时</th><th>最高涨幅</th><th>收盘涨幅</th><th>回落（百分点）</th><th>成交量比</th><th>T+${horizon} 净收益</th></tr></thead>
-        <tbody>${items.map(({row:r,width,leg,reason},i)=>`<tr data-idx="${i}" class="${r===chosen?'sr-current':''}">
-        <td><button data-idx="${i}">${esc(r.name||r.code)}</button> <small>${r.name?r.code:''}</small></td><td>${r.date}</td>
-        <td>${pct(r.gap)}</td><td>${leg?width.toFixed(2)+'%':'—'}</td><td>${leg?(r.peak-leg.start)+' 分钟':reason}</td>
-        <td>${pct(100*(r.high-r.cap)/r.cap)}</td><td>${pct(100*(r.close-r.cap)/r.cap)}</td><td>${(100*(r.high-r.close)/r.cap).toFixed(2)}</td><td>${r.volume.toFixed(2)} 倍</td><td>${pm(r.results[horizon-1]?.net)}</td></tr>`).join('')}</tbody></table></div>`}
-      <p>按笔等权统计。开盘涨停不模拟买入，缺行情、除权、状态变化与退出日一字跌停等不可比结果留空。超额为净收益减去同期指数涨幅，按百分点理解。</p>`;
-    const panel=$('.sr-case');
-    function show(item) {
-      if(!item){panel.hidden=true;panel.replaceChildren();return;}
-      panel.hidden=false;
-      const {row:r,width,leg,reason}=item;
+    const title={exact:original?'原始命中':'调整后命中',nearby:'振幅超限 · 对照',other:'时序不符 · 对照'}[group];
+    const days=[1,3,5,10,20], paths=items.map(({row})=>shapePath(row));
+    if(resetCharts) {
+      opened.clear();
+      if(items.length)opened.set(0,'daily');
+    }
+    const list=$('.sr-list');
+    list.innerHTML=`
+      <div class="sr-row"><h2>股票与后续走势</h2><div class="sr-buttons">${buttons(['exact','nearby','other'],group,'group',g=>({exact:'命中 '+exact.length,nearby:'振幅超限 '+nearby.length,other:'时序不符 '+other.length})[g])}</div></div>
+      <p>${group==='exact'?'按确认日从近到远排列。':group==='other'?'最高点过早或拉升段不符合条件，以下仅作对照。':'按横盘振幅从小到大排列，以下仅作对照，未计入回测。'}</p>
+      ${!items.length?'<p class="sr-none">当前分组暂无股票</p>':`
+      <div class="sr-row sr-actions">
+        <div><button class="btn" data-all="open">一键展开全部K线</button>
+          <button class="btn" data-all="close">收起全部</button>
+          <button class="btn" data-compare aria-pressed="${compare}">走势对比</button></div>
+        <small>涨跌幅按确认日 T 收盘价计算，不扣费</small>
+      </div>
+      <div class="sr-scroll"><table><thead><tr>
+        <th>股票</th><th>确认日 T</th><th>横盘振幅</th>${days.map(n=>`<th>T+${n}</th>`).join('')}
+        <th>T+${horizon} 净收益</th><th>个股走势</th></tr></thead>
+        <tbody>${items.map(({row:r,leg,width},i)=>`<tr data-idx="${i}">
+        <td><button data-stock>${esc(r.name||r.code)}</button> <small>${r.name?r.code:''}</small></td>
+        <td>${r.date}</td><td data-label="振幅">${leg?width.toFixed(2)+'%':'—'}</td>
+        ${days.map(n=>`<td data-label="T+${n}">${pm(paths[i][n]?.change)}</td>`).join('')}
+        <td class="sr-net" data-label="T+${horizon} 净收益">${pm(r.results[horizon-1]?.net)}</td>
+        <td><button class="btn" data-toggle aria-controls="sr-case-${i}"></button>
+        <button data-minutes>分时</button></td></tr>`).join('')}</tbody></table></div>
+      <p>净收益按 T+1 开盘模拟买入，扣除 ${rule.cost_pct} 个百分点，最早 T+2 可卖。缺行情、除权、状态变化或无法成交的对应结果留空。</p>
+      <div class="sr-path" hidden></div>`}`;
+    const cases=$('.sr-cases');
+    cases.innerHTML=items.map((_,i)=>`<section class="sr-case" id="sr-case-${i}" hidden></section>`).join('');
+    function show(i,view,focus=false) {
+      const panel=cases.children[i], tr=list.querySelector(`tr[data-idx="${i}"]`);
+      const toggle=tr.querySelector('[data-toggle]');
+      tr.classList.toggle('sr-current',!!view);
+      toggle.setAttribute('aria-expanded',String(view==='daily'));
+      toggle.textContent=view==='daily'?'收起K线':'展开K线';
+      panel.hidden=!view;
+      if(!view){opened.delete(i);panel.replaceChildren();return;}
+      opened.set(i,view);
+      const item=items[i],{row:r,width,leg,reason}=item;
       const pp=value=>(100*value/r.cap).toFixed(2);
       const plateau=leg?`09:30–${time(data.times[leg.start])}　${price(leg.lo)}～${price(leg.hi)} 元，振幅 <b>${width.toFixed(2)}%</b>${group==='nearby'?' <span class="sr-over">超出 '+(width-limit).toFixed(2)+' 个百分点</span>':''}`:'<b>'+reason+'</b>';
-      chosen=r;
       panel.innerHTML=`
         <div class="sr-row"><h2><span class="sr-tag ${group!=='exact'?'sr-amber':''}">${title}</span>
-        ${esc(r.name)} ${r.code} <small>${r.date} 确认</small></h2>
-        <div class="sr-buttons">${buttons(['minute','daily'],chart,'chart',v=>v==='minute'?'两日分时':'日 K 与后续')}</div></div>
+          ${esc(r.name)} ${r.code} <small>${r.date} 确认</small></h2>
+          <div class="sr-buttons">${buttons(['daily','minute'],view,'chart',v=>v==='minute'?'两日分时':'日 K 与后续')}<button data-fold>收起</button></div>
+        </div>
         <p>前收区间位置 ${r.position.toFixed(1)}%　低开 ${pct(r.gap)}　${plateau}　次日量为首板的 ${r.volume.toFixed(2)} 倍</p>
         <div class="sr-phase">
           ${leg?'<span>直拉 <b>'+ (r.peak-leg.start)+' 分钟</b>　上涨 '+pp(leg.gain)+' 个百分点　途中回撤 '+pp(leg.draw)+' 个百分点</span>':''}
           <span>最高 ${pm(100*(r.high-r.cap)/r.cap)}　收盘 ${pm(100*(r.close-r.cap)/r.cap)}　回落 <b>${pp(r.high-r.close)} 个百分点</b></span>
         </div>
-        <div class="sr-graphs ${chart==='daily'?'sr-single':''}"></div>
-        <div class="sr-foot"><b>${r.entry?'T+1 开盘 '+price(r.entry)+' 元':'未模拟买入'}</b>
-        ${horizons.map(n=>'<span>T+'+n+'　'+pm(r.results[n-1]?.net)+'</span>').join('')}
-        <small>${esc(r.results[horizon-1]?.reason||'模拟净收益')} · ${group!=='exact'?'仅供对照':'计入条件样本'}</small></div>`;
-      const host=panel.querySelector('.sr-graphs');
-      if(chart==='daily') shapeDaily(host,r,ensureChart,time,price);
-      else shapeMinutes(host,r,leg,ensureChart,time,price);
+        <div class="${view==='daily'?'sr-daily':'sr-graphs'}"></div>
+        <div class="sr-foot"><b>收盘涨跌 · T 收盘 ${price(r.close)} 元</b>
+          ${days.map(n=>'<span>T+'+n+'　'+pm(paths[i][n]?.change)+'</span>').join('')}</div>
+        <div class="sr-foot"><b>模拟净收益 · ${r.entry?'T+1 开盘 '+price(r.entry)+' 元':'未模拟买入'}</b>
+          ${horizons.map(n=>'<span>T+'+n+'　'+pm(r.results[n-1]?.net)+'</span>').join('')}
+          <small>${esc(r.results[horizon-1]?.reason||'')} ${group!=='exact'?'仅供对照':'计入条件样本'}</small></div>`;
+      if(view==='daily') panel.querySelector('.sr-daily').append(expandChart(shapeStock(item,data.version,horizon),{},'selection'));
+      else shapeMinutes(panel.querySelector('.sr-graphs'),r,leg,ensureChart,time,price);
+      panel.querySelector('.sr-buttons').onclick=e=>{
+        const button=e.target.closest('button');
+        if(!button)return;
+        if(button.hasAttribute('data-fold')){show(i,null);toggle.focus();}
+        else if(button.dataset.chart!==view)show(i,button.dataset.chart);
+      };
+      if(focus)panel.scrollIntoView({block:'start'});
     }
-    show(items.find(x=>x.row===chosen));
-    $('.sr-list').onclick=e=>{
-      const pick=e.target.closest('[data-idx]');
+    function comparePaths() {
+      const host=list.querySelector('.sr-path');
+      host.hidden=!compare;
+      list.querySelector('[data-compare]').setAttribute('aria-pressed',String(compare));
+      if(compare)shapeCompare(host,items,paths,ensureChart,pct,price,esc);
+      else host.replaceChildren();
+    }
+    if(items.length)comparePaths();
+    items.forEach((_,i)=>show(i,opened.get(i)));
+    list.onclick=e=>{
+      const b=e.target.closest('button'),pick=e.target.closest('[data-idx]');
+      if(b?.hasAttribute('data-compare')){compare=!compare;comparePaths();return;}
+      if(b?.dataset.all) {
+        items.forEach((_,i)=>show(i,b.dataset.all==='open'?'daily':null));
+        return;
+      }
       if(!pick)return;
-      for(const tr of root.querySelectorAll('tr[data-idx]')) tr.classList.toggle('sr-current',tr.dataset.idx===pick.dataset.idx);
-      show(items[+pick.dataset.idx]);
-      panel.scrollIntoView({block:'nearest'});
+      const i=+pick.dataset.idx;
+      if(b?.hasAttribute('data-toggle')&&opened.get(i)==='daily')show(i,null);
+      else show(i,b?.hasAttribute('data-minutes')?'minute':'daily',true);
     };
   }
   $('.sr').onclick=e=>{
     const b=e.target.closest('button'); if(!b)return;
     const d=b.dataset;
-    if('reset' in d){speed=rule.rise_minutes;minutes=rule.minutes;limit=rule.range_pct;horizon=5;chart='minute';refresh();}
+    if('reset' in d){speed=rule.rise_minutes;minutes=rule.minutes;limit=rule.range_pct;horizon=5;compare=false;refresh();}
     else if(d.relax){limit=+d.relax;refresh();}
     else if(d.horizon){horizon=+d.horizon;refresh(false);}
-    else if(d.group){group=d.group;chosen=null;refresh(false);}
-    else if(d.chart){chart=d.chart;refresh(false);}
+    else if(d.group){group=d.group;refresh(false,true);}
   };
   $('#sr-speed').onchange=e=>{speed=+e.target.value;refresh();};
   $('#sr-length').onchange=e=>{minutes=+e.target.value;refresh();};
@@ -241,16 +308,25 @@ function shapeMinutes(host,r,leg,ensure,time,price) {
   });
 }
 
-function shapeDaily(host,r,ensure,time,price) {
-  const bars=r.candles,labels=bars.map(x=>x[0]),marks={30:'首板',31:'次日确认'};
-  if(r.entry)marks[32]='模拟买入';
-  const series=[{type:'candlestick',
-    itemStyle:{color:'#cf4453',color0:'#0b8c74',borderColor:'#cf4453',borderColor0:'#0b8c74'},
-    data:bars.map(b=>b.length===1?'-':[b[1]/100,b[4]/100,b[3]/100,b[2]/100]),
-    markArea:{silent:true,itemStyle:{color:'rgba(30,120,115,.09)'},data:[[{xAxis:30},{xAxis:31}]]},
-    markPoint:{symbol:'circle',symbolSize:7,itemStyle:{color:'#31689d'},label:{show:false},
-      data:Object.keys(marks).map(i=>({coord:[Number(i),bars[i][i==='32'?1:4]/100]}))}}];
-  ensure(...shapePlot(host,'前 30 日与确认后 10 个交易日',
-    '<span>首板 '+r.first+'</span><span>确认 '+r.date+'</span><span>未复权 · 元</span>',
-    bars,labels,price,{axis:{},series,marks}));
+function shapeCompare(host,items,paths,ensure,pct,price,esc) {
+  host.innerHTML='<div class="sr-plot-title">确认后 20 个交易日 · 收盘累计涨跌幅</div><div class="sr-canvas"></div>';
+  const names=items.map(({row:r})=>(r.name||r.code)+' · '+r.date);
+  const labels=Array.from({length:21},(_,i)=>i?'T+'+i:'T');
+  ensure(host.lastElementChild,{
+    animation:false,color:['#2568ac','#b26508','#088272','#884aa7','#b44056','#556b2f','#576472'],
+    legend:{type:'scroll',bottom:0,textStyle:{fontSize:11}},
+    grid:{left:54,right:26,top:18,bottom:60},
+    tooltip:{trigger:'axis',confine:true,textStyle:{fontSize:12},formatter:params=>{
+      const i=params[0]?.dataIndex;
+      return [labels[i],...params.map(p=>{
+        const j=p.seriesIndex, point=paths[j][i], r=items[j].row;
+        return p.marker+esc(r.name||r.code)+'　'+(point?point.date+'　'+price(point.close)+' 元　'+pct(point.change):'缺行情');
+      })].join('<br>');
+    }},
+    xAxis:{type:'category',data:labels,boundaryGap:false,axisLine:{onZero:false},axisLabel:{hideOverlap:true}},
+    yAxis:{type:'value',axisLabel:{formatter:'{value}%'},splitLine:{lineStyle:{color:'#e7edf2'}}},
+    series:paths.map((path,j)=>({type:'line',name:names[j],showSymbol:false,
+      data:labels.map((_,i)=>path[i]?.change??null),lineStyle:{width:2.2},
+      markLine:{silent:true,symbol:'none',label:{show:false},lineStyle:{color:'#8393a3',width:1},data:[{yAxis:0}]}}))
+  });
 }
