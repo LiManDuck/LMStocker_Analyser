@@ -13,6 +13,11 @@ from .ref_strategies import build_ref_generators
 from .base import BaseGenerator
 
 
+class RallyGenerator(BaseGenerator):
+    name = strategy_name = 'volume_rally'
+    display = '放量急拉'
+
+
 class SurgeGenerator(BaseGenerator):
     name = strategy_name = 'bottom_surge'
     display = '底部放量异动'
@@ -45,6 +50,7 @@ CORE_CLASSES = [
     IndexReboundGenerator,
     BottomVolumeBoardGenerator,
     SurgeGenerator,
+    RallyGenerator,
 ]
 DAILY_NAMES = tuple(cls.name for cls in CORE_CLASSES)
 REFERENCE_CLASSES = build_ref_generators()

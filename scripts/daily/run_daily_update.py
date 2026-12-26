@@ -15,7 +15,7 @@
   5. 指数日线（东财 index_zh_daily_em → 新浪 index_zh_daily_sina 回退）—— 大盘 K 线。
      限制：东财 push2 限流时自动回退新浪（新浪无成交额，成交额走本地 amount_history 补）。
   6. 交易所名录（上交所/深交所）—— 只在主表同步时调用；深交所 SSL 易断，已加 4 次重试 + 合并旧数据。
-  7. 1 分钟数据（新浪）—— 分时双榜、止跌后进攻和底部放量异动。在线日更同步，--skip-minute 可跳过。
+  7. 1 分钟数据（新浪）—— 分时双榜、止跌后进攻、底部放量异动和放量急拉。在线日更同步，--skip-minute 可跳过。
 
 用法：
   python -m scripts.daily.run_daily_update                       # 默认：更新数据 + 重建前端(main_board)
@@ -40,7 +40,7 @@ for _k in ('HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'ALL_PROXY'
 
 PY = sys.executable
 # 只有显式传入 --skip-minute 才跳过分钟策略。
-MINUTE_STRATEGIES = 'offensive_intraday,index_rebound,bottom_surge'
+MINUTE_STRATEGIES = 'offensive_intraday,index_rebound,bottom_surge,volume_rally'
 log = logging.getLogger('daily')
 
 

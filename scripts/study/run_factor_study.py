@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from config.stock_universe import get_strategy_stocks
-from src.analysis.research_signals import MINUTE_KEYS, REBOUND, RAIL, VARIANTS, active_versions, events
+from src.analysis.research_signals import MINUTE_KEYS, RALLY, REBOUND, RAIL, VARIANTS, active_versions, events
 from src.analysis.strategies.trailroad_strategy.rps import compute_rps_matrix, make_rps_lookup
 from src.data.history_fetcher import align_benchmark, local_history
 from src.data.observations import CACHE, auctions, database, minute_series
@@ -31,7 +31,7 @@ def open_snapshot(path):
     return db
 
 
-def snapshot(path, keys, extended=False, compare_active=False, *, grid=None):
+def snapshot(path, keys, extended=False, compare_active=False, *, grid=None, signal_days=None):
     from scripts.data.sync_study_history import prepend
     import zlib
     started = time.monotonic()
@@ -53,6 +53,14 @@ def snapshot(path, keys, extended=False, compare_active=False, *, grid=None):
         if benchmark.dates[0] >= "2023-01-01":
             raise ValueError("早期基准未对齐")
     by_date = dict(zip(benchmark.dates, benchmark.closes))
+    if signal_days and list(keys)!=[RALLY]:
+        raise ValueError('截取信号日期仅用于放量急拉的独立批次')
+    dates=benchmark.dates[-signal_days:] if signal_days else benchmark.dates
+    if RALLY in keys:
+        from collections import Counter
+        from src.analysis.strategies.volume_rally import series
+        coverage=Counter()
+        specs_cut=[50,60,70,80]
     histories = {}
     fingerprint = hashlib.sha256()
     db = open_snapshot(path)
@@ -90,8 +98,12 @@ def snapshot(path, keys, extended=False, compare_active=False, *, grid=None):
             minute_count += bool(minutes)
             auction_count += code in av
             for key in keys:
+                usable=minutes
+                if key==RALLY:
+                    usable=series(code,h,minutes,dates)
+                    coverage.update(usable.keys())
                 for variant in variants[key]:
-                    found = events(key, variant, code, h, aligned, lookup, minutes, av.get(code), legs)
+                    found = events(key, variant, code, h, aligned, lookup, usable, av.get(code), legs)
                     rows = [(key, variant.tag, s.signal_date, code, float(s.score),
                              json.dumps(s.values, ensure_ascii=False, allow_nan=False, default=float))
                             for s in found if s.signal_date in by_date]
@@ -99,8 +111,17 @@ def snapshot(path, keys, extended=False, compare_active=False, *, grid=None):
             if j % 250 == 0:
                 db.commit()
                 print(j, "只", int(time.monotonic()-started), "秒", flush=True)
+    if RALLY in keys:
+        for version in specs[RALLY]:
+            version.update(fixed_cuts=specs_cut)
+        for d in dates:
+            if coverage[d]<.8*len(stocks):
+                db.execute('DELETE FROM signals WHERE strategy=? AND day=?',(RALLY,d))
     meta = dict(extended=sum(len(h.dates)>800 for h in histories.values()), stocks=stocks, versions=specs, daily=len(histories), minute=minute_count,
                 auction=auction_count, digest=fingerprint.hexdigest(), created=datetime.now().isoformat())
+    if signal_days:
+        meta.update(signal_start=dates[0],coverage=dict(coverage),universe=len(stocks),
+                    minute_source='当日累计均价，分钟原始缓存优先，缺失时取独立补充日。收盘确认。')
     db.executemany("INSERT INTO meta VALUES(?,?)", [(k, json.dumps(v, ensure_ascii=False)) for k,v in meta.items()])
     db.commit()
     print("信号数", db.execute("SELECT count(*) FROM signals").fetchone()[0], path, flush=True)

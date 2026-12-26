@@ -21220,5 +21220,69 @@
         }
       }
     }
+  },
+  "volume_rally": {
+    "rally-20261226": {
+      "V1": {
+        "筛选": {
+          "minutes": 5,
+          "gain_pct": 3.0,
+          "volume_ratio": 2.0,
+          "base_minutes": 20,
+          "min_base": 5,
+          "yellow_draw_pct": 1.0,
+          "weight_gain": 35.0,
+          "weight_speed": 15.0,
+          "weight_volume": 25.0,
+          "weight_yellow": 15.0,
+          "weight_floor": 10.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "急拉涨幅35、速度15、放量25、均价抬升15、最小均价溢价10，分项封顶"
+        }
+      },
+      "D1": {
+        "筛选": {
+          "minutes": 5,
+          "gain_pct": 3.0,
+          "volume_ratio": 2.5,
+          "base_minutes": 20,
+          "min_base": 5,
+          "yellow_draw_pct": 1.0,
+          "weight_gain": 35.0,
+          "weight_speed": 15.0,
+          "weight_volume": 25.0,
+          "weight_yellow": 15.0,
+          "weight_floor": 10.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "急拉涨幅35、速度15、放量25、均价抬升15、最小均价溢价10，分项封顶"
+        }
+      },
+      "D2": {
+        "筛选": {
+          "minutes": 5,
+          "gain_pct": 3.0,
+          "volume_ratio": 3.0,
+          "base_minutes": 20,
+          "min_base": 5,
+          "yellow_draw_pct": 1.0,
+          "weight_gain": 35.0,
+          "weight_speed": 15.0,
+          "weight_volume": 25.0,
+          "weight_yellow": 15.0,
+          "weight_floor": 10.0
+        },
+        "排序": {
+          "算法": "raw",
+          "去重交易日": 1,
+          "评分规则": "急拉涨幅35、速度15、放量25、均价抬升15、最小均价溢价10，分项封顶"
+        }
+      }
+    }
   }
 }

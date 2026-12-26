@@ -23,7 +23,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   const emei=tiger&&key==='tiger_strategy';
   const rejected=tiger&&row.matched===false;
   const presets={
-    shape_review:[31,[5,20],'确认日 T'],
+    volume_rally:[18,[5,20],'放量急拉'],shape_review:[31,[5,20],'确认日 T'],
     historical_spike:[35,[5,20],'30 日异动'],bottom_surge:[60,[10,20],'一分钟异动'],sentiment:[32,[10],'涨停'],trend:[70,[20,60],'主升观察'],
     tiger_capture:[18,[],'B 板确认'], tiger_strategy:[15,[20],'B 板放量'],
     railroad_strategy:[42,[10,20,250],'强势回踩'], bottom_volume_board:[23,[10],'量能维持'],
@@ -45,7 +45,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   };
   if(tiger)presets[key]=[18,[],rejected?'未通过':emei?'首次触及':'二板确认'];
   const [before,averages,signal]=row.waveCase?[8,[],'复核日 · 未达双波']:presets[key]||[20,[5,20],'信号'];
-  const surge=key==='bottom_surge',pulse=key==='offensive_intraday', rebound=key==='index_rebound', minute=pulse||rebound||surge;
+  const rally=key==='volume_rally',surge=key==='bottom_surge',pulse=key==='offensive_intraday', rebound=key==='index_rebound', minute=pulse||rebound||surge||rally;
   const relative=strategyNeedsBenchmark(key);
   const days=v.window_dates?.split(',')||[];
   const entries=[],levels=[],info=[];
@@ -147,6 +147,10 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   } else if(key==='market_regime_strategy') {
     fact('下跌 / 震荡 / 上涨',[v.n_down,v.n_sideways,v.n_up].join(' / '),' 个窗口');
     fact('平均超额',v.avg_excess_pct,'%');fact('强度',v.score_pct);
+  } else if(rally) {
+    fact('强度',row.score,' 分');fact(v.duration+' 分钟急拉',v.gain,'%');fact('放量',v.ratio,' 倍');
+    fact('黄线上移',v.yellow_gain,'%',3);fact('黄线最大回撤',v.yellow_draw,'%',3);
+    fact('最小均价溢价',v.floor,'%',3);
   } else if(surge) {
     fact('前 30 日天量比',v.peak_multiple,' 倍');fact('一分钟涨幅',v.minute_gain,'%');
     fact('拉升角度',v.angle,'°');fact('昨收离低点',v.low_distance,'%');
@@ -181,7 +185,8 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
       K:'K',D:'D',upper_shadow:'上影线',vol_growth_pct:'增量 %',amount_yi:'成交额（亿）',momentum:'动量',amp10:'10 日振幅'}))fact(t,v[f]);
     if(Array.isArray(v.features))fact('特征',v.features.join(' · '));
   }
-  mark(i,signal,rejected?purple:blue,'above',key==='weak_to_strong'?k.open[i]:emei&&!rejected?v.trigger_price:null);
+  if(rally)mark(i,'急拉 '+v.attack.slice(0,2)+':'+v.attack.slice(2),gold,'above',v.attack_price*k.close[i]/v.day_close);
+  else mark(i,signal,rejected?purple:blue,'above',key==='weak_to_strong'?k.open[i]:emei&&!rejected?v.trigger_price:null);
   const entry=k.dates.indexOf(row.start||row.buy_date);
   if(entry>i)mark(entry,'次日开盘',green,'below',k.open[entry]);
   const endDay=tiger?row.last:row.short?row.exit?.date:row[row.horizon]?.[0]||row.exit_date||row.sell_date;
@@ -327,7 +332,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     host.replaceChildren(bar,chart,details);
     const profile=/^(v5|S\d|T\d)/.test(version)?'strict':['v4a','v4b'].includes(version)?version:'v3';
     const indexName=row.minuteSet==='sample'?'510300 代理':'沪深 300';
-    const paths=days.map(d=>data[code+'@'+d+(rebound?'@'+v.trough+'@'+v.attack:'')]);
+    const paths=days.map(d=>data[code+'@'+d+(rally?'@rally':rebound?'@'+v.trough+'@'+v.attack:'')]);
     if(!paths.some(Boolean))throw Error('missing data');
     const marks=j=>paths[j]?.marks?.[profile]||[];
     const waves=j=>v.wave_days?.[days[j]]??paths[j]?.waves;
@@ -335,6 +340,43 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     let review=modern||(!row.short&&!row.horizon);
     const footer=el('div','caption');
     host.append(footer);
+    function drawRally(source,all,align){
+      const price=align(source.close),yellow=align(source.yellow),vol=align(source.volume.map(x=>x/100));
+      const start=all.indexOf(v.attack),end=all.indexOf(v.finish);
+      const axis={type:'category',data:all,axisTick:{show:false},axisLine:{lineStyle:{color:'#c4d2df'}}};
+      const shade={silent:true,data:[[{xAxis:v.base_time,itemStyle:{color:'#edaa3433'}},{xAxis:v.finish}]]};
+      chart.classList.add('wave-chart');
+      const graph=ensureChart(chart,{
+        animation:false,axisPointer:{link:[{xAxisIndex:[0,1]}]},
+        grid:[{left:54,right:20,top:35,bottom:127},{left:54,right:20,bottom:44,height:65}],
+        tooltip:{trigger:'axis',confine:true,formatter:items=>{
+          const ix=items[0]?.dataIndex;
+          if(ix==null||price[ix]==null)return '此分钟无独立报价';
+          return '<b>'+clock(all[ix])+'</b><br>分时 '+num(price[ix])+' 元<br>黄线 '+num(yellow[ix],3)+
+            ' 元<br>成交 '+num(vol[ix],0)+' 手'+(yellow[ix]>0?'<br>距黄线 '+pct((price[ix]/yellow[ix]-1)*100):'');
+        }},
+        xAxis:[{...axis,axisLabel:{show:false}},{...axis,gridIndex:1,axisLabel:{formatter:clock,hideOverlap:true}}],
+        yAxis:[{scale:true,splitNumber:4,splitLine:{lineStyle:{color:'#e1eaf2'}}},
+          {gridIndex:1,min:0,splitNumber:2,axisLabel:{fontSize:10,formatter:x=>x>=10000?num(x/10000,1)+'万':x},splitLine:{show:false}}],
+        dataZoom:[{type:'inside',xAxisIndex:[0,1],zoomOnMouseWheel:'ctrl',moveOnMouseWheel:false},
+          {type:'slider',xAxisIndex:[0,1],bottom:3,height:14,brushSelect:false,showDetail:false}],
+        series:[{name:'分时价',type:'line',data:price,symbol:'none',lineStyle:{color:blue,width:2},markArea:shade,
+          markPoint:{silent:true,symbol:'circle',symbolSize:10,itemStyle:{color:'#df8719',borderColor:'#fff',borderWidth:1.5},
+            data:[start,end].map((ix,k)=>({coord:[all[ix],price[ix]],label:{show:true,position:k?'top':'bottom',
+              formatter:k?clock(v.finish)+' '+pct(v.gain):clock(v.attack)+' 起涨',color:'#874c0e',fontSize:11,
+              backgroundColor:'#fff4d9',padding:[3,4],borderRadius:4}}))}},
+          {name:'成交均价',type:'line',data:yellow,symbol:'none',lineStyle:{color:'#dfa20c',width:2}},
+          {name:'成交量（手）',type:'bar',xAxisIndex:1,yAxisIndex:1,barMaxWidth:16,markArea:shade,
+            data:vol.map((value,j)=>({value,itemStyle:{color:price[j-1]==null||price[j]===price[j-1]?'#99adc0':price[j]>price[j-1]?red:green}}))}]
+      });
+      const focus=el('button','btn','放大急拉段'),full=el('button','btn','全日');
+      focus.onclick=()=>graph.dispatchAction({type:'dataZoom',startValue:Math.max(0,start-15),endValue:Math.min(all.length-1,end+15)});
+      full.onclick=()=>graph.dispatchAction({type:'dataZoom',start:0,end:100});
+      bar.append(el('b','',clock(v.base_time)+' '+num(v.base_price)+' → '+clock(v.finish)+' '+num(v.finish_price)),focus,full);
+      details.textContent='蓝线为分时价，黄线为累计成交均价，量柱单位为手。橙色区间为当日最强急拉段。';
+      footer.textContent='从 '+clock(v.attack)+' 的分钟收盘起核验站上黄线，含 15:00 收盘价。量比基准为此前 '+v.base_n+
+        ' 根分钟均量。空白表示没有独立分钟报价。'+(v.minute_source==='extra'?'使用补充分钟快照。':'');
+    }
     function drawWave(j,all,align){
       const src=paths[j],list=waves(j), accepted=list.filter(w=>!w.rejected.length);
       const quote=align(src.close),volume=align(src.volume.map(x=>x/100)),path=align(src.pct);
@@ -423,6 +465,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
       }
       const positions=new Map(source.times.map((t,i)=>[t,i]));
       const align=values=>all.map(t=>values[positions.get(t)]??null);
+      if(rally)return drawRally(source,all,align);
       const path=pulse||surge?{times:all,pct:align(source.pct)}:source;
       if(pulse){
         bar.replaceChildren();

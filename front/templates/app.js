@@ -114,8 +114,8 @@
       return el;
     }
     const refs=folder('参考策略'), groups=new Map();
-    const bottom=folder('底部放量跟踪');
-    bottom.open=cur==='bottom_surge'||cur==='bottom_volume_board';
+    const bottom=folder('异动观察');
+    bottom.open=cur==='volume_rally'||cur==='bottom_surge'||cur==='bottom_volume_board';
     const tiger=folder('Tiger 策略');
     tiger.classList.add('tiger-nav');
     tiger.open=cur==='tiger'||cur.startsWith('tiger_');
@@ -134,7 +134,7 @@
         nav.append(h);
         overviewLink('trend','主升浪总览');
       }
-      if(s.name==='bottom_surge'||s.name==='bottom_volume_board'){
+      if(s.name==='volume_rally'||s.name==='bottom_surge'||s.name==='bottom_volume_board'){
         if(!bottom.isConnected)nav.append(bottom);
         parent=bottom;
       }
@@ -447,6 +447,25 @@
     main.innerHTML = '';
     main.appendChild(renderPageHead({...meta,version:data?.version || meta.version}));
     main.appendChild(renderTabs(meta, 'selection'));
+    if(meta.name==='volume_rally'){
+      const strip=document.createElement('div');
+      strip.className='toolbar';
+      strip.innerHTML='<strong>分时复核</strong>';
+      for(const [day,code,name] of [['2026-12-25','002580','圣阳股份'],['2026-12-15','002045','国光电器']]){
+        if(!meta.history_dates?.includes(day))continue;
+        const example=document.createElement('button');
+        example.className='btn rally-case';
+        example.textContent=name+' · '+day;
+        example.onclick=async()=>{
+          const data=await fetchJson('data/volume_rally/tracking.json');
+          const row=data.rows.find(r=>r.day===day&&r.code===code&&r.primary);
+          if(row&&strip.isConnected)desk.inspect(row);
+          else location.hash='#/volume_rally/history/'+day;
+        };
+        strip.appendChild(example);
+      }
+      if(strip.children.length>1)main.appendChild(strip);
+    }
     if(meta.name==='offensive_intraday'){
       const strip=document.createElement('div');
       strip.className='toolbar';

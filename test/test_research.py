@@ -36,7 +36,8 @@ class ResearchTests(unittest.TestCase):
     def test_universe(self):
         self.assertTrue(all(map(is_main_board_code,['600001','001001','002555'])))
         self.assertFalse(any(map(is_main_board_code,['300001','688001','920001','830001'])))
-        self.assertEqual(len(DAILY_NAMES),10)
+        self.assertEqual(len(DAILY_NAMES),11)
+        self.assertIn('volume_rally',DAILY_NAMES)
         self.assertEqual(len(REFERENCE_SOURCES),19)
         self.assertFalse(set(DAILY_NAMES).intersection(REFERENCE_SOURCES))
 

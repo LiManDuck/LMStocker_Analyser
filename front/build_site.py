@@ -35,7 +35,7 @@ except Exception:
 
 from front import desk
 from src.analysis.factor_report import write_json
-from src.analysis.research_signals import VARIANTS
+from src.analysis.research_signals import VARIANTS, MINUTE_KEYS, RALLY
 from src.data.history_fetcher import local_history, benchmark_series
 from config.stock_universe import symbol_for_code
 from front import catalog, replay, tiger
@@ -278,6 +278,9 @@ def main():
                  old_map.get(k,{}).get('version'))!=current_tag(k) and
                  not (k=='weak_to_strong' and old_map.get(k,{}).get('source')=='auction_live' and
                       not old_map[k].get('scan_version'))]
+        if RALLY in changes and RALLY not in old_map:
+            changes.remove(RALLY)
+            args.replay_days=max(args.replay_days,20)
         if changes:
             args.replay_days=max(args.replay_days,250,*(len(old_map.get(k,{}).get('history_dates',[])) for k in changes))
             logger.info('策略版本变化 %s，重算 %d 日并保留原始快照',changes,args.replay_days)
@@ -289,7 +292,7 @@ def main():
                 logger.warning('%s 分钟覆盖不足，保留上次完整选股及数据日',name)
                 names.remove(name)
                 del selections[name]
-    if not args.limit and {'offensive_intraday', 'index_rebound', 'bottom_surge'}.intersection(selections):
+    if not args.limit and set(MINUTE_KEYS).intersection(selections):
         from front.minute_charts import live as export_charts
         export_charts(data_root, selections, include_archives=bool(args.replay_days))
     quote_codes = set()
@@ -307,6 +310,8 @@ def main():
                 elif args.replay_days:
                     replay.save(directory,{d: payload for d,payload in daily.items() if d!=data_date})
                 sel = daily[data_date]
+                if name == RALLY and not args.require_today and data_date < datetime.now().date().isoformat():
+                    sel['source']='replay'
                 sel.update(display=cls.display, benchmark=gen._bench_payload())
             else:
                 sel = gen.build_selection(allow_fallback=False)

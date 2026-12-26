@@ -8,7 +8,7 @@ from front.study import pack
 from front.charts import intraday_payload, kline_payload
 from front.strategies.base import jsonable, stock_marks
 from src.analysis.factor_report import HORIZONS, write_json
-from src.analysis.research_signals import PULSE, RAIL, REBOUND, MINUTE_KEYS, WEAK, active_versions, describe, events
+from src.analysis.research_signals import PULSE, RAIL, RALLY, REBOUND, MINUTE_KEYS, WEAK, active_versions, describe, events
 from src.analysis.strategies.registry import get_strategy
 from src.data.history_fetcher import align_benchmark
 from src.data.observations import auctions, board_map, database, minute_series
@@ -77,6 +77,7 @@ def select(ctx, keys, day, replay_days=0, history_only=False, companion=None):
         market = minute_series(db, 'sh000300', day, max(5, replay_days+3)) if REBOUND in keys else {}
         legs = market_legs(market)
         minute_coverage = Counter()
+        rally_coverage = Counter()
         for code in ctx.universe_codes:
             h = ctx.history_map.get(code)
             if not h or not h.dates or not is_main_board_code(code):
@@ -87,7 +88,12 @@ def select(ctx, keys, day, replay_days=0, history_only=False, companion=None):
             for key, version in versions.items():
                 if not replay_days and h.dates[-1] != day:
                     continue
-                if dual and key==PULSE:
+                if key == RALLY:
+                    from src.analysis.strategies.volume_rally import series
+                    usable=series(code,h,minutes,dates)
+                    rally_coverage.update(usable.keys())
+                    found=events(key,version,code,h,minutes=usable)
+                elif dual and key==PULSE:
                     from src.analysis.strategies.offensive_intraday.short import dual_signals
                     found=dual_signals(code,h,minutes,version.tag,companion,calendar)
                 else:
@@ -132,7 +138,7 @@ def select(ctx, keys, day, replay_days=0, history_only=False, companion=None):
                         if version.style == 'tiger':
                             window = max(window, int(stock['values']['interval']) + 62)
                         stock["kline"] = kline_payload(h, window, (10,20,250) if key == RAIL else None)
-                        if key in MINUTE_KEYS:
+                        if key in MINUTE_KEYS and key != RALLY:
                             minutes = minute_series(db, code, d, 5)
                             stock["intraday"] = [intraday_payload(minutes[t], t)
                                                  for t in stock["values"]["window_dates"].split(",")]
@@ -149,7 +155,11 @@ def select(ctx, keys, day, replay_days=0, history_only=False, companion=None):
                     note = note.replace("当日量比", "昨日量比")
                     note += "。日线研究与早盘竞价快照分开记录。"
                 if key in MINUTE_KEYS:
-                    note += f"。{d} 完整分钟覆盖 {minute_coverage[d]} 只。"
+                    coverage = rally_coverage if key == RALLY else minute_coverage
+                    if key == RALLY:
+                        note += f"。{d} 分钟覆盖 {coverage[d]}/{len(ctx.universe_codes)} 只。"
+                    else:
+                        note += f"。{d} 完整分钟覆盖 {coverage[d]} 只。"
                     missing = key == REBOUND and (d not in market or len(market[d]["times"]) < 230
                                                   or market[d]["times"][-1] != "1500")
                     if missing:
@@ -158,7 +168,7 @@ def select(ctx, keys, day, replay_days=0, history_only=False, companion=None):
                     width=3 if version.style=='short' and version.config(key).pattern!='日内连续' else 1
                     pos=calendar.index(d)
                     span=calendar[max(0,pos-width+1):pos+1]
-                    thin=len(span)<width or any(minute_coverage[t]<.8*len(ctx.universe_codes) for t in span)
+                    thin=len(span)<width or any(coverage[t]<.8*len(ctx.universe_codes) for t in span)
                     if (thin or missing) and d != day:
                         del result[key][d]
                         continue
@@ -172,6 +182,8 @@ def select(ctx, keys, day, replay_days=0, history_only=False, companion=None):
                                       stocks=stocks, themes=aggregate(stocks, population if d == day else None),
                                       kind="selection", note=note, complete=not (thin or missing),
                                       source="daily" if d == day and not history_only else "replay")
+                if key == RALLY:
+                    result[key][d].update(coverage=coverage[d],universe=len(ctx.universe_codes))
     return result, themes
 
 
@@ -251,6 +263,8 @@ def follow(directory, ctx, calendar, display, day, *, recent_only=False):
             kept.append(d)
         manifest.append(dict(day=d,kind=kind,primary=primary,version=payload.get('version') or '旧版',
                              count=len(payload.get('stocks',[])),source=payload.get('source') or 'legacy'))
+        if payload.get('coverage') is not None:
+            manifest[-1].update(coverage=payload['coverage'],universe=payload['universe'])
         for rank,stock in enumerate(payload.get("stocks", []),1):
             code = stock["code"]
             if not is_main_board_code(code) or stock.get("is_historical"):
@@ -261,6 +275,8 @@ def follow(directory, ctx, calendar, display, day, *, recent_only=False):
             row = dict(day=d, code=code, name=stock.get("name",""), score=stock.get("score"),
                        rank=stock.get("rank") or rank, kind=kind, primary=primary, version=payload.get("version") or "旧版",
                        source=payload.get("source", "replay" if payload.get("recomputed") else "legacy"))
+            if payload.get('strategy') == RALLY:
+                row['detail']=stock.get('detail','')
             for field in ('rolling_rank','day_rank','rolling_score','day_score'):
                 if stock.get(field) is not None:
                     row[field]=stock[field]

@@ -10,7 +10,7 @@ import sqlite3
 import numpy as np
 
 from front.study import pack
-from src.analysis.research_signals import PULSE, REBOUND, SURGE
+from src.analysis.research_signals import PULSE, REBOUND, SURGE, RALLY
 from src.analysis.strategies.offensive_intraday import wave
 from src.analysis.strategies.offensive_intraday.config import OffensiveIntradayConfig
 from src.analysis.strategies.offensive_intraday.formula import rolling_mean, window_score
@@ -69,7 +69,15 @@ def export(directory,requested,history):
             dest=buckets[c[-2:]]
             days=historical_minutes(db,STOCK,c) if history else minute_series(db,c)
             for key,day,v in events:
-                if key in (PULSE,SURGE):
+                if key == RALLY:
+                    from src.analysis.strategies.volume_rally import extra_day, session
+                    bar=extra_day(c,day) if v.get('minute_source')=='extra' else days.get(day)
+                    data=session(bar)
+                    if data is not None:
+                        close,vol,avg=data
+                        dest[c+'@'+day+'@rally']=dict(times=bar['times'],close=close.tolist(),
+                            volume=vol.tolist(),yellow=np.where(avg>0,avg,None).tolist())
+                elif key in (PULSE,SURGE):
                     for t in v['window_dates'].split(','):
                         token=c+'@'+t
                         if t in days and token not in dest:
@@ -87,7 +95,7 @@ def export(directory,requested,history):
 
 def live(directory,selections,include_archives=False):
     requested=defaultdict(list)
-    for key in (PULSE,REBOUND,SURGE):
+    for key in (PULSE,REBOUND,SURGE,RALLY):
         if key not in selections:
             continue
         if key==PULSE:
@@ -99,7 +107,7 @@ def live(directory,selections,include_archives=False):
         for day,sel in snapshots:
             for s in sel.get('stocks',[]):
                 values=s.get('values') or {}
-                required=['window_dates'] if key in (PULSE,SURGE) else ['fall_start','trough','attack','finish']
+                required=['window_dates'] if key in (PULSE,SURGE,RALLY) else ['fall_start','trough','attack','finish']
                 if all(values.get(f) for f in required):
                     requested[s['code']].append((key,day,values))
     if requested:
@@ -116,6 +124,6 @@ if __name__=='__main__':
     for run in args.runs:
         with sqlite3.connect(f'file:{CACHE}/studies/{run}.sqlite3?mode=ro',uri=True) as db:
             for k,c,d,v in db.execute('SELECT strategy,code,day,details FROM signals'):
-                if k in (PULSE,REBOUND,SURGE):
+                if k in (PULSE,REBOUND,SURGE,RALLY):
                     groups[c].append((k,d,json.loads(v)))
     print('图表事件',export(args.out/'data',groups,args.history))

@@ -18,7 +18,7 @@ python -m front.build_site --offline --strategies daily --out ../LMStocker_front
 | 路径 | 作用 |
 |---|---|
 | `build_site.py`、`strategies/` | 解析策略、主板股票池和数据日，注入 RPS，合并元数据，复制模板 |
-| `desk.py`、`replay.py` | 十个主策略键的名单、主题、历史来源、分时双榜、变化矩阵与跟踪 |
+| `desk.py`、`replay.py` | 十一个主策略键的名单、主题、历史来源、分时双榜、变化矩阵与跟踪 |
 | `market.py`、`rotation.py`、`panorama.py` | 大盘、板块轮动、超买超卖、涨停概念、主升浪和历史标签 |
 | `study.py`、`catalog.py`、`tiger.py` | 通用逐笔与行情分片、版本参数以及 Tiger 60 日两分支研究 |
 | `charts.py`、`minute_charts.py` | 共享日线、近期和历史分钟切片、信号标记 |

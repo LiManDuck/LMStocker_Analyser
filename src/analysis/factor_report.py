@@ -107,6 +107,8 @@ def version_report(db, key, cfg, prices, calendar, memo, minute_reader=None, *, 
     train = [r["score"] for r in rows if PERIODS["train"][0] <= r["day"] < PERIODS["train"][1]]
     lo, hi = np.quantile(train, [.3, .7]).tolist() if train else (0., 0.)
     cuts = np.quantile(train, [.2,.4,.6,.8]).tolist() if train else []
+    if cfg.get('fixed_cuts'):
+        cuts=cfg['fixed_cuts']
     periods = {}
     for label, (start, end) in PERIODS.items():
         part = [r for r in rows if start <= r["day"] < end]
@@ -191,7 +193,7 @@ def report(path: Path, output: Path):
         else:
             selected, reason = choose(versions)
         write_json(output/key/"summary.json", dict(meta, run=path.stem, strategy=key,
-                   start=calendar[0], end=calendar[-1], periods=PERIODS, cost=COST,
+                   start=meta.get("signal_start",calendar[0]), end=calendar[-1], periods=PERIODS, cost=COST,
                    versions=versions, selected=selected["tag"], reason=reason))
     write_json(output/"names.json", stocks)
     db.close()

@@ -115,6 +115,7 @@ function createEvidence({make,select,table,tr,esc,num,pc,ensureChart}) {
       }
       note.textContent=(key?'按当前已选样本的数值分位分组，缺值 '+(selected.length-values.length)+' 笔。仅描述样本内关联，未重新选股。':
         v.previewCuts?'近期无训练段，借用同版本历史分钟抽样训练段切点，指数使用 ETF 代理，仅作分层观察。':
+        v.fixed_cuts?'按预设强度边界分组，同分不拆。':
         limits.length?'按训练期固定切点从低到高分组，同分不拆。':'训练样本不足，仅报告原始名次。')+
         '表中切点显示三位小数，实际使用原值。'+(short?'触板按三日完整窗口，净收益只计已退出。超额对照沪深 300 从买入日开盘到退出日收盘，盘中退出有时点差。':'胜率按扣费后正收益计算。');
       body.replaceChildren();

@@ -6,7 +6,7 @@
 
 本仓研究沪深主板股票在出现量价信号后的走势。所有策略的选股、排名、历史回测和后续跟踪仅覆盖沪市 60xxxx、深市 00xxxx 的主板股票。行情采集可覆盖其他市场，沪深 300 作为默认基准。
 
-[策略总表](docs/strategies/README.md) 收录各策略说明和逐版报告。十个主策略按日更新，两个 Tiger 变体归在同一分类，19 项移植和 5 项 Astra 在正式站按来源折叠。日更跳过参考。先看 [文档导航](docs/README.md)、[前排与分档复核](docs/research/rank-p5-20261216/README.md)、[研究报告与失效案例](docs/spec/factor_study.md)、[数据来源与可选权限](docs/spec/data_sources.md)、[运行手册](docs/spec/scripts.md) 和 [前端复盘方法](docs/spec/frontend.md)。本轮已经查看过 2026 年走势，复查结果仅代表历史观察。
+[策略总表](docs/strategies/README.md) 收录各策略说明和逐版报告。十一个主策略按日更新，两个 Tiger 变体归在同一分类，19 项移植和 5 项 Astra 在正式站按来源折叠。日更跳过参考。先看 [文档导航](docs/README.md)、[前排与分档复核](docs/research/rank-p5-20261216/README.md)、[研究报告与失效案例](docs/spec/factor_study.md)、[数据来源与可选权限](docs/spec/data_sources.md)、[运行手册](docs/spec/scripts.md) 和 [前端复盘方法](docs/spec/frontend.md)。本轮已经查看过 2026 年走势，复查结果仅代表历史观察。
 
 竞价弱转强以信号当天开盘为模拟买点，其余策略以信号日后首个交易日开盘为模拟买点，买入次日才能卖出。旧批次保留原计算方法。见[分时研究和次日重算](docs/research/minute-20261216/README.md)。历史分钟库为 `cache/minute_history.sqlite3`，近期为 `cache/observations.sqlite3`。来源、取数与复用示例见[分钟数据](docs/spec/data_sources.md#历史分钟档案)。
 
@@ -31,6 +31,7 @@
 | weak_to_strong | 弱转强(竞价) | 昨日阴线、近期涨停和今日高开，日线研究与早盘竞价快照单列 |
 | offensive_intraday | 进攻型分时 | [三分钟量价波](docs/strategies/core/offensive_intraday/README.md)逐波核对量能和回吐。W1 当天、W3 三日分榜，附 5 / 10 日封板筛选 |
 | index_rebound | 止跌后进攻 | 指数加速下跌时横住，确认企稳后量价加速，过滤金融与石油权重 |
+| volume_rally | [放量急拉](docs/strategies/core/volume_rally/README.md) | 急拉放量后持续站上黄线，按强度排位 |
 | bottom_surge | 底部放量异动 | 天量突破与一分钟陡升，按概念跟踪 |
 | bottom_volume_board | 底部爆量首板 | 底部爆量涨停首板+量能不萎缩+不破首板开盘+震荡未加速，观察量能维持与低点抬升 |
 
@@ -83,8 +84,8 @@ python -m scripts.data.sync_market_data --days 6
 # 已有日线与历史分片时，可在对应策略上重建回放。会写正式目录与本机选股库
 python -m front.build_site --offline --strategies railroad_strategy --replay-days 250 --out ../LMStocker_front
 
-# 9:25 弱转强竞价扫描（写入前端并部署）
-python -m scripts.daily.run_weak_auction --deploy
+# 9:25 弱转强竞价扫描（写入、发信并部署）
+python -m scripts.daily.run_weak_auction --deploy --email
 
 # 一键日更 + QQ邮箱日报（依赖 .env 的 EMAIL_ADDRESS / EMAIL_PASSWORD）
 python -m scripts.daily.run_daily_update --deploy --email
@@ -92,7 +93,7 @@ python -m scripts.daily.run_daily_update --deploy --email
 
 本机 **LaunchAgents** 通过相对符号链接 `script -> scripts` 运行下列命令。保留该链接以兼容原排程。
 
-- 工作日 09:25 执行 `python -m script.daily.run_weak_auction --deploy`
+- 工作日 09:25 执行 `python -m script.daily.run_weak_auction --deploy --email`
 - 工作日 16:00 执行 `python -m script.daily.run_daily_update --deploy --email`
 
 plist 位于 `~/Library/LaunchAgents/com.lmstocker.weakauction.plist` / `com.lmstocker.daily.plist`，
@@ -216,7 +217,7 @@ python -m front.build_site --strategies daily --universe main_board --out /Users
 python -m front.build_site --strategies tiger_capture --universe main_board
 ```
 
-站点元数据包括 10 个主策略键、19 个移植策略和 5 个 Astra 研究。Astra 仅展示研究与导入的历史结果。主策略可对照参数版本、观察期、强度分层、月度表现和逐笔 K 线。普通跟踪采用信号收盘价，研究采用参考开盘价。详见 [生成器说明](front/README.md)。
+站点元数据包括 11 个主策略键、19 个移植策略和 5 个 Astra 研究。Astra 仅展示研究与导入的历史结果。主策略可对照参数版本、观察期、强度分层、月度表现和逐笔 K 线。普通跟踪采用信号收盘价，研究采用参考开盘价。详见 [生成器说明](front/README.md)。
 
 ## 技术栈
 

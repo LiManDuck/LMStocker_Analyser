@@ -9,12 +9,13 @@ import numpy as np
 
 from scripts.study.run_factor_study import snapshot, STUDIES
 from scripts.study.run_reference_study import from_snapshot
-from src.analysis.research_signals import (VARIANTS, PROB, BOTTOM, REGIME, RAIL, WEAK, REBOUND, SURGE, events)
+from src.analysis.research_signals import (VARIANTS, PROB, BOTTOM, REGIME, RAIL, WEAK, REBOUND, SURGE, RALLY, events)
 from src.analysis.factor_report import report
 from src.data.history_fetcher import StockHistory
 from src.data.observations import auctions, database, minute_series
 
 GRID = {
+    RALLY: ('V1',[('volume_ratio','放量倍数',[2.5,3.])]),
     SURGE: ('M1',[('peak_multiple','最大量倍数',[1.5,2.,3.]),('min_angle','分钟角度',[75.,82.,85.]),('low_max_pct','底部距离',[15.,40.])]),
     PROB: ('R2a', [('threshold','三态调和下限',[46.,52.,55.]), ('floor','单项下限',[30.,45.])]),
     BOTTOM: ('v3a', [('vol_mult','首板量倍数',[2.,2.5,4.]),('bottom_pos_max','底部位置上限',[.4,.8])]),
@@ -131,7 +132,10 @@ def launch(mode,run,base):
     path=STUDIES/(run+'.sqlite3')
     if path.exists():
         raise FileExistsError('批次已存在，请另取名称')
-    if mode in ('conditional','balanced'):
+    if mode=='rally':
+        path.parent.mkdir(parents=True,exist_ok=True)
+        snapshot(path,[RALLY],grid={RALLY:variations(RALLY)},signal_days=20)
+    elif mode in ('conditional','balanced'):
         snapshot(path, [PROB], grid={PROB: balanced_grid() if mode=='balanced' else conditional_grid()})
         with sqlite3.connect(path) as db:
             metadata(db, rank_first=True)
@@ -147,7 +151,7 @@ def launch(mode,run,base):
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('mode',choices=['daily','conditional','balanced','auction','minutes','archive'])
+    ap.add_argument('mode',choices=['daily','conditional','balanced','auction','minutes','archive','rally'])
     ap.add_argument('--run',required=True)
     ap.add_argument('--base',default='daily-grid-20261221')
     args=ap.parse_args()

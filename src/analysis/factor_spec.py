@@ -5,6 +5,7 @@ from dataclasses import asdict
 from functools import lru_cache
 
 RAW_SCORE = {
+    'volume_rally': '急拉涨幅35、速度15、放量25、均价抬升15、最小均价溢价10，分项封顶',
     'bottom_surge': '量能、分钟速度和低位加权，权重见筛选快照',
     'bottom_volume_board': '首板放量倍数', 'market_regime_strategy': '多窗口加权贡献 × 100',
     'railroad_strategy': 'RPS120 + RPS250', 'weak_to_strong': '近十日涨停次数',

@@ -158,7 +158,7 @@ function createPanorama({$,make,select,search,table,tr,metric,esc,num,pc,unpack,
     const box=make('details','panel history-aggregation'),bar=make('div','toolbar'),body=make('div'),note=make('p','caption');
     const span=select('聚合交易日',[['14','近 14 个交易日'],['30','近 30 个交易日']],'14');
     const rank=select('聚合分时榜',[['day','当天强度'],['rolling','近三日强度']],'day');
-    box.open=['bottom_surge','bottom_volume_board'].includes(meta.name);
+    box.open=['bottom_surge','bottom_volume_board','volume_rally'].includes(meta.name);
     bar.append(span,...(meta.name===pulse?[rank]:[]),note);
     box.append(make('summary','chart-title','历史选股 · 概念跟踪'),bar,body,disclaimer(d));
     host.replaceChildren(box);

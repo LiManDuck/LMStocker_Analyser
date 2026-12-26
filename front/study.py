@@ -35,7 +35,12 @@ def export(run, out, price_run=None):
             if not (source/"index.json").exists() or any(not (source/"quotes"/(s+".bin")).exists() for s in shards):
                 raise ValueError("共用的行情分片缺失")
         else:
-            for code, blob in db.execute("SELECT code,body FROM prices"):
+            # 独立短期研究只发布有逐笔信号的股票切片，完整股票池仍冻结于本地。
+            limited=db.execute("SELECT 1 FROM meta WHERE key='signal_start'").fetchone()
+            query="SELECT code,body FROM prices"
+            if limited:
+                query+=" WHERE code='index' OR code IN (SELECT DISTINCT code FROM signals)"
+            for code, blob in db.execute(query):
                 dates, op, high, low, close, volume = json.loads(zlib.decompress(blob))
                 if code == "index":
                     write_json(out / "index.json", {"dates": dates, "close": close, "name": "沪深300"})
@@ -48,6 +53,8 @@ def export(run, out, price_run=None):
         for summary in root.glob("*/summary.json"):
             key = summary.parent.name
             result = json.loads(summary.read_text())
+            if result.get('signal_start') and result.get('coverage'):
+                result.update(minute_dates=[result['start'],result['end']],minute_days=sum(result['coverage'].values()))
             if price_run:
                 result["price_run"] = price_run
             if key in cases:

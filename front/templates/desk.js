@@ -470,7 +470,7 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
     return '<div class="panel"><div class="chart-title">前排与评分可靠性 · 固定 5 日</div>'+
       table(['名次 / 原始分','有效日','样本','盈利','胜率','Wilson 95%','中位数','下十分位','提示'],rows)+
       '<p class="caption">前三胜率按 20 个交易日分块重采样的 95% 区间为 '+ci(r.three.block)+
-      '。逐笔区间未校正同日相关。'+(cuts.length?'按训练期 20%、40%、60%、80% 分位固定边界。同分不拆档，5 档最高，留空表示无样本。':'训练期无可用分数，暂不划档。')+'</p></div>';
+      '。逐笔区间未校正同日相关。'+(v.fixed_cuts?'按预设强度边界分档，同分不拆，5 档最高。':cuts.length?'按训练期 20%、40%、60%、80% 分位固定边界。同分不拆档，5 档最高，留空表示无样本。':'训练期无可用分数，暂不划档。')+'</p></div>';
   }
 
   const paramLabel={
@@ -752,8 +752,8 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
       });
       const bands=sample.bands.map((g,i)=>tr([['低分','中分','高分'][i],g.n,pc(g.mean),pc(g.excess),pc(g.peak),pc(g.trough),pc(g.win)]));
       summary.innerHTML=(data.minute_source?'<p class="note">'+esc(data.minute_source)+' · '+esc(data.minute_dates.join(' 至 '))+
-        ' · '+data.minute+' 只 · '+data.minute_days+' 个股日。'+(run===meta.sample_study?'抽样池内排名，ETF 与指数存在跟踪差异。':'短窗口内未到期交易不计胜率。')+'</p>':'')+
-        '<p class="caption">'+esc(from||data.start)+' 至 '+esc(to==='9999'?data.end:to+' 前')+
+        ' · '+(data.coverage?'主板池 '+data.universe:data.minute)+' 只 · '+data.minute_days+' 个股日。'+(run===meta.sample_study?'抽样池内排名，ETF 与指数存在跟踪差异。':'短窗口内未到期交易不计胜率。')+'</p>':'')+
+        '<p class="caption">'+esc(data.signal_start&&from<data.signal_start&&to>data.signal_start?data.signal_start:from||data.start)+' 至 '+esc(to==='9999'?data.end:to+' 前')+
         ' · '+(same?'信号当天开盘':'信号次日开盘')+'买入，最早下一交易日可卖。净收益 =（第 '+n+' 个后续交易日收盘 ÷ 买入价 − 1）× 100%'+
         ' · 期末扣 '+num(data.cost)+'% 往返成本 · 沪深 300 同期对照</p>'+
         '<div class="cards">'+metric('完整观察',visible.n+' <small>/ '+sample.signals+'</small>')+

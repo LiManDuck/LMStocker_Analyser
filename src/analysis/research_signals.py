@@ -29,7 +29,8 @@ WEAK = "weak_to_strong"
 PULSE = "offensive_intraday"
 REBOUND = "index_rebound"
 SURGE = 'bottom_surge'
-MINUTE_KEYS = (PULSE, REBOUND, SURGE)
+RALLY = 'volume_rally'
+MINUTE_KEYS = (PULSE, REBOUND, SURGE, RALLY)
 PROB = "conditional_strength"
 
 
@@ -58,6 +59,7 @@ class Variant:
 
 
 VARIANTS = {
+    RALLY: [Variant('V1','1–5 分钟上涨 ≥3%，均量 ≥此前 20 分钟的 2 倍，黄线抬升后回撤 <1%，自首根拉升分钟收盘起始终站上黄线')],
     SURGE: [Variant('M1','昨收距前60日低点≤25%，量≥前30日最大量2.5倍，一分钟角度>80°，单位为0.2个百分点/分')],
     CAP: [
         Variant("v4", "双板间隔 10–90 日，B/A 量 ≥ 1.5，破位容差 2%"),
@@ -321,6 +323,9 @@ def events(key, version, code, h, bench=None, lookup=None, minutes=None, auction
         from .strategies.offensive_intraday.short import signals
         return signals(code,h,minutes,version.tag)
     cfg = version.config(key)
+    if key == RALLY:
+        from .strategies.volume_rally import signals
+        return signals(code,h,minutes,cfg)
     if key == SURGE:
         from .strategies.bottom_surge import signals
         return signals(code,h,minutes,cfg)
@@ -373,6 +378,9 @@ def local_events(strategy, version, code, history, benchmark, recent=False, cale
                 minutes = minute_series(db, code, history.dates[-1], 5 if recent else None)
             else:
                 auction = dict(db.execute("SELECT day,volume FROM auction WHERE code=?", (code,)))
+    if key == RALLY:
+        from .strategies.volume_rally import series
+        minutes=series(code,history,minutes,history.dates[-1:] if recent else history.dates)
     return events(key, version, code, history, benchmark, getattr(strategy, "_rps_lookup", None),
                   minutes, auction, legs, calendar=calendar)
 
@@ -429,6 +437,10 @@ def describe(key, v):
         return (f"指数 {v['fall_start']}–{v['trough']} 跌 {v['index_drop']}%，个股 {v['stock_hold']:+.2f}% · "
                 f"{v['confirm']} 止跌确认 · {v['attack']}–{v['finish']} 拉升 {v['attack_gain']}% · "
                 f"斜率 {v['attack_slope']}%/分 · 量比 {v['attack_volume']}")
+    if key == RALLY:
+        clock=lambda t:t[:2]+':'+t[2:]
+        return (f"{clock(v['base_time'])}–{clock(v['finish'])} +{v['gain']:.2f}% · {v['ratio']:.2f} 倍量 · "
+                f"黄线上移 {v['yellow_gain']:.2f}% · 最大回撤 {v['yellow_draw']:.3f}%")
     if key == SURGE:
         return (f"前 {v['volume_days']} 日最大量的 {v['peak_multiple']:.2f} 倍 · "
                 f"{v['attack']}–{v['finish']} 拉升 {v['minute_gain']:.2f}% · {v['angle']:.2f}°")

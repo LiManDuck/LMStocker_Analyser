@@ -171,10 +171,11 @@ function createReview({panorama,make,select,search,table,tr,metric,menuLink,pc,f
       const panel=make('section','panel','<div class="chart-title">'+esc(day)+'　'+esc(source(f))+' · '+rows.length+' 只</div>');
       panel.append(judge,seals,make('p','caption',f.source==='frozen'?'按冻结研究中该版的当日原排名，最多保留前十。只更新后续行情。':
         f.source==='auction_live'?'09:25 原始竞价快照。可切换记录来源查看同日收盘版本。':
+        f.coverage!=null?'分钟覆盖 '+f.coverage+' / '+f.universe+' 只。点击股票查看急拉时点、分时黄线与后续 K 线。':
         f.kind==='replay'?'使用该版本回放历史交易日，保留当时可用的价格与排名。':'保留原选股日的版本与排名。'));
-      panel.append(make('div','',table(['排名','股票','得分',...(opening?['信号开盘','当日浮盈']:[]),'信号收盘','更新至','最新收盘','截至该日','1 日','3 日','5 日','10 日','20 日'],
+      panel.append(make('div','',table(['排名','股票','得分',...(f.coverage!=null?['最强急拉段']:[]),...(opening?['信号开盘','当日浮盈']:[]),'信号收盘','更新至','最新收盘','截至该日','1 日','3 日','5 日','10 日','20 日'],
         rows.map((r,i)=>tr([r.rank,'<button class="stock-link" data-i="'+i+'">'+esc(r.name)+' '+esc(r.code)+' ↗</button>',fmt(r.score),
-          ...(opening?[fmt(r.signal_open),pc(r.session)]:[]),fmt(r.signal_close),esc(r.as_of||data.day),fmt(r.current_close),...[ 'latest',1,3,5,10,20].map(k=>pc(r[k]))])),'当天没有入选股票')));
+          ...(f.coverage!=null?[esc(r.detail||'—')]:[]),...(opening?[fmt(r.signal_open),pc(r.session)]:[]),fmt(r.signal_close),esc(r.as_of||data.day),fmt(r.current_close),...[ 'latest',1,3,5,10,20].map(k=>pc(r[k]))])),'当天没有入选股票')));
       panel.onclick=e=>{const b=e.target.closest('[data-i]');if(b)inspect(rows[b.dataset.i],null);};
       const aggregation=make('div');
       body.replaceChildren(...(rows.length?[make('div','cards',stats(rows))]:[]),panel,aggregation);

@@ -2,9 +2,23 @@
 
 在分析仓根目录执行。脚本使用项目当前 Python 环境，静态站默认写入同级 LMStocker_front。未指定部署和邮件选项时无需 Cloudflare 或 SMTP 账号。
 
+## 放量急拉回放
+
+在已有日线、沪深 300 和近期分钟缓存上执行。首次构建该策略补 20 日，以后日更跟随主策略。下面的补充下载只用于 [2026 年 11 月和 12 月快照](data_sources.md)，依赖 PyArrow。历史批次已冻结，复跑需改用未占用的批次名。按顺序导出研究、追加参数、再构建站点。
+
+```bash
+PYTHONPATH=cache/study_lib python -m scripts.data.import_rally_minutes --fetch
+python -m scripts.study.run_strategy_grid rally --run "$NEW_RUN"
+python -m front.study "$NEW_RUN"
+python -m front.catalog
+python -m front.build_site --offline --strategies volume_rally --replay-days 20
+```
+
 ## 定时运行与异常排查
 
-本机 LaunchAgents 在工作日 09:25 执行 `python -m script.daily.run_weak_auction --deploy`，16:00 执行 `python -m script.daily.run_daily_update --deploy --email`。旧路径 `script` 为指向 `scripts` 的相对符号链接。两个任务均将分析仓根目录设为 `WorkingDirectory`。`ProgramArguments` 按解释器绝对路径、`-m`、模块名及各选项逐项存放，`RunAtLoad` 为 false。源码见 [scripts/daily/](../../scripts/daily/)。工作日排程没有交易所休市日校验。下面的命令只检查状态。
+本机 LaunchAgents 在工作日 09:25 执行 `python -m script.daily.run_weak_auction --deploy --email`，16:00 执行 `python -m script.daily.run_daily_update --deploy --email`。旧路径 `script` 为指向 `scripts` 的相对符号链接。两个任务均将分析仓根目录设为 `WorkingDirectory`。`ProgramArguments` 按解释器绝对路径、`-m`、模块名及各选项逐项存放，`RunAtLoad` 为 false。源码见 [scripts/daily/](../../scripts/daily/)。工作日排程没有交易所休市日校验。下面的命令只检查状态。
+
+竞价写入通过校验的快照后，--email 直接使用本次结果发给任务环境 TO_EMAIL 指定的两位收件人，随后发布页面。空选日会发送筛选各步数量，量来源列明盘前和 09:30 代理。过期、覆盖不达标、--dry-run 均不发结果。SMTP 部分拒收时任务标记失败，仍尝试部署。检查日志时分别核实竞价邮件提交和 Worker 版本，前者不能证明对端已进收件箱。
 
 ```bash
 launchctl print "gui/$(id -u)/com.lmstocker.daily"
@@ -136,7 +150,7 @@ python -m scripts.daily.run_weak_auction --dry-run
 
 ## 第二轮更新
 
-见[完整脚本清单](../脚本索引.md)。日更调用 `--strategies daily`，默认十项，`--skip-minute` 跳过三项分时。参考组不选股、不重算、不写入日报。下班后采集使用 `--require-today`，行情不是上海当天日期会停止发布。`--skip-history` 将前端行情构建改为离线，主表与市场采集仍会执行，日期需另行核验。09:25 只读本地前收盘日线，报价迟到时在竞价窗口最多取四次，候选盘前量记入 `auction_open`，来源为 `snapshot`。清空结果和行情缺失分开，后者保留旧版。两条任务共用 scripts/daily/publish_site.py，部署使用原环境，Node 目录加入 PATH，超时 600 秒。站点为[正式 Worker](https://tocker-front.limanduck.workers.dev/)。
+见[完整脚本清单](../脚本索引.md)。日更调用 `--strategies daily`，默认十一项，`--skip-minute` 跳过四项分时。参考组不选股、不重算、不写入日报。下班后采集使用 `--require-today`，行情不是上海当天日期会停止发布。`--skip-history` 将前端行情构建改为离线，主表与市场采集仍会执行，日期需另行核验。09:25 只读本地前收盘日线，报价迟到时在竞价窗口最多取四次，候选盘前量记入 `auction_open`，来源为 `snapshot`。清空结果和行情缺失分开，后者保留旧版。两条任务共用 scripts/daily/publish_site.py，部署使用原环境，Node 目录加入 PATH，超时 600 秒。站点为[正式 Worker](https://tocker-front.limanduck.workers.dev/)。
 
 ### 人工研究命令
 
@@ -210,7 +224,7 @@ python -m front.minute_charts --runs minute-recent-20261216
 python -m front.build_site --offline --require-today --strategies daily --replay-days 120 --replay-reference-days 120 --history-display 30 --top 40 --out ../LMStocker_front
 ```
 
-`--replay-days` 按策略版本更新独立回放包，保留真实快照。上述手工命令含三项分时，须先准备收盘分钟数据。回放窗口内每个交易日完整分钟覆盖需达到股票池的 80%，止跌后进攻还要求完整的沪深 300 分钟线。历史研究中的 ETF 代理不混入近期回放。`--replay-reference-days` 仅显式导入既有研究版本的排名，不启用参考策略自动选股。`--history-display` 控制命中变化矩阵的长度。早盘只合并竞价快照，保留上个收盘截止日，收盘后再更新价格和同日收盘记录。
+`--replay-days` 按策略版本更新独立回放包，保留真实快照。上述手工命令含四项分时，须先准备收盘分钟数据。回放窗口内每个交易日完整分钟覆盖需达到股票池的 80%，止跌后进攻还要求完整的沪深 300 分钟线。历史研究中的 ETF 代理不混入近期回放。`--replay-reference-days` 仅显式导入既有研究版本的排名，不启用参考策略自动选股。`--history-display` 控制命中变化矩阵的长度。早盘只合并竞价快照，保留上个收盘截止日，收盘后再更新价格和同日收盘记录。
 
 ## 策略参数归档
 
