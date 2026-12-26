@@ -9,7 +9,7 @@
 
 用法：
   python -m scripts.daily.run_weak_auction               # 选股并写前端 data（不部署）
-  python -m scripts.daily.run_weak_auction --deploy      # 写数据后另外部署到 Cloudflare
+  python -m scripts.daily.run_weak_auction --deploy --email  # 写入后发竞价名单并部署
   python -m scripts.daily.run_weak_auction --dry-run     # 只打印，不写文件
 
 时效依赖报价及历史首笔量可用性。早盘成交量和 09:30 首笔量均保留来源，不能保证在连续竞价前完成。
@@ -194,6 +194,7 @@ def main():
     ap.add_argument('--universe', default='main_board')
     ap.add_argument('--out', default=FRONT_DIR)
     ap.add_argument('--deploy', action='store_true')
+    ap.add_argument('--email', action='store_true', help='写入有效竞价结果后发信，零命中也通知')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--history-count', type=int, default=800)
     args = ap.parse_args()
@@ -235,6 +236,7 @@ def main():
         return 1
     # 1) 用日K历史预筛：前期强 + 昨日绿线
     pre = []
+    strong = 0
     for c in codes:
         h = hist_map.get(c)
         if h is None or not h.dates or h.dates[-1] != previous_day:
@@ -249,6 +251,7 @@ def main():
         c10 = _count_limit_up(flags, n - 1, cfg.win2_days)
         if not ((c5 >= cfg.win1_min) or (c10 >= cfg.win2_min)):
             continue
+        strong += 1
         if cfg.require_green_y and not (closes[-1] < opens[-1]):
             continue
         pre.append((c, c5, c10))
@@ -292,7 +295,7 @@ def main():
     # 2b) 竞价量比 = 今日 09:30 竞价量 / 前 N 日 09:30 竞价均量（腾讯 day/query）
     av_map = _auction_ratio_map([p[0] for p in pending], cfg)
     picks = []
-    observed = 0
+    observed = preopen_count = 0
     for c, c5, c10, q, open_up in pending:
         info = av_map.get(c) or {}
         previous = dict(info.get("prev") or [])
@@ -311,6 +314,7 @@ def main():
         if avg_vol <= 0:
             continue
         observed += 1
+        preopen_count += int(preopen)
         vr = today_vol / avg_vol
         if vr < cfg.vol_ratio:
             continue
@@ -372,13 +376,20 @@ def main():
         bench = {'name': '沪深300', 'dates': [str(x) for x in bench_dates[-n:]],
                  'close': [round(float(x), 3) for x in bench_closes[-n:]]}
 
+    funnel = dict(pool=len(codes), strong=strong, green=len(pre), quoted=len(quotes) if pre else 0,
+                  gap=len(pending), observed=observed, preopen=preopen_count, proxy=observed-preopen_count,
+                  passed=len(stocks), min_gap=cfg.open_up_pct, min_ratio=cfg.vol_ratio)
+    note = (f"主板 {len(codes)} 只 → 前期强 {strong} → 昨收阴线 {len(pre)} → 有效报价 {funnel['quoted']} "
+            f"→ 高开 ≥{cfg.open_up_pct:g}% 且未封板 {len(pending)} → 可算量比 {observed} "
+            f"→ 量比 ≥{cfg.vol_ratio:g} 倍 {len(stocks)}。"
+            f"盘前快照 {preopen_count}，09:30 首笔代理 {observed-preopen_count}，分母为前期首笔均量。")
+    log.info('%s', note)
     sel = {
         'strategy': 'weak_to_strong', 'display': '弱转强(竞价)',
         'scan_date': today, 'count': len(stocks), 'stocks': stocks,
         'expected_previous_day': expected, 'actual_previous_day': previous_day,
         'kind': 'selection', 'benchmark': bench, 'source': 'auction_live', 'version': '竞价 v3',
-        'note': (f"腾讯盘前快照或 09:30 首笔量代理。有效报价 {len(quotes)}/{len(probe)}，"
-                 f"高开量比覆盖 {observed}/{len(pending)}。量比相对前期首笔均量。"),
+        'note': note, 'funnel': funnel,
         'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
     }
     if args.dry_run:
@@ -417,9 +428,18 @@ def main():
     write_json(site_path, site)
     log.info('已写入 %s（%d 只）', sdir, len(stocks))
 
-    if args.deploy:
-        return 0 if deploy(args.out,log) else 1
-    return 0
+    # 发本次已落盘的竞价快照，避免部署等待或从站点读到旧的收盘结果。
+    mailed = True
+    if args.email:
+        try:
+            from src.notification.daily_digest import send_auction_digest
+            mailed = send_auction_digest(sel)
+        except Exception:
+            log.exception('竞价邮件异常')
+            mailed = False
+        log.info('竞价邮件%s，%s 共 %d 只', '已提交' if mailed else '发送失败', today, len(stocks))
+    published = not args.deploy or deploy(args.out,log)
+    return 0 if mailed and published else 1
 
 
 if __name__ == '__main__':

@@ -680,7 +680,10 @@ class EmailSender:
                 logger.info("正在登录邮箱...")
                 server.login(self.config['email'], self.config['password'])
                 logger.info("正在发送邮件...")
-                server.send_message(msg)
+                refused = server.send_message(msg)
+                if refused:
+                    logger.error('SMTP 拒收 %d 位收件人，未全部送达', len(refused))
+                    return False
                 logger.info(f"邮件发送成功 -> {', '.join(to_emails)}")
                 return True
             finally:

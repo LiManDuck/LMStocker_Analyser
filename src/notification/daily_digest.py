@@ -76,3 +76,33 @@ def send_daily_digest(front_dir: str = '/Users/a1-6/code/LMStocker_front',
     except Exception as e:
         log.error('邮件发送失败: %s', e)
         return False
+
+
+def send_auction_digest(selection: dict) -> bool:
+    """只使用已通过日期、报价与量比覆盖检查的本次竞价名单。"""
+    from html import escape
+    if selection.get('source') != 'auction_live' or selection.get('strategy') != 'weak_to_strong':
+        raise ValueError('需要竞价弱转强快照')
+    day = escape(selection['scan_date'])
+    stocks = selection['stocks']
+    title = f"竞价弱转强 · {day} · {len(stocks)} 只"
+    body = [f'<h2>{title}</h2><p>生成于 {escape(selection["generated_at"])} · {escape(selection["version"])}</p>',
+            f'<p>{escape(selection["note"])}</p>']
+    if stocks:
+        body.append('<table cellpadding="6" cellspacing="0" border="1"><tr>'
+                    '<th>排名</th><th>股票</th><th>开盘价</th><th>高开</th><th>量比</th>'
+                    '<th>得分</th><th>报价时刻</th><th>量来源</th></tr>')
+        for stock in stocks:
+            v = stock['values']
+            time = v['quote_time'][8:14]
+            body.append(f'<tr><td>{stock["rank"]}</td><td>{escape(stock["name"])} {escape(stock["code"])}</td>'
+                        f'<td>{stock["price"]:.2f}</td><td>+{v["open_up_pct"]:.2f}%</td>'
+                        f'<td>{v["vol_ratio"]:.2f} 倍</td><td>{stock["score"]:.2f}</td>'
+                        f'<td>{escape(time[:2]+":"+time[2:4]+":"+time[4:])}</td>'
+                        f'<td>{escape(v["volume_source"])}</td></tr>')
+        body.append('</table>')
+    else:
+        body.append('<p>本次筛选已完成，没有股票满足全部条件。</p>')
+    link = 'https://tocker-front.limanduck.workers.dev/#/weak_to_strong/history/' + day
+    body.append(f'<p><a href="{link}">查看当日竞价记录</a>（页面稍后同步）</p>')
+    return bool(EmailSender(dict(EMAIL_CONFIG))._send_email(title, ''.join(body), attachments=None))

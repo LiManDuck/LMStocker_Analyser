@@ -51,7 +51,7 @@ class ScriptLayoutTest(unittest.TestCase):
 
     def test_launch_agent_entrypoints(self):
         for task, flags in [('run_daily_update', ['--deploy', '--email']),
-                            ('run_weak_auction', ['--deploy'])]:
+                            ('run_weak_auction', ['--deploy', '--email'])]:
             with self.subTest(task=task):
                 self.assertFalse((ROOT / (task + '.py')).exists())
                 for package in ('script', 'scripts'):

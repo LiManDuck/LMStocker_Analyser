@@ -197,7 +197,8 @@ class ResearchTests(unittest.TestCase):
             archive = root/'weak_to_strong/history/2026-12-16.json'
             path = root/'observations.db'
             with (
-                patch('sys.argv',['auction','--out',temp]),
+                patch('sys.argv',['auction','--out',temp,'--email']),
+                patch('src.notification.daily_digest.send_auction_digest',return_value=True) as mail,
                 patch('front.build_site.load_universe',return_value=[dict(code='600001',name='模拟')]),
                 patch('front.build_site.load_benchmark',return_value=(h.closes,h.dates)) as benchmark,
                 patch('src.data.history_fetcher.local_history',return_value=h),
@@ -210,6 +211,11 @@ class ResearchTests(unittest.TestCase):
                 patch.object(auction,'deploy') as publish
             ):
                 self.assertEqual(auction.main(),0)
+                mail.assert_called_once()
+                self.assertEqual(mail.call_args.args[0]['funnel']['preopen'],1)
+                with patch('sys.argv',['auction','--out',temp,'--email','--dry-run']):
+                    self.assertEqual(auction.main(),0)
+                mail.assert_called_once()
                 before = archive.read_bytes()
                 self.assertEqual(json.loads(before)['expected_previous_day'],'2026-12-15')
                 benchmark.return_value = (h.closes[:-1], h.dates[:-1])
@@ -227,9 +233,13 @@ class ResearchTests(unittest.TestCase):
                 q['time']='20261215092503'
                 self.assertEqual(auction.main(),1)
                 self.assertEqual(archive.read_bytes(),before)
+                mail.assert_called_once()
                 q['time']='20261216093100'
                 self.assertEqual(auction.main(),0)
                 self.assertEqual(json.loads(archive.read_bytes())['count'],0)
+                self.assertEqual(mail.call_count,2)
+                self.assertEqual(mail.call_args.args[0]['count'],0)
+                self.assertEqual(mail.call_args.args[0]['funnel']['proxy'],1)
                 self.assertEqual(next((root/'weak_to_strong/archive').glob('*.json')).read_bytes(),before)
                 publish.assert_not_called()
 
