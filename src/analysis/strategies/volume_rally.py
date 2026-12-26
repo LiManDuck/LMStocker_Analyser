@@ -1,4 +1,4 @@
-"""放量急拉 V1。分钟线按结束时刻记录，收盘才可确认。"""
+"""放量急拉 V2。分钟线按结束时刻记录，收盘才可确认。"""
 from dataclasses import dataclass
 import json
 import zlib
@@ -18,7 +18,8 @@ MINUTES = dict(zip(TIMES,CLOCK))
 @dataclass(frozen=True)
 class RallyConfig:
     minutes: int = 5
-    gain_pct: float = 3.
+    gain_pct: float = 4.5
+    strict_gain: bool = True
     volume_ratio: float = 2.
     base_minutes: int = 20
     min_base: int = 5
@@ -121,7 +122,9 @@ def detect(bar,cfg=RallyConfig()):
     if '1457' not in times:
         return None
     for width in range(1,cfg.minutes+1):
-        end_idx=np.flatnonzero(close[width:]*100>=close[:-width]*(100+cfg.gain_pct)-1e-8)+width
+        # 比较原始价差的交叉乘积，避免显示舍入让等于 4.5% 的边界入选。
+        delta=close[width:]*100-close[:-width]*(100+cfg.gain_pct)
+        end_idx=np.flatnonzero(delta>1e-8 if cfg.strict_gain else delta>=-1e-8)+width
         for end in end_idx.tolist():
             base=end-width
             first=base+1

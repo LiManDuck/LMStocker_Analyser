@@ -278,9 +278,9 @@ def main():
                  old_map.get(k,{}).get('version'))!=current_tag(k) and
                  not (k=='weak_to_strong' and old_map.get(k,{}).get('source')=='auction_live' and
                       not old_map[k].get('scan_version'))]
-        if RALLY in changes and RALLY not in old_map:
+        if RALLY in changes:
             changes.remove(RALLY)
-            args.replay_days=max(args.replay_days,20)
+            args.replay_days=max(args.replay_days,20,len(old_map.get(RALLY,{}).get("history_dates",[])))
         if changes:
             args.replay_days=max(args.replay_days,250,*(len(old_map.get(k,{}).get('history_dates',[])) for k in changes))
             logger.info('策略版本变化 %s，重算 %d 日并保留原始快照',changes,args.replay_days)

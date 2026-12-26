@@ -12,7 +12,7 @@
 
 ## 异动观察
 
-[放量急拉](https://tocker-front.limanduck.workers.dev/#/volume_rally/selection)与底部放量异动、底部爆量同组。可点圣阳股份和国光电器的样例，或从[逐日名单](https://tocker-front.limanduck.workers.dev/#/volume_rally/history)点股票。日 K 标注首根急拉分钟，位置按信号日原价与复权收盘比例换算。蓝线为原价，黄线为累计成交均价。成交量与价格区间同步缩放。分钟空档不插值，收盘集合以 15:00 结果为准。
+[放量急拉](https://tocker-front.limanduck.workers.dev/#/volume_rally/selection)与底部放量异动、底部爆量同组。V2 要求 1 至 5 分钟内涨幅严格大于 4.5%。可点圣阳股份样例，或从[逐日名单](https://tocker-front.limanduck.workers.dev/#/volume_rally/history)点股票。日 K 标注首根急拉分钟，位置按信号日原价与复权收盘比例换算。蓝线为原价，黄线为累计成交均价。成交量与价格区间同步缩放。分钟空档不插值，收盘集合以 15:00 结果为准。
 
 页面分开显示回放与实际选股。历史页按日给出有效覆盖数，后续走势从信号收盘起算。研究页展示 V1 与两个单因子对照，按次日开盘起算。首批只有 20 日，绝对分数区间只描述已见样本。
 

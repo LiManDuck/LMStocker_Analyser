@@ -8,7 +8,7 @@
 
 ```bash
 PYTHONPATH=cache/study_lib python -m scripts.data.import_rally_minutes --fetch
-python -m scripts.study.run_strategy_grid rally --run "$NEW_RUN"
+python -m scripts.study.run_strategy_grid rally_gain --run "$NEW_RUN"
 python -m front.study "$NEW_RUN"
 python -m front.catalog
 python -m front.build_site --offline --strategies volume_rally --replay-days 20

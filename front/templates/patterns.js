@@ -46,6 +46,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
   if(tiger)presets[key]=[18,[],rejected?'未通过':emei?'首次触及':'二板确认'];
   const [before,averages,signal]=row.waveCase?[8,[],'复核日 · 未达双波']:presets[key]||[20,[5,20],'信号'];
   const rally=key==='volume_rally',surge=key==='bottom_surge',pulse=key==='offensive_intraday', rebound=key==='index_rebound', minute=pulse||rebound||surge||rally;
+  const rallyGain=rally&&v.gain>4.5&&v.gain<4.505?String(v.gain):num(v.gain);
   const relative=strategyNeedsBenchmark(key);
   const days=v.window_dates?.split(',')||[];
   const entries=[],levels=[],info=[];
@@ -148,7 +149,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
     fact('下跌 / 震荡 / 上涨',[v.n_down,v.n_sideways,v.n_up].join(' / '),' 个窗口');
     fact('平均超额',v.avg_excess_pct,'%');fact('强度',v.score_pct);
   } else if(rally) {
-    fact('强度',row.score,' 分');fact(v.duration+' 分钟急拉',v.gain,'%');fact('放量',v.ratio,' 倍');
+    fact('强度',row.score,' 分');fact(v.duration+' 分钟急拉',rallyGain,'%');fact('放量',v.ratio,' 倍');
     fact('黄线上移',v.yellow_gain,'%',3);fact('黄线最大回撤',v.yellow_draw,'%',3);
     fact('最小均价溢价',v.floor,'%',3);
   } else if(surge) {
@@ -363,7 +364,7 @@ function strategyChart(box,row,payload,key,{esc,num,pct,computeMA,ensureChart,un
         series:[{name:'分时价',type:'line',data:price,symbol:'none',lineStyle:{color:blue,width:2},markArea:shade,
           markPoint:{silent:true,symbol:'circle',symbolSize:10,itemStyle:{color:'#df8719',borderColor:'#fff',borderWidth:1.5},
             data:[start,end].map((ix,k)=>({coord:[all[ix],price[ix]],label:{show:true,position:k?'top':'bottom',
-              formatter:k?clock(v.finish)+' '+pct(v.gain):clock(v.attack)+' 起涨',color:'#874c0e',fontSize:11,
+              formatter:k?clock(v.finish)+' +'+rallyGain+'%':clock(v.attack)+' 起涨',color:'#874c0e',fontSize:11,
               backgroundColor:'#fff4d9',padding:[3,4],borderRadius:4}}))}},
           {name:'成交均价',type:'line',data:yellow,symbol:'none',lineStyle:{color:'#dfa20c',width:2}},
           {name:'成交量（手）',type:'bar',xAxisIndex:1,yAxisIndex:1,barMaxWidth:16,markArea:shade,

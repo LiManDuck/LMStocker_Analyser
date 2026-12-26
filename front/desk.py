@@ -215,7 +215,9 @@ def archive(directory, selection, day, replace=False):
     path = directory / "history" / (day + ".json")
     old = read(path)
     if (old and not old.get("is_historical") and not replace and selection.get("source") == "replay"
-            and old.get("scan_date") in (day, None)):
+            and old.get("scan_date") in (day, None)
+            and not (directory.name == RALLY and old.get("source") == "replay"
+                     and old.get("version") != selection.get("version"))):
         return
     if old and old.get("source") == "auction_live" and selection.get("source") != "auction_live":
         write_json(directory / "daily" / path.name, selection)

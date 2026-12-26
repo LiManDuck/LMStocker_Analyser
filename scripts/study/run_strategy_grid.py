@@ -45,6 +45,13 @@ def variations(key, grid=GRID):
     return group
 
 
+def rally_gain_grid():
+    versions={v.tag:v for v in VARIANTS[RALLY]}
+    base=versions['V2']
+    return [base, *[replace(base,tag=f'G{i}',note=f'V2 仅改急拉涨幅为严格大于 {x:g}%',
+                            params={**base.params,'gain_pct':x}) for i,x in enumerate((4.,5.),1)], versions['V1']]
+
+
 def conditional_grid():
     grid = {PROB: ('C1', [
         ('activity_weight', '活跃评分权重', [.35]),
@@ -132,9 +139,10 @@ def launch(mode,run,base):
     path=STUDIES/(run+'.sqlite3')
     if path.exists():
         raise FileExistsError('批次已存在，请另取名称')
-    if mode=='rally':
+    if mode in ('rally','rally_gain'):
         path.parent.mkdir(parents=True,exist_ok=True)
-        snapshot(path,[RALLY],grid={RALLY:variations(RALLY)},signal_days=20)
+        group=rally_gain_grid() if mode=='rally_gain' else variations(RALLY)
+        snapshot(path,[RALLY],grid={RALLY:group},signal_days=20)
     elif mode in ('conditional','balanced'):
         snapshot(path, [PROB], grid={PROB: balanced_grid() if mode=='balanced' else conditional_grid()})
         with sqlite3.connect(path) as db:
@@ -151,7 +159,7 @@ def launch(mode,run,base):
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('mode',choices=['daily','conditional','balanced','auction','minutes','archive','rally'])
+    ap.add_argument('mode',choices=['daily','conditional','balanced','auction','minutes','archive','rally','rally_gain'])
     ap.add_argument('--run',required=True)
     ap.add_argument('--base',default='daily-grid-20261221')
     args=ap.parse_args()

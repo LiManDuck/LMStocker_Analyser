@@ -10,7 +10,7 @@
     "market_regime_strategy": "daily-grid-20261221",
     "railroad_strategy": "daily-grid-20261221",
     "bottom_surge": "minutes-grid-20261221",
-    "volume_rally": "rally-20261226"
+    "volume_rally": "rally-gain-20261226"
   },
   "recent_runs": {
     "offensive_intraday": "minute-recent-20261216"
@@ -31,7 +31,7 @@
     "tiger_strategy": "E2",
     "weak_to_strong": "R2a",
     "bottom_surge": "M1",
-    "volume_rally": "V1"
+    "volume_rally": "V2"
   },
   "reference_runs": {
     "Astra": "astra-a4-20261216",

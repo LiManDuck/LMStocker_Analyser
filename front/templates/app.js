@@ -451,7 +451,7 @@
       const strip=document.createElement('div');
       strip.className='toolbar';
       strip.innerHTML='<strong>分时复核</strong>';
-      for(const [day,code,name] of [['2026-12-25','002580','圣阳股份'],['2026-12-15','002045','国光电器']]){
+      for(const [day,code,name] of [['2026-12-25','002580','圣阳股份']]){
         if(!meta.history_dates?.includes(day))continue;
         const example=document.createElement('button');
         example.className='btn rally-case';

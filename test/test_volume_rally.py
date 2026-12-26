@@ -6,7 +6,7 @@ from scripts.study.run_strategy_grid import variations
 from src.analysis.strategies.volume_rally import TIMES, RallyConfig, detect, series, session, signals
 
 
-def sample(gain=3, ratio=2):
+def sample(gain=5, ratio=2):
     times=[t for t in TIMES if t not in ('0930','1458','1459')]
     n=len(times)
     # 第 20 分钟仍在均价下方，下一分钟跳升，其后收盘持续在均价之上。
@@ -17,15 +17,25 @@ def sample(gain=3, ratio=2):
 
 
 class RallyTests(unittest.TestCase):
-    def test_inclusive_threshold_and_volume(self):
+    def test_strict_gain_and_legacy_version(self):
+        from src.analysis.research_signals import RALLY, active_versions
+        v1=variations(RALLY)[0].config(RALLY)
+        self.assertIsNotNone(detect(sample(3),v1))
+        self.assertIsNone(detect(sample(2.99),v1))
+        self.assertEqual(active_versions([RALLY])[RALLY].config(RALLY),RallyConfig())
+        for gain in (3,4.49,4.5):
+            self.assertIsNone(detect(sample(gain)))
+        self.assertIsNotNone(detect(sample(4.51)))
+
+    def test_inclusive_volume(self):
         score,v=detect(sample())
         self.assertEqual((v['base_time'],v['attack'],v['finish']),('0950','0951','0951'))
         self.assertEqual(v['ratio'],2)
-        self.assertEqual(v['gain'],3)
-        self.assertGreater(detect(sample(4,3))[0],score)
+        self.assertEqual(v['gain'],5)
+        self.assertGreater(detect(sample(6,3))[0],score)
         self.assertLessEqual(score,100)
         self.assertIsNone(detect(sample(2.99)))
-        self.assertIsNone(detect(sample(4,1.99)))
+        self.assertIsNone(detect(sample(5,1.99)))
         self.assertIsNone(detect(sample(),RallyConfig(volume_ratio=3)))
 
     def test_yellow_line_and_after_attack(self):
@@ -86,3 +96,22 @@ class RallyDisplayTests(unittest.TestCase):
         with patch('src.analysis.tiger._snapshot',return_value=None):
             self.assertEqual(rally_seals(rows,{'600001':h},old),
                              {'old':['600001'],'a':['600001'],'c':['600001']})
+
+    def test_replay_upgrade_preserves_recorded_signal(self):
+        from front.desk import archive, read
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)/'volume_rally'
+            day='2026-12-25'
+            path=root/'history'/(day+'.json')
+            v1=dict(scan_date=day,source='replay',version='V1',stocks=[])
+            v2=dict(v1,version='V2')
+            archive(root,v1,day)
+            archive(root,v2,day)
+            self.assertEqual(read(path),v2)
+            self.assertEqual(read(next((root/'archive').glob('*.json'))),v1)
+            recorded=dict(v1,source='daily')
+            archive(root,recorded,day)
+            archive(root,v2,day)
+            self.assertEqual(read(path),recorded)
