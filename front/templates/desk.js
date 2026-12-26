@@ -9,7 +9,60 @@ function sealFilter(select){
   return select('近期收盘涨停',[['','不限涨停记录'],['5','近 5 日有涨停'],['10','近 10 日有涨停']],'');
 }
 
-function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, head, tabs, expandChart, activeName }) {
+// 仅影响选股视图。按代码和信号日匹配收盘板，原始快照、排名和研究样本不变。
+function createRallyView(onChange) {
+  let exclude=true;
+  const sealed=(meta,day,code)=>meta.sealed_by_day?.[day]?.includes(code)===true;
+  const visible=(meta,day,code)=>meta.name!=='volume_rally'||!exclude||!sealed(meta,day,code);
+  function badge(meta,day,code){
+    return meta?.name==='volume_rally'&&sealed(meta,day,code)?'<span class="rally-sealed">涨停</span>':'';
+  }
+  function count(meta){
+    const n=meta.selection_count;
+    if(meta.name!=='volume_rally'||!exclude||n==null)return n;
+    return Math.max(0,n-(meta.sealed_by_day?.[meta.selection_date]?.length||0));
+  }
+  function tracking(meta,data){
+    if(meta.name!=='volume_rally'||!exclude)return data;
+    const counts=new Map();
+    const rows=data.rows.filter(r=>visible(meta,r.day,r.code));
+    for(const r of rows){
+      const key=r.day+'@'+r.kind;
+      counts.set(key,(counts.get(key)||0)+1);
+    }
+    const frames=data.frames.map(f=>({...f,count:counts.get(f.day+'@'+f.kind)||0}));
+    return {...data,rows,frames};
+  }
+  function changes(meta,codes){
+    if(meta.name!=='volume_rally'||!exclude)return codes;
+    return codes.map(c=>({...c,hits:Object.fromEntries(Object.entries(c.hits)
+      .filter(([day])=>visible(meta,day,c.code)))}))
+      .filter(c=>Object.keys(c.hits).length)
+      .sort((a,b)=>Object.keys(b.hits).length-Object.keys(a.hits).length||a.code.localeCompare(b.code));
+  }
+  function control(meta,host,redraw){
+    if(meta.name!=='volume_rally')return;
+    const bar=document.createElement('div');
+    bar.className='toolbar rally-filter';
+    const label=document.createElement('label'),box=document.createElement('input');
+    box.type='checkbox';
+    box.checked=exclude;
+    label.append(box,'去除涨停板');
+    const note=document.createElement('span');
+    note.className='toolbar-note';
+    note.textContent='按信号日收盘封板判定，盘中触板后打开的保留。筛选保留原排名。';
+    bar.append(label,note);
+    host.append(bar);
+    box.onchange=()=>{
+      exclude=box.checked;
+      onChange();
+      redraw();
+    };
+  }
+  return {visible,badge,count,tracking,changes,control};
+}
+
+function createDesk({ $, renderNav, ensureChart, computeMA, esc, num, pct, cls, fetchJson, head, tabs, expandChart, activeName }) {
   const fmt = v => v == null ? '—' : num(v);
   const pc = v => v == null ? '—' : '<span class="' + cls(v) + '">' + pct(v) + '</span>';
   // 百分比先用胜场和样本数算至基点，避免摘要的三位小数再次舍入。
@@ -91,7 +144,8 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
   }
 
   const panorama=createPanorama({$,make,select,search,table,tr,metric,esc,num,pc,unpack,inspect,ensureChart});
-  const panels=createReview({panorama,make,select,search,table,tr,metric,menuLink,pc,fmt,num,pct,esc,tags,winPct,fetchJson,unpack,routeHeader,inspect});
+  const rally=createRallyView(renderNav);
+  const panels=createReview({rally,panorama,make,select,search,table,tr,metric,menuLink,pc,fmt,num,pct,esc,tags,winPct,fetchJson,unpack,routeHeader,inspect});
 
   const evidence=createEvidence({make,select,table,tr,esc,num,pc,ensureChart});
   const tiger=createTiger({$,pc,evidence,make,select,search,table,tr,metric,esc,num,fmt,fetchJson,unpack,routeHeader,inspect});
@@ -115,7 +169,7 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
         // 盘前快照的日期可能晚于最新完整日线，单列日期，不借用日线研究版本。
         const auction=s.source==='auction_live' && s.selection_date && s.selection_date>=site.data_date;
         const latest=auction ? menuLink(s.name,s.selection_date+' 竞价 '+s.selection_count+' 只')
-          : s.selection_date===site.data_date ? s.selection_count : '未更新';
+          : s.selection_date===site.data_date ? rally.count(s) : '未更新';
         return tr([menuLink(s.name,s.display), latest,
           esc(tag),top.days,pc(rate(first)),pc(rate(top)),pc(top.median),pc(top.tail),conclusion(top),menuLink(s.name,'版本明细','study')]);
       }))));
@@ -187,7 +241,7 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
       ' · '+fmt(best.score)+' 分 · +'+fmt(best.gain)+'% · 整段量 '+fmt(best.ratio)+' 倍 · 波后回吐 '+fmt(100*best.after)+'% · 换手 '+fmt(v.turnover)+'%';
   }
 
-  function selectionTools(main, stocks, data, show) {
+  function selectionTools(main, stocks, data, show, meta) {
     if(data.strategy==='offensive_intraday'&&stocks.some(s=>s.day_rank||s.rolling_rank)){
       const bar=make('div','toolbar'),inner=make('div');
       const seals=sealFilter(select);
@@ -222,46 +276,59 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
     const row=make('div','toolbar picks');
     const query=search('股票代码、名称或板块');
     const sort=select('排序', [['rank','强度排名'],['code','股票代码'],['industry','所属行业']], 'rank');
-    const themes=selectionThemes(stocks,data.themes);
     const label=kind=>kind==='板块'?'细分概念':kind;
-    const options=themes.map(t=>[t.id,label(t.kind)+' · '+t.name+' ('+t.count+')']);
-    const theme=select('所属板块',[['','全部板块'],...options],'');
+    const theme=select('所属板块',[],'');
     const count=make('span','toolbar-note');
     const small=['offensive_intraday','pulse_list'].includes(data.strategy) && stocks.some(s=>s.values?.turnover!=null);
     const turn=select('换手上限',[['100','全部换手'],['5','换手 ≤ 5%'],['8','换手 ≤ 8%']],'100');
     row.append(query,sort,theme,...(small?[turn]:[]),count);
-    main.append(row);
-    const repeated=themes.filter(t=>t.count>1);
-    for(const kind of ['上位概念','行业','板块']) {
-      const top=repeated.filter(t=>t.kind===kind && (!t.members || t.members>=5))
-        .sort((a,b)=>(b.lift||0)-(a.lift||0)||b.count-a.count).slice(0,6);
-      if(!top.length) continue;
-      const chips=make('div','chips');
-      chips.append(make('b','chip-caption',label(kind)));
-      for (const t of top) {
-        const stats=t.members ? t.count+' / '+t.members+' · '+num(t.lift)+' 倍' : t.count+' 只';
-        const button=make('button','chip',esc(t.name)+' <strong>'+stats+'</strong>');
-        button.onclick=()=>{theme.value=theme.value===t.id ? '' : t.id; draw();};
-        chips.append(button);
+    const summary=make('div','selection-themes');
+    let eligible=stocks;
+    if(meta?.name==='volume_rally')rally.control(meta,main,refresh);
+    main.append(row,summary);
+    function refresh(){
+      eligible=meta?.name==='volume_rally'?stocks.filter(s=>rally.visible(meta,data.scan_date,s.code)):stocks;
+      // 过滤后各板块占比的分母变了，不能复用全名单的倍数。
+      const themes=selectionThemes(eligible,eligible.length===stocks.length?data.themes:[]);
+      const before=theme.value;
+      theme.replaceChildren(new Option('全部板块',''));
+      for(const t of themes)theme.add(new Option(label(t.kind)+' · '+t.name+' ('+t.count+')',t.id));
+      if(themes.some(t=>t.id===before))theme.value=before;
+      summary.replaceChildren();
+      const repeated=themes.filter(t=>t.count>1);
+      for(const kind of ['上位概念','行业','板块']) {
+        const top=repeated.filter(t=>t.kind===kind && (!t.members || t.members>=5))
+          .sort((a,b)=>(b.lift||0)-(a.lift||0)||b.count-a.count).slice(0,6);
+        if(!top.length) continue;
+        const chips=make('div','chips');
+        chips.append(make('b','chip-caption',label(kind)));
+        for (const t of top) {
+          const stats=t.members ? t.count+' / '+t.members+' · '+num(t.lift)+' 倍' : t.count+' 只';
+          const button=make('button','chip',esc(t.name)+' <strong>'+stats+'</strong>');
+          button.onclick=()=>{theme.value=theme.value===t.id ? '' : t.id; draw();};
+          chips.append(button);
+        }
+        summary.append(chips);
       }
-      main.append(chips);
-    }
-    if (repeated.some(t=>t.lift)) {
-      main.append(make('p','caption','入选数 / 同板块可比股票数。倍数为入选股中该板块占比与扫描池中占比之比，只用有标签的股票。小板块易出现高倍数。'));
+      if (repeated.some(t=>t.lift)) {
+        summary.append(make('p','caption','入选数 / 同板块可比股票数。倍数为入选股中该板块占比与扫描池中占比之比，只用有标签的股票。小板块易出现高倍数。'));
+      }
+      draw();
     }
     function draw() {
       const term=query.value.trim().toLowerCase();
-      const shown=stocks.filter(s=>{
+      const shown=eligible.filter(s=>{
         const groups=stockTags(s),fields=groups.flatMap(([,names])=>names);
         return (!small||s.values.turnover<=Number(turn.value)) && (!theme.value || groups.some(([k,names])=>names.some(n=>k+'|'+n===theme.value))) &&
           [s.code,s.name,...fields].join(' ').toLowerCase().includes(term);
       });
       if (sort.value!=='rank') shown.sort((a,b)=>String(a[sort.value]||'').localeCompare(String(b[sort.value]||''),'zh'));
-      count.textContent=shown.length+' / '+stocks.length+' 只';
+      count.textContent=shown.length+' / '+eligible.length+' 只'+
+        (eligible.length<stocks.length?' · 已去除 '+(stocks.length-eligible.length)+' 只涨停股':'');
       show(shown);
     }
     row.oninput=draw;
-    draw();
+    refresh();
   }
 
 
@@ -324,7 +391,7 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
     } catch(err){ if(token===modalId) body.textContent=err.message; }
   }
 
-  function records(host, rows, run, horizon='5',cuts=[],dynamic=false) {
+  function records(host, rows, run, horizon='5',cuts=[],dynamic=false,meta=null) {
     const searchBox=search('代码、名称或信号日期');
     const order=select('明细排序',[['day','最近信号'],['score','高分优先'],['worst','跌幅最大'],['best','涨幅最大']],run?'score':'day');
     const scope=select('筛选范围',run ? [['all','所有命中'],['first','每日榜首'],['top','每日前三'],['loss','前三名亏损'],['pending','未到期或无报价']] :
@@ -355,7 +422,9 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
       month.oninput=initWeeks;
       bar.append(month,week,...(dual?[board,seals]:[]),version);
     }
-    host.replaceChildren(bar,sample,body,pager);
+    host.replaceChildren();
+    if(meta)rally.control(meta,host,()=>{page=0;draw();});
+    host.append(bar,sample,body,pager);
     const grade=r=>1+cuts.filter(x=>r.score>x).length;
     const value=r=>run ? r[horizon]?.[1] : r.latest;
     const same=rows.some(r=>r.session!=null);
@@ -368,6 +437,7 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
         .map(r=>({...r,rank:r[board.value+'_rank'],score:r[board.value+'_score']}))
         .sort((a,b)=>b.day.localeCompare(a.day)||a.rank-b.rank):rows;
       const shown=selectedRows.filter(r=>{
+        if(meta&&!rally.visible(meta,r.day,r.code))return false;
         if(dual&&seals.value&&!r['board_'+seals.value])return false;
         if(!run&&(!r.day.startsWith(month.value)||week.value&&mondayOf(r.day)!==week.value))return false;
         if(!run && (version.value?r.version!==version.value:r.primary===false))return false;
@@ -400,7 +470,7 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
       }
       const selected=shown.slice(page*30,page*30+30);
       body.innerHTML=table(labels,selected.map((r,i)=>{
-        const whole=[run?esc(r.day):menuLink(activeName(),r.day,'history/'+r.day),'<b>'+esc(r.name)+'</b> <small>'+esc(r.code)+'</small>'];
+        const whole=[run?esc(r.day):menuLink(activeName(),r.day,'history/'+r.day),'<b>'+esc(r.name)+'</b> <small>'+esc(r.code)+'</small>'+rally.badge(meta,r.day,r.code)];
         const item=r[horizon];
         const button='<button class="btn" data-row="'+i+'">K 线</button>';
         return run ? tr([...whole,r.rank,fmt(r.score)+(cuts.length?' · 档 '+grade(r):''),r.start?fmt(r.price):esc(r.status),...(same?[pc(r.session)]:[]),esc(item?.[0] || r.status),
@@ -427,7 +497,7 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
     root.append(make('p','caption','按信号日'+(meta.name==='weak_to_strong'?'开盘':'收盘')+'至各交易日收盘计算，未扣成本。最近刷新 '+esc(data.day)+'，默认更新最近一个月的信号，更早记录保留各自的截止日。按信号日期筛选，周一至周日，月份与周取交集。缺失或未到期显示 —。回放表示事后重算。'));
     const panel=make('div','panel ledger');
     root.append(panel);
-    records(panel,data.rows,null);
+    records(panel,data.rows,null,'5',[],false,meta);
   }
 
 
@@ -667,6 +737,7 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
   async function study(meta,run=meta.study) {
     const legacy=meta.family==='tiger'&&run!==meta.study;
     const root=routeHeader(meta,legacy?'legacy':'study');
+    if(meta.name==='volume_rally')root.append(make('p','note','本页使用各版本完整的原始信号与排名，包含收盘涨停股。去除涨停板选项仅用于查看选股和跟踪结果。'));
     if(legacy){
       meta={...meta,conditions:'旧版固定观察期实验，旧参数仅适用于当前归档。'};
       root.append(make('p','note','旧版归档 · 固定期回测，不计入 Tiger 60 日分布统计。'));
@@ -811,5 +882,5 @@ function createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, 
     await draw();
   }
 
-  return { panorama, tiger, overview, sectors, selectionTools, study, tracking, candles, inspect, close, unpack, history:panels.history };
+  return { rally, panorama, tiger, overview, sectors, selectionTools, study, tracking, candles, inspect, close, unpack, history:panels.history };
 }

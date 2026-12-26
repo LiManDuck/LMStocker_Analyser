@@ -71,3 +71,18 @@ class RallyTests(unittest.TestCase):
         self.assertFalse(series('600001',h,data,h.dates))
         self.assertEqual(signals('300001',h,data,RallyConfig()),[])
         self.assertEqual([v.config('volume_rally').volume_ratio for v in variations('volume_rally')],[2,2.5,3])
+
+
+class RallyDisplayTests(unittest.TestCase):
+    def test_close_limit_uses_signal_day_and_retains_old_days(self):
+        from front.desk import rally_seals
+        from unittest.mock import patch
+        # 10.05 * 1.1 四舍五入至 11.06。首日只触板，次日封板。
+        h = SimpleNamespace(dates=['a','b','c'],closes=[10.05,10.05,11.06],
+                            highs=[10.05,11.06,11.06],lows=[10.05,10.,10.05],
+                            opens=[10.05,10.1,10.05])
+        rows=[dict(day=d,code='600001') for d in ('old','a','b','c','c')]
+        old={'old':['600001'],'a':['600001'],'b':['600001']}
+        with patch('src.analysis.tiger._snapshot',return_value=None):
+            self.assertEqual(rally_seals(rows,{'600001':h},old),
+                             {'old':['600001'],'a':['600001'],'c':['600001']})

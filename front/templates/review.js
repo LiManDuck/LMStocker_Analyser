@@ -1,5 +1,5 @@
 /* 日月轮动、逐日回放与按信号期分组的独立回测。 */
-function createReview({panorama,make,select,search,table,tr,metric,menuLink,pc,fmt,num,pct,esc,tags,winPct,fetchJson,unpack,routeHeader,inspect}) {
+function createReview({rally,panorama,make,select,search,table,tr,metric,menuLink,pc,fmt,num,pct,esc,tags,winPct,fetchJson,unpack,routeHeader,inspect}) {
   const button=(text,action)=>{
     const b=make('button','btn',esc(text));
     b.onclick=action;
@@ -117,18 +117,19 @@ function createReview({panorama,make,select,search,table,tr,metric,menuLink,pc,f
 
   async function history(meta) {
     const root=routeHeader(meta,'history');
-    const data=await fetchJson('data/'+meta.name+'/tracking.json');
-    const all=data.frames||[], frames=all.filter(f=>f.primary);
-    if(!frames.length){root.append(make('div','empty','暂无选股记录'));return;}
+    const original=await fetchJson('data/'+meta.name+'/tracking.json');
+    if(!original.frames?.some(f=>f.primary)){root.append(make('div','empty','暂无选股记录'));return;}
+    let data,all,frames;
     const seals=sealFilter(select);
     const judge=select('分时历史榜',[['day','当天强度'],['rolling','近三日强度']],'day');
     const requested=location.hash.split('/')[3];
-    let day=frames.find(f=>f.day===requested)?.day||frames[0].day;
+    let day=requested;
     const active=make('input');active.type='checkbox';
     const label=make('label','caption');label.append(active,' 跳过空选日');
     const bar=make('div','toolbar'),strip=make('div','day-strip'),body=make('div');
     const opening=meta.name==='weak_to_strong';
-    const notice='最近刷新 '+esc(data.day)+'，更早记录以逐行更新日为准'+(opening?'，按当天开盘至各期收盘跟踪。当天浮盈不可卖出。':'，按信号收盘至后续收盘跟踪。信号当日不可买入。')+' 未扣费。';
+    const notice='最近刷新 '+esc(original.day)+'，更早记录以逐行更新日为准'+(opening?'，按当天开盘至各期收盘跟踪。当天浮盈不可卖出。':'，按信号收盘至后续收盘跟踪。信号当日不可买入。')+' 未扣费。';
+    rally.control(meta,root,refresh);
     root.append(bar,strip,make('p','caption',notice+' 缺报价或未到期留空。回放为事后计算。'),body);
     const earlier=button('← 前一日',()=>choose(-1)), later=button('后一日 →',()=>choose(1));
     const days=()=>frames.filter(f=>!active.checked||f.count);
@@ -137,7 +138,14 @@ function createReview({panorama,make,select,search,table,tr,metric,menuLink,pc,f
       day=list[list.findIndex(f=>f.day===day)-delta]?.day||day;
       draw();
     }
-    active.disabled=!frames.some(f=>f.count);
+    function refresh(){
+      data=rally.tracking(meta,original);
+      all=data.frames;
+      frames=all.filter(f=>f.primary);
+      active.disabled=!frames.some(f=>f.count);
+      if(active.disabled)active.checked=false;
+      draw();
+    }
     active.onchange=draw;
     function draw() {
       const list=days();
@@ -174,14 +182,14 @@ function createReview({panorama,make,select,search,table,tr,metric,menuLink,pc,f
         f.coverage!=null?'分钟覆盖 '+f.coverage+' / '+f.universe+' 只。点击股票查看急拉时点、分时黄线与后续 K 线。':
         f.kind==='replay'?'使用该版本回放历史交易日，保留当时可用的价格与排名。':'保留原选股日的版本与排名。'));
       panel.append(make('div','',table(['排名','股票','得分',...(f.coverage!=null?['最强急拉段']:[]),...(opening?['信号开盘','当日浮盈']:[]),'信号收盘','更新至','最新收盘','截至该日','1 日','3 日','5 日','10 日','20 日'],
-        rows.map((r,i)=>tr([r.rank,'<button class="stock-link" data-i="'+i+'">'+esc(r.name)+' '+esc(r.code)+' ↗</button>',fmt(r.score),
+        rows.map((r,i)=>tr([r.rank,'<button class="stock-link" data-i="'+i+'">'+esc(r.name)+' '+esc(r.code)+' ↗</button>'+rally.badge(meta,r.day,r.code),fmt(r.score),
           ...(f.coverage!=null?[esc(r.detail||'—')]:[]),...(opening?[fmt(r.signal_open),pc(r.session)]:[]),fmt(r.signal_close),esc(r.as_of||data.day),fmt(r.current_close),...[ 'latest',1,3,5,10,20].map(k=>pc(r[k]))])),'当天没有入选股票')));
       panel.onclick=e=>{const b=e.target.closest('[data-i]');if(b)inspect(rows[b.dataset.i],null);};
       const aggregation=make('div');
       body.replaceChildren(...(rows.length?[make('div','cards',stats(rows))]:[]),panel,aggregation);
       panorama.history(aggregation,meta,day,data).catch(()=>{aggregation.textContent='概念快照暂不可用';});
     }
-    if(root.isConnected)draw();
+    if(root.isConnected)refresh();
   }
 
   function directory(root,site) {

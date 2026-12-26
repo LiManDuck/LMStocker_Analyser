@@ -336,6 +336,9 @@ def main():
                 store(name,((d,kind,item) for d,kind,item in replay.frames(directory,data_date) if kind!='replay'))
             kept, codes_used = desk.follow(directory, ctx, bench_dates, args.history_display, data_date, recent_only=not args.replay_days)
             quote_codes.update(codes_used)
+            if name == RALLY:
+                rows = desk.read(directory/'tracking.json')['rows']
+                meta['sealed_by_day'] = desk.rally_seals(rows, ctx.history_map, meta.get('sealed_by_day'))
             meta.update(selection_count=sel["count"], selection_date=sel["scan_date"],
                         history_dates=kept, history_total=len(kept), tracking=True,
                         version=sel.get("version"), source=sel.get("source"))

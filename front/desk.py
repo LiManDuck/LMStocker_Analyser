@@ -45,6 +45,29 @@ def aggregate(stocks, population=None):
     return groups
 
 
+def rally_seals(rows, histories, previous=None):
+    """给展示层标记信号日收盘涨停，保留原始榜单和已滚出日线窗口的历史标记。"""
+    from src.analysis.tiger import limit_flags
+    by_code = defaultdict(set)
+    for row in rows:
+        by_code[row['code']].add(row['day'])
+    sealed = defaultdict(list)
+    previous = previous or {}
+    for code, days in sorted(by_code.items()):
+        h = histories.get(code)
+        positions = {d:i for i,d in enumerate(h.dates)} if h else {}
+        flags = limit_flags(code,h) if positions else None
+        for day in days:
+            i = positions.get(day)
+            if i is None or (i == 0 and not flags.exact[i]):
+                hit = code in previous.get(day, ())
+            else:
+                hit = flags.sealed[i]
+            if hit:
+                sealed[day].append(code)
+    return dict(sorted(sealed.items()))
+
+
 def pulse_orders(stocks,day_ready=True):
     for field,score in [('day_rank','day_score'),('rolling_rank','rolling_score')]:
         if field=='rolling_rank' and not day_ready:

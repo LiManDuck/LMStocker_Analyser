@@ -481,3 +481,12 @@ td code { font-family:ui-monospace,monospace; }
   .ch-table strong { white-space:normal; }
   .ch-info a { margin:0; }
 }
+
+.rally-filter label {
+  display:inline-flex; align-items:center; gap:7px; padding:6px 11px;
+  font-size:13px; font-weight:600; color:var(--ink); cursor:pointer;
+  background:var(--panel); border:1px solid var(--line); border-radius:7px;
+}
+.rally-filter label:has(:checked) { color:#174ca6; background:#eef5ff; border-color:#bfd7ff; }
+.rally-filter input { margin:0; width:15px; height:15px; accent-color:var(--brand); }
+.rally-sealed { margin-left:6px; padding:2px 5px; border-radius:4px; background:#fff1f2; color:#be123c; font-size:11px; }

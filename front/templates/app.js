@@ -3,7 +3,7 @@
   'use strict';
   var site = null;
   var dataCache = {};
-  const desk = createDesk({ $, ensureChart, computeMA, esc, num, pct, cls, fetchJson, head:renderPageHead, tabs:renderTabs, expandChart, activeName });
+  const desk = createDesk({ $, renderNav, ensureChart, computeMA, esc, num, pct, cls, fetchJson, head:renderPageHead, tabs:renderTabs, expandChart, activeName });
   let routeId=0;
   const chartObserver=new ResizeObserver(entries=>entries.forEach(({target})=>{
     if (target.clientWidth) window.echarts?.getInstanceByDom(target)?.resize();
@@ -155,7 +155,7 @@
       b.dataset.strategy=[s.display,s.name,s.reference,s.family==='tiger'?(s.name==='tiger_capture'?'虎捕 九阳':'泰格二次突破 峨眉山'):''].join(' ').toLowerCase();
       b.className='nav-item'+(s.name===cur?' active':'');
       const label=(s.display||s.name).replace(/^Tiger · /,'').replace(/^参考·/,'').replace(/[(](Sequoia-X|KHunter)[)]$/,'').replace('KHunter·','');
-      b.innerHTML='<span>'+esc(label)+'</span>'+(s.reference?'':'<span class="cnt">'+esc(s.selection_count??'')+'</span>');
+      b.innerHTML='<span>'+esc(label)+'</span>'+(s.reference?'':'<span class="cnt">'+esc(desk.rally.count(s)??'')+'</span>');
       b.onclick=()=>{location.hash='#/'+s.name+(s.research_only?'/study':'');};
       parent.appendChild(b);
     });
@@ -378,7 +378,7 @@
             : '';
           html += '<td class="num">' + esc(s.rank || (i + 1)) + '</td>' +
             '<td><code>' + esc(s.code) + '</code></td>' +
-            '<td><b>' + esc(s.name) + '</b>' + (s.monster?'<span class="spike" title="'+esc(s.monster[2]+' 至 '+s.monster[0])+'">历史妖股 · '+num(s.monster[1],0)+'%</span>':'')+'<div class="industry">' + esc(s.industry||'') + '</div></td>' +
+            '<td><b>' + esc(s.name) + '</b>' + desk.rally.badge(meta,payload.scan_date,s.code) + (s.monster?'<span class="spike" title="'+esc(s.monster[2]+' 至 '+s.monster[0])+'">历史妖股 · '+num(s.monster[1],0)+'%</span>':'')+'<div class="industry">' + esc(s.industry||'') + '</div></td>' +
             '<td class="num">' + num(s.price) + '</td>' +
             '<td class="num">' + num(s.score, 2) +
               (cuts?.length && s.score!=null && payload.source!=='auction_live'
@@ -482,6 +482,7 @@
     }
     var stocks = ((data && data.stocks) || []).map(s=>withTopics(s,site.taxonomy));
     if (!stocks.length) {
+      desk.rally.control(meta,main,()=>{});
       var e = document.createElement('div');
       e.className = 'panel';
       e.innerHTML = '<div class="empty">暂无选股结果</div>';
@@ -490,9 +491,13 @@
     }
     const host=document.createElement('div');
     desk.selectionTools(main, stocks, data, rows=>{
+      if(!rows.length&&meta.name==='volume_rally'){
+        host.innerHTML='<div class="empty">当前筛选条件下没有入选股票。</div>';
+        return;
+      }
       const panel=stockTable(rows, meta, data, 'selection');
       host.replaceChildren(expandAllBar(panel),panel);
-    });
+    },meta);
     main.appendChild(host);
   }
 
@@ -502,7 +507,8 @@
     main.appendChild(renderPageHead(meta));
     main.appendChild(renderTabs(meta, 'changes'));
     var dates = (data && data.dates) || [];
-    var codes = (data && data.codes) || [];
+    desk.rally.control(meta,main,()=>renderChanges(meta,data));
+    var codes = desk.rally.changes(meta,(data && data.codes) || []);
     if (!dates.length || !codes.length) {
       var e = document.createElement('div');
       e.className = 'panel';
