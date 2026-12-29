@@ -93,3 +93,11 @@ def frames(directory,day):
                 yield d,'history',recorded
         elif recorded:
             yield d,'history',recorded
+        # 盘前原件缺失时，允许在收盘名单旁独立查看首笔量模拟，不能顶替主记录。
+        if directory.name=='weak_to_strong' and recorded and recorded.get('source')=='daily':
+            path=directory/'auction_replay'/(d+'.json')
+            if path.is_file():
+                proxy=json.loads(path.read_text())
+                if (proxy.get('strategy')==directory.name and proxy.get('scan_date')==d
+                        and proxy.get('source')=='replay'):
+                    yield d,'auction_replay',proxy

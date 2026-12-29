@@ -13,6 +13,24 @@ from front.minute_charts import pulse_path,rebound_path
 
 
 class ReviewTest(unittest.TestCase):
+    def test_auction_replay_only_alongside_same_day_close(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)/'weak_to_strong'
+            day='2026-12-28'
+            daily=dict(strategy=root.name,scan_date=day,source='daily',version='R2a',stocks=[])
+            desk.archive(root,daily,day)
+            path=root/'auction_replay'/(day+'.json')
+            path.parent.mkdir()
+            proxy=dict(daily,source='replay',version='首笔代理')
+            def kinds():
+                return [kind for _,kind,_ in replay.frames(root,day)]
+            path.write_text(json.dumps(dict(proxy,scan_date='2026-12-25')))
+            self.assertEqual(kinds(),['history'])
+            path.write_text(json.dumps(proxy))
+            self.assertEqual(kinds(),['history','auction_replay'])
+            desk.archive(root,dict(daily,source='auction_live'),day)
+            self.assertEqual(kinds(),['history'])
+
     def test_replay_and_latest(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)

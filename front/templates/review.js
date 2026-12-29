@@ -178,7 +178,8 @@ function createReview({rally,panorama,make,select,search,table,tr,metric,menuLin
       judge.onchange=()=>show(f);
       const panel=make('section','panel','<div class="chart-title">'+esc(day)+'　'+esc(source(f))+' · '+rows.length+' 只</div>');
       panel.append(judge,seals,make('p','caption',f.source==='frozen'?'按冻结研究中该版的当日原排名，最多保留前十。只更新后续行情。':
-        f.source==='auction_live'?'09:25 原始竞价快照。可切换记录来源查看同日收盘版本。':
+        f.kind==='auction_replay'?'事后模拟。使用当日开盘价和 09:30 首笔量代理，缺少 09:25 原始快照。':
+        f.source==='auction_live'?'竞价任务记录。开盘后补跑使用 09:30 首笔量代理，具体量源见当日选股说明。':
         f.coverage!=null?'分钟覆盖 '+f.coverage+' / '+f.universe+' 只。点击股票查看急拉时点、分时黄线与后续 K 线。':
         f.kind==='replay'?'使用该版本回放历史交易日，保留当时可用的价格与排名。':'保留原选股日的版本与排名。'));
       panel.append(make('div','',table(['排名','股票','得分',...(f.coverage!=null?['最强急拉段']:[]),...(opening?['信号开盘','当日浮盈']:[]),'信号收盘','更新至','最新收盘','截至该日','1 日','3 日','5 日','10 日','20 日'],
